@@ -46,6 +46,16 @@ export function initLenis(): () => void {
     if (!destination) return;
 
     event.preventDefault();
+    const oldURL = window.location.href;
+    if (window.location.hash !== href) {
+      window.history.pushState(null, '', href);
+    }
+    window.dispatchEvent(
+      new HashChangeEvent('hashchange', {
+        oldURL,
+        newURL: window.location.href,
+      }),
+    );
     lenis.scrollTo(destination, { offset: -72 });
   };
 
