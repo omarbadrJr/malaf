@@ -59,13 +59,23 @@ export function initLenis(): () => void {
     lenis.scrollTo(destination, { offset: -72 });
   };
 
+  const onHistoryNav = (event: Event): void => {
+    if (event.isTrusted) {
+      lenis.reset();
+    }
+  };
+
   document.addEventListener('click', onAnchorClick);
+  window.addEventListener('popstate', onHistoryNav);
+  window.addEventListener('hashchange', onHistoryNav);
 
   return () => {
     if (destroyed) return;
     destroyed = true;
     window.cancelAnimationFrame(rafId);
     document.removeEventListener('click', onAnchorClick);
+    window.removeEventListener('popstate', onHistoryNav);
+    window.removeEventListener('hashchange', onHistoryNav);
     unsubscribeScroll();
     lenis.destroy();
   };

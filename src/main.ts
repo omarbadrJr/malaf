@@ -71,9 +71,9 @@ mountToolDirectory('image');
 mountToolDirectory('pdf');
 mountToolDirectory('markdown');
 
-function mountCategoryFilter(): void {
+function mountCategoryFilter(): () => void {
   const container = document.querySelector<HTMLElement>('[data-category-filter]');
-  if (!container) return;
+  if (!container) return () => {};
 
   let activeFilter: FilterValue = 'all';
   const buttons = new Map<FilterValue, HTMLButtonElement>();
@@ -134,9 +134,46 @@ function mountCategoryFilter(): void {
       }
     });
   }
+
+  function getHashId(): string {
+    const raw = window.location.hash;
+    if (!raw || raw.length <= 1) return '';
+    try {
+      return decodeURIComponent(raw.slice(1));
+    } catch {
+      return raw.slice(1);
+    }
+  }
+
+  function reconcileHashTarget(event: Event): void {
+    const hashId = getHashId();
+    if (!hashId || hashId === 'main') return;
+
+    const target = document.getElementById(hashId);
+    if (!target) return;
+
+    const targetSection = sections.find(
+      (section) => section === target || section.contains(target),
+    );
+    if (!targetSection || !targetSection.hidden) return;
+
+    applyFilter('all', false);
+
+    if (event.isTrusted) {
+      target.scrollIntoView({ block: 'start' });
+    }
+  }
+
+  window.addEventListener('hashchange', reconcileHashTarget);
+  window.addEventListener('popstate', reconcileHashTarget);
+
+  return () => {
+    window.removeEventListener('hashchange', reconcileHashTarget);
+    window.removeEventListener('popstate', reconcileHashTarget);
+  };
 }
 
-mountCategoryFilter();
+const cleanupCategoryFilter = mountCategoryFilter();
 
 const cleanupLenis = initLenis();
 const cleanupHero = initHeroEntrance();
@@ -148,6 +185,7 @@ window.addEventListener(
   'pagehide',
   () => {
     cleanupDropzone();
+    cleanupCategoryFilter();
     cleanupLenis();
     cleanupHero();
     cleanupInteractions();

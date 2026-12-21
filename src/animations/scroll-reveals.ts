@@ -46,6 +46,7 @@ function clearElementStyles(el: HTMLElement, directoryBar: HTMLElement | null): 
     utils.remove(directoryBar);
     directoryBar.style.opacity = '';
     directoryBar.style.transform = '';
+    utils.cleanInlineStyles(utils.set(directoryBar, { translateY: 0 }));
     return;
   }
 
@@ -54,11 +55,13 @@ function clearElementStyles(el: HTMLElement, directoryBar: HTMLElement | null): 
     utils.remove(bar);
     bar.style.transform = '';
     bar.style.transformOrigin = '';
+    utils.cleanInlineStyles(utils.set(bar, { scaleX: 1 }));
   }
   if (header) {
     utils.remove(header);
     header.style.opacity = '';
     header.style.transform = '';
+    utils.cleanInlineStyles(utils.set(header, { translateY: 0 }));
   }
   if (rows.length) {
     utils.remove(rows);
@@ -67,6 +70,7 @@ function clearElementStyles(el: HTMLElement, directoryBar: HTMLElement | null): 
       row.style.transform = '';
       row.style.pointerEvents = '';
     }
+    utils.cleanInlineStyles(utils.set(rows, { translateY: 0, rotateX: 0 }));
   }
 }
 
@@ -216,10 +220,12 @@ export function initScrollReveals(): () => void {
   };
 
   window.addEventListener('hashchange', onHashChange);
+  window.addEventListener('popstate', onHashChange);
   document.addEventListener('focusin', onFocusIn);
 
   return () => {
     window.removeEventListener('hashchange', onHashChange);
+    window.removeEventListener('popstate', onHashChange);
     document.removeEventListener('focusin', onFocusIn);
     observer.disconnect();
     revealSectionNow = null;
@@ -237,29 +243,11 @@ export function animateFilterTransition(visibleSections: HTMLElement[]): void {
     if (revealSectionNow) {
       revealSectionNow(section);
     } else {
-      section.style.pointerEvents = '';
+      clearElementStyles(section, null);
     }
-    const { bar, header, rows } = getSectionParts(section);
-    if (bar) {
-      utils.remove(bar);
-      bar.style.transform = '';
-      bar.style.transformOrigin = '';
-    }
-    if (header) {
-      utils.remove(header);
-      header.style.opacity = '';
-      header.style.transform = '';
-      targets.push(header);
-    }
-    if (rows.length) {
-      utils.remove(rows);
-      for (const row of rows) {
-        row.style.opacity = '';
-        row.style.transform = '';
-        row.style.pointerEvents = '';
-      }
-      targets.push(...rows);
-    }
+    const { header, rows } = getSectionParts(section);
+    if (header) targets.push(header);
+    if (rows.length) targets.push(...rows);
   }
 
   if (prefersReducedMotion() || !targets.length) return;
