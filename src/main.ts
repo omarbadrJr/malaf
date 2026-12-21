@@ -181,19 +181,19 @@ const cleanupInteractions = initInteractions();
 const cleanupWorkflow = initWorkflowStory();
 const cleanupReveals = initScrollReveals();
 
-window.addEventListener(
-  'pagehide',
-  () => {
-    cleanupDropzone();
-    cleanupCategoryFilter();
-    cleanupLenis();
-    cleanupHero();
-    cleanupInteractions();
-    cleanupWorkflow();
-    cleanupReveals();
-  },
-  { once: true },
-);
+const onPageHide = (event: PageTransitionEvent): void => {
+  if (event.persisted) return;
+  window.removeEventListener('pagehide', onPageHide);
+  cleanupDropzone();
+  cleanupCategoryFilter();
+  cleanupLenis();
+  cleanupHero();
+  cleanupInteractions();
+  cleanupWorkflow();
+  cleanupReveals();
+};
+
+window.addEventListener('pagehide', onPageHide);
 
 if (import.meta.env.DEV) {
   const previewParam = new URLSearchParams(window.location.search).get('3d-preview');

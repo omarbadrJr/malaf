@@ -41,6 +41,7 @@ function getSectionParts(section: HTMLElement): {
 
 function clearElementStyles(el: HTMLElement, directoryBar: HTMLElement | null): void {
   el.style.pointerEvents = '';
+  // Clear inline transform first so cleanInlineStyles deletes cached Anime.js transform keys.
 
   if (el === directoryBar) {
     utils.remove(directoryBar);
@@ -213,7 +214,7 @@ export function initScrollReveals(): () => void {
     const target = event.target;
     if (!(target instanceof Node)) return;
     for (const el of observedTargets) {
-      if (!revealed.has(el) && el.contains(target)) {
+      if ((!revealed.has(el) || el.style.pointerEvents === 'none') && el.contains(target)) {
         revealImmediately(el);
       }
     }
@@ -230,7 +231,7 @@ export function initScrollReveals(): () => void {
     observer.disconnect();
     revealSectionNow = null;
     for (const el of observedTargets) {
-      if (!revealed.has(el)) {
+      if (!revealed.has(el) || el.style.pointerEvents === 'none') {
         clearElementStyles(el, directoryBar);
       }
     }
