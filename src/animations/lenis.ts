@@ -61,6 +61,7 @@ export function initLenis(): () => void {
   let rafId = 0;
   let pendingHistoryRafId = 0;
   let activeAnchorToken = 0;
+  let inFlightAnchorHash: string | null = null;
   let destroyed = false;
 
   function raf(time: number): void {
@@ -133,6 +134,7 @@ export function initLenis(): () => void {
 
     event.preventDefault();
     cancelPendingHistoryCheck();
+    inFlightAnchorHash = null;
     const token = ++activeAnchorToken;
     const oldURL = window.location.href;
     if (window.location.hash !== targetHash) {
@@ -167,18 +169,33 @@ export function initLenis(): () => void {
       clearPendingAnchor(targetHash);
       return;
     }
+    inFlightAnchorHash = targetHash;
     lenis.scrollTo(destination, {
       offset: ANCHOR_SCROLL_OFFSET,
       onComplete: () => {
         if (destroyed || token !== activeAnchorToken) return;
+        inFlightAnchorHash = null;
         clearPendingAnchor(targetHash);
       },
     });
   };
 
+  // A wheel or touch pan cancels the anchor scroll without calling onComplete.
+  // The visitor chose to scroll elsewhere, so drop the marker; otherwise a later
+  // Back would jump to the abandoned target instead of their reading position.
+  const unsubscribeVirtualScroll = lenis.on('virtual-scroll', ({ deltaX, deltaY, event }) => {
+    if (inFlightAnchorHash === null || event.ctrlKey) return;
+    if (deltaX === 0 && deltaY === 0) return;
+    const abandonedHash = inFlightAnchorHash;
+    inFlightAnchorHash = null;
+    activeAnchorToken += 1;
+    clearPendingAnchor(abandonedHash);
+  });
+
   const onPopState = (event: PopStateEvent): void => {
     if (!event.isTrusted) return;
     activeAnchorToken += 1;
+    inFlightAnchorHash = null;
     lenis.reset();
     schedulePendingAnchorCheck();
   };
@@ -186,6 +203,7 @@ export function initLenis(): () => void {
   const onHashChange = (event: HashChangeEvent): void => {
     if (!event.isTrusted) return;
     activeAnchorToken += 1;
+    inFlightAnchorHash = null;
     cancelPendingHistoryCheck();
     lenis.dimensions.resize();
     lenis.reset();
@@ -206,6 +224,7 @@ export function initLenis(): () => void {
     window.removeEventListener('popstate', onPopState);
     window.removeEventListener('hashchange', onHashChange);
     unsubscribeScroll();
+    unsubscribeVirtualScroll();
     lenis.destroy();
   };
 }
