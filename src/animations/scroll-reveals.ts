@@ -111,8 +111,6 @@ export function initScrollReveals(): () => void {
         revealed.add(target);
         observer.unobserve(target);
 
-        target.style.pointerEvents = '';
-
         if (target === directoryBar) {
           animate(directoryBar, {
             opacity: [0, 1],
@@ -142,13 +140,15 @@ export function initScrollReveals(): () => void {
             translateY: [12, 0],
             duration: REVEAL_DURATION,
             ease: EASE_OUT_EXPO,
+            onComplete: () => {
+              if (!rows.length) {
+                target.style.pointerEvents = '';
+              }
+            },
           });
         }
 
         if (rows.length) {
-          for (const row of rows) {
-            row.style.pointerEvents = '';
-          }
           animate(rows, {
             opacity: [0, 1],
             translateY: [16, 0],
@@ -157,11 +157,14 @@ export function initScrollReveals(): () => void {
             delay: stagger(25),
             ease: EASE_OUT_EXPO,
             onComplete: () => {
+              target.style.pointerEvents = '';
               for (const row of rows) {
                 row.style.pointerEvents = '';
               }
             },
           });
+        } else if (!header) {
+          target.style.pointerEvents = '';
         }
       }
     },
@@ -183,8 +186,9 @@ export function initScrollReveals(): () => void {
 
   revealSectionNow = revealImmediately;
 
+  const hasDirectoryHash = initialHashId !== '' && initialHashId !== 'main';
   for (const el of observedTargets) {
-    if (isInOrAboveViewport(el) || isTargetedByHash(el, initialHashId)) {
+    if (hasDirectoryHash || isInOrAboveViewport(el) || isTargetedByHash(el, initialHashId)) {
       revealed.add(el);
       clearElementStyles(el, directoryBar);
     } else {
@@ -195,11 +199,9 @@ export function initScrollReveals(): () => void {
 
   const onHashChange = (): void => {
     const hashId = getHashTargetId();
-    if (!hashId) return;
+    if (!hashId || hashId === 'main') return;
     for (const el of observedTargets) {
-      if (isTargetedByHash(el, hashId)) {
-        revealImmediately(el);
-      }
+      revealImmediately(el);
     }
   };
 
