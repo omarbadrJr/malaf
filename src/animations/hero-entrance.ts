@@ -11,7 +11,6 @@ import {
 } from 'animejs';
 import {
   EASE_OUT_EXPO,
-  MOTION,
   isDesktopViewport,
   prefersReducedMotion,
 } from './animation-config.ts';
@@ -19,47 +18,10 @@ import {
 let initialized = false;
 const KINETIC_EASE = cubicBezier(0.16, 1, 0.3, 1);
 
-function splitMaskedLines(heading: HTMLElement): HTMLElement[] {
-  const fullText = (heading.textContent ?? '').replace(/\s+/g, ' ').trim();
-  if (fullText) {
-    heading.setAttribute('aria-label', fullText);
-  }
-
-  const lines = Array.from(heading.querySelectorAll<HTMLElement>('[data-anim="hero-line"]'));
-  const targets = lines.length ? lines : [heading];
-  const wordInners: HTMLElement[] = [];
-
-  for (const line of targets) {
-    const raw = (line.textContent ?? '').replace(/\s+/g, ' ').trim();
-    if (!raw) continue;
-    line.textContent = '';
-
-    const words = raw.split(' ');
-    words.forEach((word, index) => {
-      const mask = document.createElement('span');
-      mask.setAttribute('aria-hidden', 'true');
-      mask.className = 'kinetic-line-mask';
-
-      const inner = document.createElement('span');
-      inner.setAttribute('data-anim-word', '');
-      inner.className = 'inline-block';
-      inner.textContent = word;
-
-      mask.appendChild(inner);
-      line.appendChild(mask);
-      wordInners.push(inner);
-
-      if (index < words.length - 1) {
-        line.appendChild(document.createTextNode(' '));
-      }
-    });
-  }
-
-  return wordInners;
-}
-
 export function initHeroEntrance(): () => void {
-  if (initialized || prefersReducedMotion()) {
+  const hash = window.location.hash;
+  const landedAtAnchor = hash.length > 1 && hash !== '#main';
+  if (initialized || prefersReducedMotion() || landedAtAnchor || window.scrollY > 80) {
     return () => {};
   }
   initialized = true;
@@ -70,6 +32,9 @@ export function initHeroEntrance(): () => void {
   const navLogo = document.querySelector<HTMLElement>('[data-anim="nav-logo"]');
   const navItems = Array.from(document.querySelectorAll<HTMLElement>('[data-anim="nav-item"]'));
   const heroTitle = document.querySelector<HTMLElement>('[data-anim="hero-title"]');
+  const heroLines = heroTitle
+    ? Array.from(heroTitle.querySelectorAll<HTMLElement>('[data-anim="hero-line"]'))
+    : [];
   const heroLine0 = document.querySelector<HTMLElement>('[data-anim-line="0"]');
   const heroLine1 = document.querySelector<HTMLElement>('[data-anim-line="1"]');
   const heroLine2 = document.querySelector<HTMLElement>('[data-anim-line="2"]');
@@ -90,34 +55,8 @@ export function initHeroEntrance(): () => void {
     document.querySelectorAll<HTMLElement>('[data-anim="float-parallax"]'),
   );
 
-  const wordSpans = heroTitle ? splitMaskedLines(heroTitle) : [];
-
-  if (navLogo) utils.set(navLogo, { opacity: 0, scale: 0.92 });
-  if (navItems.length) utils.set(navItems, { opacity: 0, translateY: -8 });
-  if (wordSpans.length) {
-    utils.set(wordSpans, {
-      opacity: 0,
-      translateY: '115%',
-      rotate: desktop ? 4 : 0,
-    });
-  }
-  if (heroSubcopy) {
-    utils.set(heroSubcopy, {
-      opacity: 0,
-      translateY: desktop ? 22 : 12,
-      ...(desktop ? { filter: 'blur(4px)' } : {}),
-    });
-  }
-  if (heroDropzone) {
-    utils.set(heroDropzone, {
-      opacity: 0,
-      translateY: desktop ? 32 : 18,
-      scale: 0.95,
-    });
-  }
-  if (heroCta) utils.set(heroCta, { opacity: 0, translateY: 12, scale: 0.94 });
-  if (heroChips.length) utils.set(heroChips, { opacity: 0, translateY: 10, scale: 0.94 });
-  if (floatAccents.length) utils.set(floatAccents, { opacity: 0, scale: 0.65, rotate: -10 });
+  // Decorative-only cards (aria-hidden="true", pointer-events-none) may fade in
+  if (floatAccents.length) utils.set(floatAccents, { opacity: 0, scale: 0.72, rotate: -8 });
 
   const floatLoops: JSAnimation[] = [];
   const scrollAnims: JSAnimation[] = [];
@@ -128,13 +67,14 @@ export function initHeroEntrance(): () => void {
     },
   });
 
+  // Readable and interactive hero/nav elements stay at opacity: 1 from frame 0
+  // with snappy transform-only settles (<= 350ms, starting at 0ms).
   if (navLogo) {
     timeline.add(
       navLogo,
       {
-        opacity: [0, 1],
-        scale: [0.92, 1],
-        duration: MOTION.duration.nav,
+        scale: [0.96, 1],
+        duration: 280,
       },
       0,
     );
@@ -144,39 +84,94 @@ export function initHeroEntrance(): () => void {
     timeline.add(
       navItems,
       {
-        opacity: [0, 1],
-        translateY: [-8, 0],
-        duration: MOTION.duration.nav,
-        delay: stagger(MOTION.stagger.nav),
+        translateY: [-6, 0],
+        duration: 280,
+        delay: stagger(20),
       },
-      70,
+      0,
     );
   }
 
-  if (wordSpans.length) {
+  if (heroLines.length) {
     timeline.add(
-      wordSpans,
+      heroLines,
       {
-        opacity: [0, 1],
-        translateY: ['115%', '0%'],
-        rotate: [desktop ? 4 : 0, 0],
-        duration: 780,
+        translateY: [desktop ? 10 : 6, 0],
+        duration: 300,
         ease: KINETIC_EASE,
-        delay: stagger(38),
+        delay: stagger(25),
       },
-      120,
+      0,
+    );
+  } else if (heroTitle) {
+    timeline.add(
+      heroTitle,
+      {
+        translateY: [desktop ? 10 : 6, 0],
+        duration: 300,
+        ease: KINETIC_EASE,
+      },
+      0,
     );
   }
 
+  if (heroSubcopy) {
+    timeline.add(
+      heroSubcopy,
+      {
+        translateY: [desktop ? 10 : 6, 0],
+        duration: 320,
+      },
+      0,
+    );
+  }
+
+  if (heroDropzone) {
+    timeline.add(
+      heroDropzone,
+      {
+        translateY: [desktop ? 14 : 8, 0],
+        scale: [0.985, 1],
+        duration: 340,
+      },
+      0,
+    );
+  }
+
+  if (heroCta) {
+    timeline.add(
+      heroCta,
+      {
+        translateY: [8, 0],
+        scale: [0.98, 1],
+        duration: 300,
+      },
+      0,
+    );
+  }
+
+  if (heroChips.length) {
+    timeline.add(
+      heroChips,
+      {
+        translateY: [6, 0],
+        duration: 280,
+        delay: stagger(25),
+      },
+      0,
+    );
+  }
+
+  // Decorative SVG accents (aria-hidden="true", pointer-events-none)
   if (underlinePaths.length) {
     timeline.add(
       svg.createDrawable(underlinePaths),
       {
         draw: ['0 0', '0 1'],
-        duration: 650,
+        duration: 580,
         ease: KINETIC_EASE,
       },
-      480,
+      120,
     );
   }
 
@@ -185,63 +180,10 @@ export function initHeroEntrance(): () => void {
       svg.createDrawable(guidePaths),
       {
         draw: ['0 0', '0 1'],
-        duration: 950,
-        delay: stagger(140),
+        duration: 850,
+        delay: stagger(120),
       },
-      440,
-    );
-  }
-
-  if (heroSubcopy) {
-    timeline.add(
-      heroSubcopy,
-      {
-        opacity: [0, 1],
-        translateY: [desktop ? 22 : 12, 0],
-        ...(desktop ? { filter: ['blur(4px)', 'blur(0px)'] } : {}),
-        duration: MOTION.duration.subcopy,
-      },
-      460,
-    );
-  }
-
-  if (heroDropzone) {
-    timeline.add(
-      heroDropzone,
-      {
-        opacity: [0, 1],
-        translateY: [desktop ? 32 : 18, 0],
-        scale: [0.95, 1],
-        duration: MOTION.duration.dropzone,
-      },
-      620,
-    );
-  }
-
-  if (heroCta) {
-    timeline.add(
-      heroCta,
-      {
-        opacity: [0, 1],
-        translateY: [12, 0],
-        scale: [0.94, 1],
-        duration: MOTION.duration.cta,
-      },
-      840,
-    );
-  }
-
-  if (heroChips.length) {
-    timeline.add(
-      heroChips,
-      {
-        opacity: [0, 1],
-        translateY: [10, 0],
-        scale: [0.94, 1],
-        duration: MOTION.duration.chips,
-        delay: stagger(MOTION.stagger.chips),
-      },
-      940,
+      160,
     );
   }
 
@@ -250,12 +192,12 @@ export function initHeroEntrance(): () => void {
       floatAccents,
       {
         opacity: [0, 1],
-        scale: [0.65, 1],
-        rotate: [-10, 0],
-        duration: 760,
-        delay: stagger(100),
+        scale: [0.72, 1],
+        rotate: [-8, 0],
+        duration: 620,
+        delay: stagger(80),
       },
-      780,
+      180,
     );
 
     timeline.call(() => {
@@ -306,7 +248,7 @@ export function initHeroEntrance(): () => void {
           }),
         );
       });
-    }, 1550);
+    }, 900);
   }
 
   // Scroll choreography across all screen sizes (scaled amplitudes on mobile/tablet)
