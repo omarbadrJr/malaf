@@ -406,6 +406,242 @@ label.dropzone-surface:has(:focus-visible) {
   transform: translateY(2px);
 }
 
+/* Homepage hero floating tool-icon tiles & Matter.js physics overlay */
+.hero-tile-mark {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+}
+
+.hero-tile-card {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 25%;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-float);
+  rotate: var(--rot);
+}
+
+.hero-tile-card > svg {
+  width: 56%;
+  height: 56%;
+  display: block;
+}
+
+@keyframes hero-tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) rotate(20deg) scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-tile-card {
+    animation: hero-tile-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: var(--d, 0s);
+  }
+}
+
+.hero-tile-mark[data-tile="0"] {
+  --s: 42px;
+  --x: 4px;
+  --y: -50px;
+  --rot: -11deg;
+  --d: 0s;
+}
+
+.hero-tile-mark[data-tile="1"] {
+  display: none;
+  --s: 0px;
+  --x: 0px;
+  --y: 0px;
+  --rot: 6deg;
+  --d: 0.05s;
+}
+
+.hero-tile-mark[data-tile="2"] {
+  --s: 42px;
+  --x: 8px;
+  --y: calc(100% + 6px);
+  --rot: 10deg;
+  --d: 0.1s;
+}
+
+.hero-tile-mark[data-tile="3"] {
+  --s: 42px;
+  --x: calc(100% - 46px);
+  --y: -50px;
+  --rot: 9deg;
+  --d: 0.03s;
+}
+
+.hero-tile-mark[data-tile="4"] {
+  display: none;
+  --s: 0px;
+  --x: 0px;
+  --y: 0px;
+  --rot: -8deg;
+  --d: 0.08s;
+}
+
+.hero-tile-mark[data-tile="5"] {
+  --s: 42px;
+  --x: calc(100% - 50px);
+  --y: calc(100% + 6px);
+  --rot: -12deg;
+  --d: 0.12s;
+}
+
+@media (min-width: 640px) {
+  .hero-tile-mark[data-tile="0"] {
+    --s: 60px;
+    --x: -16px;
+    --y: -58px;
+  }
+
+  .hero-tile-mark[data-tile="1"] {
+    display: block;
+    --s: 68px;
+    --x: -22px;
+    --y: calc(50% - 66px);
+  }
+
+  .hero-tile-mark[data-tile="2"] {
+    --s: 54px;
+    --x: -12px;
+    --y: calc(100% - 62px);
+  }
+
+  .hero-tile-mark[data-tile="3"] {
+    --s: 62px;
+    --x: calc(100% - 46px);
+    --y: -60px;
+  }
+
+  .hero-tile-mark[data-tile="4"] {
+    display: block;
+    --s: 66px;
+    --x: calc(100% - 44px);
+    --y: calc(50% - 65px);
+  }
+
+  .hero-tile-mark[data-tile="5"] {
+    --s: 56px;
+    --x: calc(100% - 44px);
+    --y: calc(100% - 62px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-tile-mark[data-tile="0"] {
+    --s: 84px;
+    --x: -76px;
+    --y: -104px;
+  }
+
+  .hero-tile-mark[data-tile="1"] {
+    --s: 112px;
+    --x: -102px;
+    --y: calc(50% - 120px);
+  }
+
+  .hero-tile-mark[data-tile="2"] {
+    --s: 76px;
+    --x: -64px;
+    --y: calc(100% - 110px);
+  }
+
+  .hero-tile-mark[data-tile="3"] {
+    --s: 92px;
+    --x: calc(100% - 14px);
+    --y: -108px;
+  }
+
+  .hero-tile-mark[data-tile="4"] {
+    --s: 108px;
+    --x: calc(100% - 8px);
+    --y: calc(50% - 118px);
+  }
+
+  .hero-tile-mark[data-tile="5"] {
+    --s: 80px;
+    --x: calc(100% - 14px);
+    --y: calc(100% - 112px);
+  }
+}
+
+@media (min-width: 1280px) {
+  .hero-tile-mark[data-tile="0"] {
+    --s: 88px;
+    --x: -108px;
+    --y: -124px;
+  }
+
+  .hero-tile-mark[data-tile="1"] {
+    --s: 124px;
+    --x: -152px;
+    --y: calc(50% - 140px);
+  }
+
+  .hero-tile-mark[data-tile="2"] {
+    --s: 76px;
+    --x: -92px;
+    --y: calc(100% - 120px);
+  }
+
+  .hero-tile-mark[data-tile="3"] {
+    --s: 96px;
+    --x: calc(100% + 16px);
+    --y: -128px;
+  }
+
+  .hero-tile-mark[data-tile="4"] {
+    --s: 116px;
+    --x: calc(100% + 36px);
+    --y: calc(50% - 136px);
+  }
+
+  .hero-tile-mark[data-tile="5"] {
+    --s: 80px;
+    --x: calc(100% + 16px);
+    --y: calc(100% - 124px);
+  }
+}
+
+.hero-physics-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  width: 100%;
+  height: 0;
+  overflow-x: clip;
+  pointer-events: none;
+}
+
+body > .hero-physics-layer .hero-tile-mark {
+  display: block;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+body > .hero-physics-layer .hero-tile-mark:active {
+  cursor: grabbing;
+}
+
+body > .hero-physics-layer .hero-tile-card {
+  animation: none;
+  rotate: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

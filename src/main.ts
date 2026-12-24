@@ -4,6 +4,7 @@ import '@fontsource-variable/jetbrains-mono';
 import 'virtual:uno.css';
 import './styles/tokens.css';
 
+import { prefersReducedMotion } from './animations/animation-config.ts';
 import { initHeroEntrance } from './animations/hero-entrance.ts';
 import { initInteractions } from './animations/interactions.ts';
 import { initLenis } from './animations/lenis.ts';
@@ -67,25 +68,17 @@ function mountDropzoneTileIcons(): void {
   for (const slot of slots) {
     const kind = slot.dataset['tileIcon'];
     if (kind === 'image') {
-      slot.appendChild(
-        createFileImageIcon({ size: 24, className: 'h-5 w-5 sm:h-7 sm:w-7 lg:h-9 lg:w-9' }),
-      );
+      slot.appendChild(createFileImageIcon({ size: 24 }));
     } else if (kind === 'crop') {
-      slot.appendChild(createCropIcon({ size: 24, className: 'h-8 w-8 lg:h-12 lg:w-12' }));
+      slot.appendChild(createCropIcon({ size: 24 }));
     } else if (kind === 'markdown') {
-      slot.appendChild(
-        createFileMarkdownIcon({ size: 24, className: 'h-5 w-5 sm:h-6 sm:w-6 lg:h-8 lg:w-8' }),
-      );
+      slot.appendChild(createFileMarkdownIcon({ size: 24 }));
     } else if (kind === 'pdf') {
-      slot.appendChild(
-        createFilePdfIcon({ size: 24, className: 'h-5 w-5 sm:h-7 sm:w-7 lg:h-10 lg:w-10' }),
-      );
+      slot.appendChild(createFilePdfIcon({ size: 24 }));
     } else if (kind === 'compress') {
-      slot.appendChild(createCompressIcon({ size: 24, className: 'h-8 w-8 lg:h-11 lg:w-11' }));
+      slot.appendChild(createCompressIcon({ size: 24 }));
     } else if (kind === 'merge') {
-      slot.appendChild(
-        createMergeIcon({ size: 24, className: 'h-5 w-5 sm:h-6 sm:w-6 lg:h-8 lg:w-8' }),
-      );
+      slot.appendChild(createMergeIcon({ size: 24 }));
     }
   }
 }
@@ -408,9 +401,49 @@ const cleanupInteractions = initInteractions();
 const cleanupWorkflow = initWorkflowStory();
 const cleanupReveals = initScrollReveals();
 
+let physicsDisposed = false;
+let cleanupHeroPhysics: (() => void) | null = null;
+let physicsTimer = 0;
+let cancelPhysicsTrigger: (() => void) | null = null;
+
+if (!prefersReducedMotion() && document.querySelector('.hero-tile-mark')) {
+  const startedAtTop = window.scrollY < 24;
+  let loaded = false;
+
+  const loadPhysics = (): void => {
+    if (loaded || physicsDisposed) return;
+    loaded = true;
+    cancelPhysicsTrigger?.();
+    cancelPhysicsTrigger = null;
+    void import('./animations/hero-physics.ts').then((mod) => {
+      if (physicsDisposed) return;
+      cleanupHeroPhysics = mod.startHeroPhysics({ startedAtTop });
+    });
+  };
+
+  const onFirstScroll = (): void => {
+    loadPhysics();
+  };
+
+  window.addEventListener('scroll', onFirstScroll, { passive: true, once: true });
+  cancelPhysicsTrigger = () => {
+    window.clearTimeout(physicsTimer);
+    window.removeEventListener('scroll', onFirstScroll);
+  };
+
+  const fontsReady = document.fonts ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+  void fontsReady.then(() => {
+    if (loaded || physicsDisposed) return;
+    physicsTimer = window.setTimeout(loadPhysics, 950);
+  });
+}
+
 const onPageHide = (event: PageTransitionEvent): void => {
   if (event.persisted) return;
   window.removeEventListener('pagehide', onPageHide);
+  physicsDisposed = true;
+  cancelPhysicsTrigger?.();
+  cleanupHeroPhysics?.();
   cleanupDropzone();
   cleanupCategoryFilter();
   cleanupLenis();
