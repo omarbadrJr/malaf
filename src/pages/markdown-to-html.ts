@@ -36,6 +36,7 @@ import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 type HtmlWorkbenchTab = 'markdown' | 'preview' | 'html';
 
@@ -163,8 +164,7 @@ function mountMarkdownToHtmlApp(root: HTMLElement): void {
 
     const updateStats = (): void => {
       const stats = computeTextStats(markdownText);
-      const nf = new Intl.NumberFormat('en-US');
-      statsLine.textContent = `${nf.format(stats.words)} words, ${formatFileSize(stats.bytes)}`;
+      statsLine.textContent = `${formatCount(stats.words, 'word')}, ${formatFileSize(stats.bytes)}`;
     };
     updateStats();
 
@@ -407,13 +407,12 @@ function mountMarkdownToHtmlApp(root: HTMLElement): void {
           const outputFile = new File([res.blob], res.filename, {
             type: 'text/html',
           });
-          const nf = new Intl.NumberFormat('en-US');
 
           resultSlot.textContent = '';
           resultSlot.appendChild(
             createMarkdownResultCard({
               title: 'Converted to HTML',
-              summaryText: `${nf.format(res.wordCount)} words, sanitized HTML`,
+              summaryText: `${formatCount(res.wordCount, 'word')}, sanitized HTML`,
               sizeComparison: `${formatFileSize(res.inputBytes)} → ${formatFileSize(res.outputBytes)}`,
               downloadLabel: 'Download HTML',
               outputFile,
