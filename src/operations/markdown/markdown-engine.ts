@@ -5,6 +5,7 @@ import {
   isSafeExportImageUrl,
   isSafeLinkUrl,
   isSafePreviewImageUrl,
+  normalizeMarkdownTreeBlocks,
 } from './markdown-utils.ts';
 
 export type SanitizeMode = 'preview' | 'export';
@@ -115,12 +116,12 @@ export async function getMarked(): Promise<Marked> {
 
 export async function lexMarkdownTokens(markdown: string): Promise<Token[]> {
   const marked = await getMarked();
-  return marked.lexer(markdown);
+  return marked.lexer(normalizeMarkdownTreeBlocks(markdown));
 }
 
 export async function parseMarkdownRawHtml(markdown: string): Promise<string> {
   const marked = await getMarked();
-  return marked.parse(markdown, { async: false });
+  return marked.parse(normalizeMarkdownTreeBlocks(markdown), { async: false });
 }
 
 async function getDomPurify(): Promise<DOMPurify> {

@@ -37,6 +37,21 @@ const UNICODE_ASCII_FALLBACKS: Readonly<Record<string, string>> = {
   '\u2264': '<=',
   '\u2265': '>=',
   '\u2212': '-',
+  '\u2500': '-',
+  '\u2501': '-',
+  '\u2502': '|',
+  '\u2503': '|',
+  '\u250C': '+',
+  '\u2510': '+',
+  '\u2514': '`',
+  '\u2517': '`',
+  '\u2518': '+',
+  '\u251C': '|',
+  '\u2523': '|',
+  '\u2524': '|',
+  '\u252C': '+',
+  '\u2534': '+',
+  '\u253C': '+',
 };
 
 export function validateMarkdownFile(file: File): FileValidationResult {
@@ -250,8 +265,9 @@ export function buildStandaloneHtmlDocument(
       :root { color-scheme: light dark; }
       body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; max-width: 72ch; margin: 2.5rem auto; padding: 0 1.25rem; }
       img { max-width: 100%; height: auto; }
-      pre { overflow-x: auto; padding: 0.9rem 1rem; border-radius: 8px; border: 1px solid rgba(128, 128, 128, 0.35); }
+      pre { overflow-x: auto; padding: 0.9rem 1rem; border-radius: 8px; border: 1px solid rgba(128, 128, 128, 0.35); line-height: 1.45; }
       code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+      pre code { display: block; white-space: pre; line-height: 1.45; }
       blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 3px solid currentColor; }
       table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
       th, td { border: 1px solid rgba(128, 128, 128, 0.35); padding: 0.5rem 0.75rem; text-align: left; }
@@ -310,4 +326,221 @@ export function sanitizeTextForWinAnsi(input: string): {
   }
 
   return { text: out, substitutedCount };
+}
+
+interface FenceMarker {
+  char: '`' | '~';
+  length: number;
+}
+
+function matchOpeningFence(line: string): FenceMarker | null {
+  const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+  const marker = match?.[1];
+  const info = match?.[2] ?? '';
+  if (!marker) return null;
+  const char = marker[0] === '~' ? '~' : '`';
+  if (char === '`' && info.includes('`')) {
+    return null;
+  }
+  return { char, length: marker.length };
+}
+
+function isClosingFence(line: string, openFence: FenceMarker): boolean {
+  const match = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+  const marker = match?.[1];
+  if (!marker) return false;
+  return marker[0] === openFence.char && marker.length >= openFence.length;
+}
+
+function isMarkdownTableDelimiterRow(line: string): boolean {
+  return (
+    /^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(?:\|[ \t]*:?-{2,}:?[ \t]*)+\|?[ \t]*$/.test(line) ||
+    /^[ \t]*\|[ \t]*:?-{2,}:?[ \t]*\|[ \t]*$/.test(line)
+  );
+}
+
+function isUnicodeTreeBranchLine(line: string): boolean {
+  return /^[ \t]*(?:[│┃][ \t]*)*[├└┣┗](?:[─━]+|-+|[ \t]+\S)/.test(line);
+}
+
+function isAsciiTreeBranchLine(line: string): boolean {
+  if (isMarkdownTableDelimiterRow(line)) return false;
+  return /^[ \t]*(?:\|[ \t]*)*(?:\|--+|\+--+|\\--+|`--+)(?:[ \t]+\S|[^-:\s|])/.test(line);
+}
+
+function isUnicodeVerticalLine(line: string): boolean {
+  return /^[ \t]*[│┃](?:[ \t]*$|[ \t]+\S)/.test(line);
+}
+
+function isAsciiVerticalSpacerLine(line: string): boolean {
+  return /^[ \t]*\|(?:[ \t]*\|)*[ \t]*$/.test(line);
+}
+
+function isTreeBranchLine(line: string): boolean {
+  return isUnicodeTreeBranchLine(line) || isAsciiTreeBranchLine(line);
+}
+
+function isTreeConnectorLine(line: string): boolean {
+  return isTreeBranchLine(line) || isUnicodeVerticalLine(line);
+}
+
+function getIndentWidth(line: string): number {
+  let width = 0;
+  for (const ch of line) {
+    if (ch === ' ') {
+      width += 1;
+    } else if (ch === '\t') {
+      width += 4;
+    } else {
+      break;
+    }
+  }
+  return width;
+}
+
+function isValidTreeRootLine(line: string): boolean {
+  if (line.trim().length === 0) return false;
+  if (/^[ \t]*#{1,6}(?:[ \t]|$)/.test(line)) return false;
+  if (/^[ \t]*>/.test(line)) return false;
+  if (/^[ \t]*(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|={3,}[ \t]*)$/.test(line)) {
+    return false;
+  }
+  if (/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/.test(line)) return false;
+  if (/^ {0,3}(?:`{3,}|~{3,})/.test(line)) return false;
+  if (isMarkdownTableDelimiterRow(line) || /^[ \t]*\|.*\|[ \t]*$/.test(line)) {
+    return false;
+  }
+  return true;
+}
+
+function isIndentedTreeContinuation(line: string, lastTreeIndent: number): boolean {
+  if (line.trim().length === 0) return false;
+  if (getIndentWidth(line) < lastTreeIndent + 2) return false;
+  if (matchOpeningFence(line)) return false;
+  return isValidTreeRootLine(line);
+}
+
+function computeSafeBacktickFence(lines: readonly string[]): string {
+  let maxRun = 0;
+  for (const line of lines) {
+    const runs = line.match(/`+/g);
+    if (!runs) continue;
+    for (const run of runs) {
+      if (run.length > maxRun) {
+        maxRun = run.length;
+      }
+    }
+  }
+  return '`'.repeat(Math.max(3, maxRun + 1));
+}
+
+export function normalizeMarkdownTreeBlocks(markdown: string): string {
+  if (!markdown) return markdown;
+
+  const eol = markdown.includes('\r\n') ? '\r\n' : '\n';
+  const lines = markdown.split(/\r\n|\r|\n/);
+  const output: string[] = [];
+
+  let openFence: FenceMarker | null = null;
+  let prevOutputIsRootCandidate = false;
+  let modified = false;
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i] ?? '';
+
+    if (openFence) {
+      output.push(line);
+      if (isClosingFence(line, openFence)) {
+        openFence = null;
+      }
+      prevOutputIsRootCandidate = false;
+      i += 1;
+      continue;
+    }
+
+    const fenceStart = matchOpeningFence(line);
+    if (fenceStart) {
+      openFence = fenceStart;
+      output.push(line);
+      prevOutputIsRootCandidate = false;
+      i += 1;
+      continue;
+    }
+
+    if (isTreeConnectorLine(line)) {
+      let j = i;
+      let connectorCount = 0;
+      let branchCount = 0;
+      let lastTreeIndent = getIndentWidth(line);
+
+      while (j < lines.length) {
+        const curr = lines[j] ?? '';
+        if (curr.trim().length === 0 || matchOpeningFence(curr)) {
+          break;
+        }
+
+        if (isTreeConnectorLine(curr)) {
+          connectorCount += 1;
+          if (isTreeBranchLine(curr)) {
+            branchCount += 1;
+          }
+          lastTreeIndent = getIndentWidth(curr);
+          j += 1;
+          continue;
+        }
+
+        if (isAsciiVerticalSpacerLine(curr)) {
+          let k = j + 1;
+          while (k < lines.length && isAsciiVerticalSpacerLine(lines[k] ?? '')) {
+            k += 1;
+          }
+          const nextNonSpacer = k < lines.length ? (lines[k] ?? '') : '';
+          if (
+            nextNonSpacer.trim().length > 0 &&
+            !matchOpeningFence(nextNonSpacer) &&
+            isTreeConnectorLine(nextNonSpacer)
+          ) {
+            j = k;
+            continue;
+          }
+          break;
+        }
+
+        if (isIndentedTreeContinuation(curr, lastTreeIndent)) {
+          j += 1;
+          continue;
+        }
+
+        break;
+      }
+
+      if (connectorCount >= 2 && branchCount >= 1) {
+        const blockLines: string[] = [];
+        if (prevOutputIsRootCandidate && output.length > 0) {
+          const prevLine = output[output.length - 1];
+          if (prevLine !== undefined && isValidTreeRootLine(prevLine)) {
+            output.pop();
+            blockLines.push(prevLine);
+          }
+        }
+        blockLines.push(...lines.slice(i, j));
+        const fence = computeSafeBacktickFence(blockLines);
+        output.push(`${fence}text`, ...blockLines, fence);
+        modified = true;
+      } else {
+        output.push(...lines.slice(i, j));
+      }
+
+      prevOutputIsRootCandidate = false;
+      i = j;
+      continue;
+    }
+
+    output.push(line);
+    prevOutputIsRootCandidate = isValidTreeRootLine(line);
+    i += 1;
+  }
+
+  return modified ? output.join(eol) : markdown;
 }

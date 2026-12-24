@@ -14,6 +14,7 @@ import {
   isSafePreviewImageUrl,
   isWinAnsiCodePoint,
   normalizeHexColor,
+  normalizeMarkdownTreeBlocks,
   parseHexColorToRgb,
   readTextFileSafely,
   sanitizeTextForWinAnsi,
@@ -108,6 +109,10 @@ test('sanitizeTextForWinAnsi maps symbols cleanly and preserves Latin-1 + Window
   assert.equal(res.text, 'Step A -> Step B [x] café — ???');
   assert.equal(res.substitutedCount, 5);
 
+  const treeRes = sanitizeTextForWinAnsi('├── report.pdf\n│   └── style.css');
+  assert.equal(treeRes.text, '|-- report.pdf\n|   `-- style.css');
+  assert.equal(treeRes.substitutedCount, 7);
+
   const clean = sanitizeTextForWinAnsi('Simple Latin-1: naïve — “quoted” €5');
   assert.equal(clean.substitutedCount, 0);
 });
@@ -127,5 +132,206 @@ test('normalizeHexColor, parseHexColorToRgb, isDarkHexColor, and filename saniti
   assert.equal(
     buildMarkdownOutputFilename('Quarterly/Report:2026?.md', 'document', 'pdf'),
     'Quarterly_Report_2026_.pdf'
+  );
+});
+
+test('normalizeMarkdownTreeBlocks wraps the exact Issue #72 StudentID_FullName.zip Unicode tree in a fenced code block', () => {
+  const input = [
+    '## Required submission structure',
+    '',
+    'Create the project so the final ZIP has this structure, with no',
+    'extra enclosing folder:',
+    '',
+    'StudentID_FullName.zip',
+    '├── report.pdf',
+    '└── code/',
+    '    ├── index.php',
+    '    ├── add_book.php',
+    '    ├── update_book.php',
+    '    ├── delete_book.php',
+    '    ├── add_note.php',
+    '    ├── db.php',
+    '    ├── database.sql',
+    '    ├── css/',
+    '    │   └── style.css',
+    '    └── js/',
+    '        └── script.js',
+  ].join('\n');
+
+  const expected = [
+    '## Required submission structure',
+    '',
+    'Create the project so the final ZIP has this structure, with no',
+    'extra enclosing folder:',
+    '',
+    '```text',
+    'StudentID_FullName.zip',
+    '├── report.pdf',
+    '└── code/',
+    '    ├── index.php',
+    '    ├── add_book.php',
+    '    ├── update_book.php',
+    '    ├── delete_book.php',
+    '    ├── add_note.php',
+    '    ├── db.php',
+    '    ├── database.sql',
+    '    ├── css/',
+    '    │   └── style.css',
+    '    └── js/',
+    '        └── script.js',
+    '```',
+  ].join('\n');
+
+  assert.equal(normalizeMarkdownTreeBlocks(input), expected);
+});
+
+test('normalizeMarkdownTreeBlocks wraps ASCII tree connectors including vertical spacer bridges', () => {
+  const input = [
+    'project/',
+    '|-- src/',
+    '|   |-- index.ts',
+    '|   `-- utils.ts',
+    '`-- README.md',
+    '',
+    '.',
+    '+-- app/',
+    '|',
+    '\\-- tests/',
+  ].join('\n');
+
+  const expected = [
+    '```text',
+    'project/',
+    '|-- src/',
+    '|   |-- index.ts',
+    '|   `-- utils.ts',
+    '`-- README.md',
+    '```',
+    '',
+    '```text',
+    '.',
+    '+-- app/',
+    '|',
+    '\\-- tests/',
+    '```',
+  ].join('\n');
+
+  assert.equal(normalizeMarkdownTreeBlocks(input), expected);
+});
+
+test('normalizeMarkdownTreeBlocks leaves already-fenced trees untouched across backtick, tilde, and 4-backtick fences', () => {
+  const input = [
+    '```',
+    'root/',
+    '├── a.txt',
+    '└── b.txt',
+    '```',
+    '',
+    '~~~text',
+    'project/',
+    '|-- src/',
+    '`-- index.ts',
+    '~~~',
+    '',
+    '````markdown',
+    '```',
+    'nested/',
+    '├── one.md',
+    '└── two.md',
+    '```',
+    '````',
+  ].join('\n');
+
+  assert.equal(normalizeMarkdownTreeBlocks(input), input);
+});
+
+test('normalizeMarkdownTreeBlocks picks a backtick fence strictly longer than internal backtick runs', () => {
+  const input = [
+    'docs/',
+    '├── ```snippet```',
+    '└── guide.md',
+  ].join('\n');
+
+  const expected = [
+    '````text',
+    'docs/',
+    '├── ```snippet```',
+    '└── guide.md',
+    '````',
+  ].join('\n');
+
+  assert.equal(normalizeMarkdownTreeBlocks(input), expected);
+});
+
+test('normalizeMarkdownTreeBlocks preserves headings, prose, lists, blockquotes, horizontal rules, tables, and single connectors', () => {
+  const untouched = [
+    '# Title',
+    '',
+    'Just a normal paragraph with **bold** and `inline code`.',
+    '',
+    '> Quote line one',
+    '> Quote line two',
+    '',
+    '---',
+    '***',
+    '___',
+    '',
+    '- bullet one',
+    '* bullet two',
+    '+ bullet three',
+    '1. ordered one',
+    '',
+    '| Name | Role |',
+    '|---|---|',
+    '| Ada | Engineer |',
+    '',
+    'Single stray line:',
+    '├── only-one',
+  ].join('\n');
+
+  assert.equal(normalizeMarkdownTreeBlocks(untouched), untouched);
+
+  const headingAboveTree = ['## Layout', '├── a.txt', '└── b.txt'].join('\n');
+  assert.equal(
+    normalizeMarkdownTreeBlocks(headingAboveTree),
+    ['## Layout', '```text', '├── a.txt', '└── b.txt', '```'].join('\n')
+  );
+
+  const blockquoteAboveTree = ['> Header', '├── a.txt', '└── b.txt'].join('\n');
+  assert.equal(
+    normalizeMarkdownTreeBlocks(blockquoteAboveTree),
+    ['> Header', '```text', '├── a.txt', '└── b.txt', '```'].join('\n')
+  );
+
+  const listAboveTree = ['- Item', '├── a.txt', '└── b.txt'].join('\n');
+  assert.equal(
+    normalizeMarkdownTreeBlocks(listAboveTree),
+    ['- Item', '```text', '├── a.txt', '└── b.txt', '```'].join('\n')
+  );
+
+  const hrAboveTree = ['---', '├── a.txt', '└── b.txt'].join('\n');
+  assert.equal(
+    normalizeMarkdownTreeBlocks(hrAboveTree),
+    ['---', '```text', '├── a.txt', '└── b.txt', '```'].join('\n')
+  );
+
+  const treeWithContinuationAndTrailingProse = [
+    'app/',
+    '├── src/',
+    '    continued comment',
+    '└── README.md',
+    'After the tree.',
+  ].join('\n');
+  assert.equal(
+    normalizeMarkdownTreeBlocks(treeWithContinuationAndTrailingProse),
+    [
+      '```text',
+      'app/',
+      '├── src/',
+      '    continued comment',
+      '└── README.md',
+      '```',
+      'After the tree.',
+    ].join('\n')
   );
 });

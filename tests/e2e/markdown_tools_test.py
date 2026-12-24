@@ -467,16 +467,79 @@ def verify_markdown_editor(browser: Browser, base_url: str, errors: list[str]) -
     expect(page.locator("[data-md-pdf-preview]")).to_be_visible()
     expect(page.locator('[data-pdf-preview-page="1"] canvas')).to_be_visible()
     assert_clean_security_state(page, errors)
+
+    # Issue #72: Un-fenced directory tree renders as <pre><code> preserving lines & indentation
+    tree_markdown = "\n".join(
+        [
+            "## Required submission structure",
+            "",
+            "Create the project so the final ZIP has this structure, with no",
+            "extra enclosing folder:",
+            "",
+            "StudentID_FullName.zip",
+            "├── report.pdf",
+            "└── code/",
+            "    ├── index.php",
+            "    ├── add_book.php",
+            "    ├── update_book.php",
+            "    ├── delete_book.php",
+            "    ├── add_note.php",
+            "    ├── db.php",
+            "    ├── database.sql",
+            "    ├── css/",
+            "    │   └── style.css",
+            "    └── js/",
+            "        └── script.js",
+        ]
+    )
+    page.goto(f"{base_url}/markdown-editor", wait_until="networkidle")
+    textarea = page.locator("[data-md-editor-input]")
+    preview = page.locator("[data-md-editor-preview]")
+    textarea.fill(tree_markdown)
+    code_block = preview.locator("pre code")
+    expect(code_block).to_be_visible()
+    rendered_tree = code_block.text_content() or ""
+    assert "StudentID_FullName.zip" in rendered_tree
+    assert "├── report.pdf" in rendered_tree
+    assert "    │   └── style.css" in rendered_tree
+    assert "        └── script.js" in rendered_tree
+    assert rendered_tree.count("\n") >= 13, f"Expected preserved newlines, got: {rendered_tree!r}"
+    collapsed_p = page.evaluate(
+        """() => Array.from(document.querySelectorAll('[data-md-editor-preview] p'))
+            .some(p => (p.textContent || '').includes('├──') || (p.textContent || '').includes('└──'))"""
+    )
+    assert not collapsed_p, "Directory tree collapsed into a <p> element"
+    tree_styles = page.evaluate(
+        """() => {
+          const pre = document.querySelector('[data-md-editor-preview] pre');
+          const code = pre?.querySelector('code');
+          return {
+            preOverflowX: pre ? getComputedStyle(pre).overflowX : '',
+            codeWhiteSpace: code ? getComputedStyle(code).whiteSpace : '',
+          };
+        }"""
+    )
+    assert tree_styles["preOverflowX"] == "auto", tree_styles
+    assert tree_styles["codeWhiteSpace"] == "pre", tree_styles
+    assert_no_horizontal_overflow(page, "/markdown-editor desktop tree")
+    assert_clean_security_state(page, errors)
     context.close()
 
-    # Mobile responsive check (375px)
+    # Mobile responsive check (375px) including un-fenced tree rendering
     m_ctx = browser.new_context(viewport={"width": 375, "height": 812})
     m_page = m_ctx.new_page()
     attach_security_and_error_guards(m_page, errors)
     m_page.goto(f"{base_url}/markdown-editor", wait_until="networkidle")
     assert_no_horizontal_overflow(m_page, "/markdown-editor mobile")
+    m_page.locator("[data-md-editor-input]").fill(tree_markdown)
     m_page.locator('[data-segment-value="preview"]').click()
-    expect(m_page.locator("[data-md-editor-preview]")).to_be_visible()
+    m_preview = m_page.locator("[data-md-editor-preview]")
+    expect(m_preview.locator("pre code")).to_be_visible()
+    m_tree_text = m_preview.locator("pre code").text_content() or ""
+    assert "StudentID_FullName.zip" in m_tree_text
+    assert "    │   └── style.css" in m_tree_text
+    assert "        └── script.js" in m_tree_text
+    assert_no_horizontal_overflow(m_page, "/markdown-editor mobile tree")
     assert_clean_security_state(m_page, errors)
     m_ctx.close()
 

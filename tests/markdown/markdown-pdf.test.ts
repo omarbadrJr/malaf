@@ -127,3 +127,50 @@ test('renderPdfBlocksToPdf applies custom outputFilename, metadata title, and li
     assert.equal(parsed.getPageCount(), 1);
   }
 });
+
+test('lexMarkdownTokens + renderPdfBlocksToPdf turns an un-fenced directory tree into a code block PDF cleanly', async () => {
+  const md = [
+    '## Required submission structure',
+    '',
+    'Create the project so the final ZIP has this structure, with no',
+    'extra enclosing folder:',
+    '',
+    'StudentID_FullName.zip',
+    '├── report.pdf',
+    '└── code/',
+    '    ├── css/',
+    '    │   └── style.css',
+    '    └── js/',
+    '        └── script.js',
+  ].join('\n');
+
+  const tokens = await lexMarkdownTokens(md);
+  const blocks = markdownTokensToPdfBlocks(tokens);
+  const codeBlock = blocks.find((b) => b.kind === 'code');
+
+  assert.ok(codeBlock, 'Expected un-fenced tree to be lexed as a code block');
+  assert.ok(codeBlock.text.includes('StudentID_FullName.zip'));
+  assert.ok(codeBlock.text.includes('    │   └── style.css'));
+
+  const result = await renderPdfBlocksToPdf(
+    blocks,
+    {
+      pageSize: 'a4',
+      margins: 'normal',
+      fontScale: 'standard',
+      includePageNumbers: true,
+    },
+    createTestContext(),
+    'Required submission structure',
+    'submission.md',
+    Buffer.byteLength(md)
+  );
+
+  assert.equal(result.filename, 'submission.pdf');
+  assert.ok(result.pageCount >= 1);
+  assert.ok(result.substitutedGlyphCount > 0);
+  const parsed = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()), {
+    updateMetadata: false,
+  });
+  assert.equal(parsed.getPageCount(), result.pageCount);
+});

@@ -460,15 +460,20 @@ dialog::backdrop {
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 0.85rem 1rem;
+  max-width: 100%;
   overflow-x: auto;
+  line-height: 1.45;
 }
 
 .md-prose pre code {
+  display: block;
   background-color: transparent;
   border: 0;
   padding: 0;
   font-size: 0.85rem;
-  line-height: 1.55;
+  line-height: 1.45;
+  white-space: pre;
+  overflow-wrap: normal;
 }
 
 .md-prose blockquote {
