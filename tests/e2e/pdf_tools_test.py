@@ -17,6 +17,7 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 
 PDF_3 = FIXTURES / "sample-3page.pdf"
 PDF_2 = FIXTURES / "sample-2page.pdf"
+PDF_20 = FIXTURES / "sample-20page.pdf"
 PDF_ACADEMIC = FIXTURES / "sample-academic-nonlatin.pdf"
 PDF_ENCRYPTED = FIXTURES / "sample-encrypted.pdf"
 PDF_CORRUPT = FIXTURES / "corrupt-document.pdf"
@@ -293,6 +294,126 @@ def verify_reorder_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> No
     expect(page.locator("[data-start-over-new-file]")).to_have_text("Reorder new file")
     page.locator("[data-start-over-home]").click()
     page.wait_for_url(f"{BASE_URL}/")
+
+    context.close()
+
+    verify_reorder_sticky_toolbar_scroll(browser, errors)
+
+
+def verify_reorder_sticky_toolbar_scroll(
+    browser: Browser, errors: list[str]
+) -> None:
+    context = browser.new_context(viewport={"width": 1280, "height": 800})
+    page = context.new_page()
+    attach_guards(page, errors)
+
+    page.goto(f"{BASE_URL}/reorder-pdf", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(PDF_20))
+
+    cards = page.locator("[data-pdf-page-card]")
+    expect(cards).to_have_count(20)
+    expect(cards.nth(0).locator("img")).to_be_visible()
+    expect(page.locator("[data-reorder-sticky-bar]")).to_be_visible()
+
+    # Select page 1 and rotate right once so Undo is enabled and selection row is visible
+    cards.nth(0).click()
+    expect(page.locator("[data-reorder-toolbar]")).to_be_visible()
+    expect(page.locator("[data-reorder-selected-count]")).to_have_text("1 selected")
+    page.locator('[data-reorder-op="rotate-right"]').click()
+    expect(cards.nth(0)).to_contain_text("90°")
+    expect(page.locator("[data-history-undo]")).to_be_enabled()
+
+    # Verify explicit computed borders (UnoCSS runs without @unocss/reset)
+    borders = page.evaluate(
+        """() => {
+          const sticky = getComputedStyle(document.querySelector('[data-reorder-sticky-bar]'));
+          const toolbar = getComputedStyle(document.querySelector('[data-reorder-toolbar]'));
+          return {
+            sticky: {
+              top: sticky.borderTopWidth, topStyle: sticky.borderTopStyle,
+              right: sticky.borderRightWidth, rightStyle: sticky.borderRightStyle,
+              bottom: sticky.borderBottomWidth, bottomStyle: sticky.borderBottomStyle,
+              left: sticky.borderLeftWidth, leftStyle: sticky.borderLeftStyle,
+            },
+            toolbar: {
+              top: toolbar.borderTopWidth, topStyle: toolbar.borderTopStyle,
+              right: toolbar.borderRightWidth, bottom: toolbar.borderBottomWidth, left: toolbar.borderLeftWidth,
+            },
+          };
+        }"""
+    )
+    for side in ("top", "right", "bottom", "left"):
+        assert borders["sticky"][side] == "1px", f"stickyBar border-{side}-width: {borders}"
+        assert borders["sticky"][f"{side}Style"] == "solid", f"stickyBar border-{side}-style: {borders}"
+    assert borders["toolbar"]["top"] == "1px", f"selectionToolbar border-top-width: {borders}"
+    assert borders["toolbar"]["topStyle"] == "solid", f"selectionToolbar border-top-style: {borders}"
+    for side in ("right", "bottom", "left"):
+        assert borders["toolbar"][side] == "0px", f"selectionToolbar border-{side}-width: {borders}"
+
+    for offset in (350, 700):
+        actual_scroll = page.evaluate(
+            """async (y) => {
+              window.scrollTo(0, y);
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              return window.scrollY;
+            }""",
+            offset,
+        )
+        assert actual_scroll >= offset - 2, (
+            f"Expected scrollY >= {offset - 2}, got {actual_scroll}"
+        )
+
+        metrics = page.evaluate(
+            """() => {
+              const box = (sel) => {
+                const el = document.querySelector(sel);
+                if (!el) return null;
+                const r = el.getBoundingClientRect();
+                return { top: r.top, right: r.right, bottom: r.bottom, left: r.left, width: r.width, height: r.height };
+              };
+              const undoEl = document.querySelector('[data-history-undo]');
+              const undoRect = undoEl.getBoundingClientRect();
+              const hit = document.elementFromPoint(undoRect.left + undoRect.width / 2, undoRect.top + undoRect.height / 2);
+              return {
+                viewportHeight: window.innerHeight,
+                sticky: box('[data-reorder-sticky-bar]'),
+                undo: box('[data-history-undo]'),
+                redo: box('[data-history-redo]'),
+                toolbar: box('[data-reorder-toolbar]'),
+                undoHit: Boolean(hit && (hit === undoEl || undoEl.contains(hit))),
+              };
+            }"""
+        )
+        vh = metrics["viewportHeight"]
+        for key in ("sticky", "undo", "redo", "toolbar"):
+            b = metrics[key]
+            assert b is not None and b["width"] > 0 and b["height"] > 0, (
+                f"Invalid bounding box for {key} at scroll {offset}: {metrics}"
+            )
+        undo_box = metrics["undo"]
+        redo_box = metrics["redo"]
+        toolbar_box = metrics["toolbar"]
+        assert undo_box["bottom"] <= toolbar_box["top"] + 0.5, (
+            f"Undo overlaps selection toolbar at scroll {offset}: {metrics}"
+        )
+        assert redo_box["bottom"] <= toolbar_box["top"] + 0.5, (
+            f"Redo overlaps selection toolbar at scroll {offset}: {metrics}"
+        )
+        for name, b in (("undo", undo_box), ("redo", redo_box), ("toolbar", toolbar_box)):
+            assert b["top"] >= 55.5 and b["bottom"] <= vh, (
+                f"{name} clipped outside viewport at scroll {offset}: {metrics}"
+            )
+        assert metrics["undoHit"], f"Undo center hit-test occluded at scroll {offset}: {metrics}"
+
+    # Undo and Redo succeed via standard hit-tested click while scrolled at 700px
+    page.locator("[data-history-undo]").click()
+    expect(cards.nth(0)).not_to_contain_text("90°")
+    expect(page.locator("[data-history-undo]")).to_be_disabled()
+    expect(page.locator("[data-history-redo]")).to_be_enabled()
+
+    page.locator("[data-history-redo]").click()
+    expect(cards.nth(0)).to_contain_text("90°")
+    expect(page.locator("[data-history-undo]")).to_be_enabled()
 
     context.close()
 
