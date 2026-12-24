@@ -125,6 +125,7 @@ def verify_merge_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None
 
     expect(page.locator("[data-merge-stats]")).to_contain_text("2 PDFs")
     expect(page.locator("[data-merge-stats]")).to_contain_text("5 pages")
+    expect(page.locator("img[data-file-thumbnail]")).to_have_count(0)
     assert_no_3d_stage(page)
 
     # Encrypted and corrupt PDFs fail gracefully without discarding existing files
@@ -492,6 +493,23 @@ def verify_pdf_to_images(browser: Browser, errors: list[str], tmp_dir: Path) -> 
     context.close()
 
 
+def assert_valid_file_thumbnails(page: Page, expected_count: int) -> None:
+    rows = page.locator("[data-file-row]")
+    expect(rows).to_have_count(expected_count)
+    for i in range(expected_count):
+        expect(rows.nth(i).locator("img[data-file-thumbnail]")).to_be_visible()
+    page.wait_for_function(
+        """(expected) => {
+          const imgs = Array.from(document.querySelectorAll('[data-file-row] img[data-file-thumbnail]'));
+          return (
+            imgs.length === expected &&
+            imgs.every((img) => img.complete && img.naturalWidth > 0 && img.src.startsWith('blob:'))
+          );
+        }""",
+        arg=expected_count,
+    )
+
+
 def verify_images_to_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None:
     context = browser.new_context(
         viewport={"width": 1280, "height": 800}, accept_downloads=True
@@ -508,12 +526,14 @@ def verify_images_to_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> 
     expect(page.locator("[data-images-to-pdf-stats]")).to_contain_text("3 images")
     rows = page.locator("[data-file-row]")
     expect(rows).to_have_count(3)
+    assert_valid_file_thumbnails(page, 3)
     # EXIF-6 portrait image shows upright 80 x 120 dimensions
     expect(rows.nth(2)).to_contain_text("80 × 120")
 
-    # Move row 2 up via button
+    # Move row 2 up via button and verify thumbnails remain valid
     rows.nth(2).locator("[data-file-move-up]").click()
     expect(rows.nth(1)).to_have_attribute("data-file-name", "sample-portrait-exif6.jpg")
+    assert_valid_file_thumbnails(page, 3)
 
     page.locator("[data-images-to-pdf-submit]").click()
     expect(page.locator("[data-images-to-pdf-result]")).to_be_visible()
@@ -525,6 +545,24 @@ def verify_images_to_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> 
     out_path = tmp_dir / dl.suggested_filename
     dl.save_as(str(out_path))
     assert out_path.read_bytes()[:5] == b"%PDF-"
+
+    # Edit again, remove a row, and verify remaining thumbnails stay valid
+    page.locator("[data-result-edit-again]").click()
+    rows.nth(0).locator("[data-file-remove]").click()
+    expect(page.locator("[data-images-to-pdf-stats]")).to_contain_text("2 images")
+    assert_valid_file_thumbnails(page, 2)
+
+    # Start over clears all rows cleanly
+    page.locator("[data-images-to-pdf-start-over]").click()
+    expect(page.locator("[data-tool-dropzone]")).to_be_visible()
+    expect(page.locator("[data-file-row]")).to_have_count(0)
+
+    # Re-upload and exercise result Start over -> home (pagehide cleanup)
+    page.locator("[data-tool-file-input]").set_input_files([str(IMG_LANDSCAPE)])
+    assert_valid_file_thumbnails(page, 1)
+    page.locator("[data-images-to-pdf-submit]").click()
+    expect(page.locator("[data-images-to-pdf-result]")).to_be_visible()
+    expect(page.locator("[data-result-summary]")).to_have_text("1 page")
 
     # Start over popup on Images to PDF -> "Combine new files" & "Go to home screen"
     page.locator("[data-result-start-over]").click()
