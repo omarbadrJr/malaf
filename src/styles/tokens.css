@@ -170,13 +170,36 @@ body {
 }
 
 
-/* Metric-matched fallback so Bricolage swap doesn't shift layout (CLS) */
+/* Metric-matched fallbacks so Bricolage Grotesque swap doesn't shift layout (CLS) */
 @font-face {
   font-family: "Bricolage Fallback";
-  src: local("Arial"), local("Helvetica Neue"), local("system-ui");
-  size-adjust: 104%;
-  ascent-override: 92%;
-  descent-override: 24%;
+  font-style: normal;
+  font-weight: 200 500;
+  src:
+    local("Arial"),
+    local("Helvetica Neue"),
+    local("Liberation Sans"),
+    local("Roboto"),
+    local("DejaVu Sans");
+  size-adjust: 110%;
+  ascent-override: 85%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Bricolage Fallback";
+  font-style: normal;
+  font-weight: 600 800;
+  src:
+    local("Arial Bold"),
+    local("Helvetica Neue Bold"),
+    local("Liberation Sans Bold"),
+    local("Roboto Bold"),
+    local("DejaVu Sans Bold");
+  size-adjust: 100%;
+  ascent-override: 93%;
+  descent-override: 27%;
   line-gap-override: 0%;
 }
 
