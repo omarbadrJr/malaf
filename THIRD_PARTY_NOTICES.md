@@ -16,6 +16,8 @@ This file documents the third-party dependencies, self-hosted fonts, and bundled
 | `fflate` | `0.8.3` | `MIT` | Client-side ZIP archive packaging |
 | `lenis` | `1.3.30` | `MIT` | Smooth scroll runtime |
 | `marked` | `18.4.0` | `MIT` | Lazy-loaded CommonMark/GFM parser on Markdown routes |
+| `mermaid` | `13.0.0` | `MIT` | Lazy-loaded diagram renderer for `mermaid` code blocks on `/markdown-to-pdf` |
+| `@mermaid-js/*` (`core`, `mermaid-base`, `shared`, `diagram-*`) | `13.0.0` | `MIT` | First-party Mermaid parser/layout/diagram packages installed with `mermaid` |
 | `pdf-lib` | `1.17.1` | `MIT` | Client-side PDF structural manipulation |
 | `@pdf-lib/standard-fonts` | `1.0.0` | `MIT` | Transitive dependency of `pdf-lib` |
 | `@pdf-lib/upng` | `1.0.1` | `MIT` | Transitive dependency of `pdf-lib` |

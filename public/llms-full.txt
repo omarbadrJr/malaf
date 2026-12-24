@@ -80,8 +80,8 @@
 ### 10. Markdown to PDF
 - **URL:** https://vite-file.omarbadr.tech/markdown-to-pdf
 - **Inputs:** `.md` / `.markdown` files (up to 5 MB) or pasted Markdown text.
-- **Capabilities:** Renders CommonMark/GFM (headings, lists, blockquotes, tables, fenced code blocks) into selectable vector PDF text using `pdf-lib` with live paginated PDF.js sheet preview, configurable Page size (`A4`, `Letter`), Margins, Text size, Show page numbers, editable Output filename/title metadata, and Paper background presets (`White`, `Warm`, `Cream`, `Dark`, or custom hex color with automatic ink contrast).
-- **Limits:** Built-in standard PDF fonts (`Helvetica` and `Courier`) encode Latin-1 / Windows-1252 characters cleanly; characters outside WinAnsi are replaced with ASCII equivalents or placeholders rather than failing export. External image URLs are not fetched during PDF generation.
+- **Capabilities:** Renders CommonMark/GFM (headings, lists, blockquotes, tables, fenced code blocks) into selectable vector PDF text using `pdf-lib` with live paginated PDF.js sheet preview, configurable Page size (`A4`, `Letter`), Margins, Text size, Show page numbers, editable Output filename/title metadata, and Paper background presets (`White`, `Warm`, `Cream`, `Dark`, or custom hex color with automatic ink contrast). Adds clickable PDF link annotations for `http`, `https`, `mailto`, `tel`, and internal `#heading` anchors; embeds local PNG/JPEG/WebP/GIF files added under Local images plus PNG/JPEG/WebP/GIF data URLs; aligns box-drawing directory-tree characters to ASCII fallbacks; and renders fenced `mermaid` blocks to inline diagrams with a lazy-loaded Mermaid renderer.
+- **Limits:** Built-in standard PDF fonts (`Helvetica` and `Courier`) encode Latin-1 / Windows-1252 characters cleanly; characters outside WinAnsi are replaced with ASCII equivalents or placeholders rather than failing export. External image URLs are skipped rather than fetched during PDF generation, and Mermaid diagrams that fail to render stay as code blocks.
 
 ### 11. Markdown to HTML
 - **URL:** https://vite-file.omarbadr.tech/markdown-to-html

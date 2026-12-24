@@ -53,7 +53,10 @@
               "Convert .md files or pasted text into selectable vector PDF text with pdf-lib",
               "Live paginated PDF.js preview updating on paper size, margin, text scale, and background changes",
               "Paper background presets (White, Warm, Cream, Dark) with automatic ink contrast",
-              "Editable output filename and embedded PDF document title metadata"
+              "Editable output filename and embedded PDF document title metadata",
+              "Clickable external links and internal heading anchor jumps in exported PDFs",
+              "Local image embedding plus PNG, JPEG, WebP, and GIF data URL support",
+              "On-demand Mermaid diagram rendering and aligned ASCII fallbacks for box-drawing characters"
             ],
             "isPartOf": { "@type": "WebSite", "name": "Vite-File", "url": "https://vite-file.omarbadr.tech/" }
           },
@@ -81,6 +84,14 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "Vite-File uses built-in standard Helvetica and Courier Latin-1 fonts and replaces characters outside Latin-1 with safe fallbacks so documents export cleanly. Remote external image URLs are skipped rather than fetched."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can PDF export embed links, local images, and Mermaid diagrams?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Safe http, https, mailto, and tel links become clickable PDF link annotations, and #heading links jump to matching headings in the document. Local images added under Local images and PNG, JPEG, WebP, or GIF data URLs are embedded in the PDF, Mermaid code blocks render to diagrams on demand, and box-drawing tree characters fall back to aligned ASCII. External image URLs are skipped rather than fetched."
                 }
               }
             ]
@@ -167,7 +178,7 @@
             <h3 class="font-display text-base font-semibold text-ink">
               Does Markdown to PDF produce selectable text instead of flat screenshots?
             </h3>
-            <p class="mt-1.5 text-sm leading-[1.55] text-muted">
+            <p class="mt-1.5 text-pretty text-sm leading-[1.55] text-muted">
               Yes. Vite-File parses CommonMark and GitHub-flavored Markdown locally with marked and DOMPurify, then draws real selectable vector text, headings, tables, lists, and code blocks with pdf-lib alongside a live PDF.js sheet preview.
             </p>
           </div>
@@ -175,8 +186,16 @@
             <h3 class="font-display text-base font-semibold text-ink">
               How are non-Latin characters and remote images handled during PDF export?
             </h3>
-            <p class="mt-1.5 text-sm leading-[1.55] text-muted">
+            <p class="mt-1.5 text-pretty text-sm leading-[1.55] text-muted">
               Vite-File uses built-in standard Helvetica and Courier Latin-1 fonts and replaces characters outside Latin-1 with safe fallbacks so documents export cleanly. Remote external image URLs are skipped rather than fetched.
+            </p>
+          </div>
+          <div class="rounded-[10px] border border-borderSubtle bg-surface p-4">
+            <h3 class="font-display text-base font-semibold text-ink">
+              Can PDF export embed links, local images, and Mermaid diagrams?
+            </h3>
+            <p class="mt-1.5 text-pretty text-sm leading-[1.55] text-muted">
+              Safe http, https, mailto, and tel links become clickable PDF link annotations, and #heading links jump to matching headings in the document. Local images added under Local images and PNG, JPEG, WebP, or GIF data URLs are embedded in the PDF, Mermaid code blocks render to diagrams on demand, and box-drawing tree characters fall back to aligned ASCII. External image URLs are skipped rather than fetched.
             </p>
           </div>
         </div>

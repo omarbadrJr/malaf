@@ -231,6 +231,10 @@ software or creating an account.
     embedded `<script>` tags, inline event handlers, and unsafe URLs
     cannot execute.
 -   Keep Markdown libraries lazy-loaded on Markdown tool routes only.
+-   Markdown to PDF never fetches external image URLs or remote resources;
+    it embeds local/data images already in browser memory, adds clickable PDF
+    link annotations only for safe link targets, and lazy-loads Mermaid only
+    when a document contains a `mermaid` code block.
 
 ------------------------------------------------------------------------
 

@@ -6,6 +6,8 @@ import {
   buildMarkdownOutputFilename,
   buildStandaloneHtmlDocument,
   computeTextStats,
+  createHeadingSlugger,
+  decodeBase64Bytes,
   escapeHtml,
   extractDocumentTitle,
   isDarkHexColor,
@@ -14,9 +16,11 @@ import {
   isSafePreviewImageUrl,
   isWinAnsiCodePoint,
   normalizeHexColor,
+  parseDataImageUrl,
   parseHexColorToRgb,
   readTextFileSafely,
   sanitizeTextForWinAnsi,
+  slugifyMarkdownHeading,
   validateHtmlFile,
   validateMarkdownFile,
 } from '../../src/operations/markdown/markdown-utils.ts';
@@ -116,6 +120,39 @@ test('sanitizeTextForWinAnsi maps symbols cleanly and preserves Latin-1 + Window
     tree.text,
     'StudentID_FullName.zip\n|-- report.pdf\n`-- code/\n    `-- index.php'
   );
+});
+
+test('box-drawing characters fall back to aligned ASCII for directory trees', () => {
+  const tree = 'src/\n├── app.ts\n│   └── main.ts\n└── index.ts';
+  const res = sanitizeTextForWinAnsi(tree);
+  assert.equal(res.text, 'src/\n|-- app.ts\n|   `-- main.ts\n`-- index.ts');
+  assert.equal(res.substitutedCount, 10);
+});
+
+test('heading slugs dedupe predictably and match GitHub-style fragments', () => {
+  assert.equal(slugifyMarkdownHeading('  Café & Résumé: 2026! '), 'café--résumé-2026');
+  assert.equal(slugifyMarkdownHeading('???'), '');
+  const slug = createHeadingSlugger();
+  assert.equal(slug('Overview'), 'overview');
+  assert.equal(slug('Overview'), 'overview-1');
+  assert.equal(slug('Overview'), 'overview-2');
+  assert.equal(slug('???'), 'section');
+  assert.equal(slug('???'), 'section-1');
+});
+
+test('parseDataImageUrl and decodeBase64Bytes handle supported raster data URLs safely', () => {
+  const pngBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const parsed = parseDataImageUrl(`data:image/png;base64,${pngBase64}`);
+  assert.ok(parsed);
+  assert.equal(parsed.mime, 'image/png');
+  assert.deepEqual(Array.from(parsed.bytes.slice(0, 8)), [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.equal(parseDataImageUrl('data:image/svg+xml;base64,PHN2Zy8+'), null);
+  assert.equal(parseDataImageUrl('data:image/png;base64,'), null);
+  assert.equal(parseDataImageUrl('data:image/png;base64,==='), null);
+  assert.equal(parseDataImageUrl('data:image/png;base64,a=b='), null);
+  assert.equal(parseDataImageUrl('https://example.com/a.png'), null);
+  assert.deepEqual(Array.from(decodeBase64Bytes('SGVs\nbG8=')), [72, 101, 108, 108, 111]);
 });
 
 test('normalizeHexColor, parseHexColorToRgb, isDarkHexColor, and filename sanitization work accurately', () => {
