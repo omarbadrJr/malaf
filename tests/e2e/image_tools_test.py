@@ -423,6 +423,68 @@ def verify_compress_image(browser: Browser, errors: list[str]) -> None:
 
     context.close()
 
+    # Compact laptop viewport (912x590): result Download CTA and preview stay above the fold
+    compact_ctx = browser.new_context(viewport={"width": 912, "height": 590})
+    compact_page = compact_ctx.new_page()
+    attach_guards(compact_page, errors)
+
+    compact_page.goto(f"{BASE_URL}/compress-image", wait_until="networkidle")
+    compact_page.locator('[data-tool-file-input]').set_input_files(str(LANDSCAPE_PNG))
+    compact_page.locator("[data-compress-submit]").click()
+    expect(compact_page.locator("[data-compress-result]")).to_be_visible()
+    expect(compact_page.locator("[data-operation-stage-3d]")).to_be_hidden()
+
+    dl_box = compact_page.locator("[data-result-download]").bounding_box()
+    assert dl_box is not None, "Expected visible bounding box for [data-result-download]"
+    assert dl_box["y"] >= 0 and dl_box["y"] + dl_box["height"] <= 590, (
+        f"Download button below fold at 912x590: {dl_box}"
+    )
+
+    preview_box = compact_page.locator("[data-compress-preview-img]").bounding_box()
+    assert preview_box is not None, "Expected visible bounding box for [data-compress-preview-img]"
+    assert preview_box["y"] >= 0 and preview_box["y"] + preview_box["height"] <= 590, (
+        f"Preview image below fold at 912x590: {preview_box}"
+    )
+
+    stage_toggle = compact_page.locator("[data-operation-stage-toggle]")
+    if stage_toggle.is_visible():
+        expect(stage_toggle).to_have_text("Show 3D stage")
+        stage_toggle.click()
+        expect(stage_toggle).to_have_text("Hide 3D stage")
+        expect(compact_page.locator("[data-operation-stage-3d]")).to_be_visible()
+        stage_toggle.click()
+        expect(stage_toggle).to_have_text("Show 3D stage")
+        expect(compact_page.locator("[data-operation-stage-3d]")).to_be_hidden()
+        compact_page.locator("[data-result-edit-again]").click()
+        expect(compact_page.locator("[data-operation-stage-3d]")).to_be_visible()
+        expect(stage_toggle).to_be_hidden()
+
+    compact_ctx.close()
+
+    # Mobile viewport (375x812): result card moves above preview and Download CTA is in view
+    mobile_ctx = browser.new_context(viewport={"width": 375, "height": 812})
+    mobile_page = mobile_ctx.new_page()
+    attach_guards(mobile_page, errors)
+
+    mobile_page.goto(f"{BASE_URL}/compress-image", wait_until="networkidle")
+    mobile_page.locator('[data-tool-file-input]').set_input_files(str(LANDSCAPE_PNG))
+    mobile_page.locator("[data-compress-submit]").click()
+    expect(mobile_page.locator("[data-compress-result]")).to_be_visible()
+    assert_no_horizontal_overflow(mobile_page, "/compress-image mobile result")
+
+    m_result_box = mobile_page.locator("[data-compress-result]").bounding_box()
+    m_preview_box = mobile_page.locator("[data-compress-preview-img]").bounding_box()
+    m_dl_box = mobile_page.locator("[data-result-download]").bounding_box()
+    assert m_result_box is not None and m_preview_box is not None and m_dl_box is not None
+    assert m_result_box["y"] < m_preview_box["y"], (
+        f"Expected result panel above preview on mobile: result={m_result_box}, preview={m_preview_box}"
+    )
+    assert m_dl_box["y"] >= 0 and m_dl_box["y"] + m_dl_box["height"] <= 812, (
+        f"Download button out of view on mobile 375x812: {m_dl_box}"
+    )
+
+    mobile_ctx.close()
+
 
 def verify_responsive_theme_and_reduced_motion(
     browser: Browser, errors: list[str]
