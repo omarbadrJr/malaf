@@ -124,7 +124,6 @@ Set `VITE_FILE_BASE_URL` to test an already-running preview server instead of th
 ├── docs/                       # Product, design, architecture, animation, and QA docs
 ├── public/
 │   ├── _headers                # Cloudflare Pages CSP, security, and cache headers
-│   ├── _redirects              # Domain consolidation redirects
 │   ├── assets/models/          # Self-hosted GLB models for the 3D operation stage
 │   ├── assets/pdfjs/           # Generated PDF.js worker, cmaps, and standard fonts (git-ignored)
 │   └── ...                     # Robots, sitemap, llms.txt, logo marks, favicon, OG image
@@ -186,7 +185,7 @@ Cloudflare Pages builds the site with `npm run build` and publishes `dist/`.
 - `main` deploys to [malaf.omarbadr.tech](https://malaf.omarbadr.tech/)
 - `dev` deploys to the preview site
 - `public/_headers` controls Content Security Policy, security headers, and caching
-- `public/_redirects` handles legacy domain consolidation
+- Legacy host redirects (`vite-file.omarbadr.tech`, `vitefile.omarbadr.tech`, and `vitefile.pages.dev` → `malaf.omarbadr.tech`) are configured in Cloudflare Redirect Rules / Bulk Redirects (Cloudflare Pages `_redirects` only supports relative paths)
 
 ## License
 

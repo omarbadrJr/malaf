@@ -123,19 +123,6 @@ test('llms.txt and llms-full.txt document Malaf and link every indexable tool an
   }
 });
 
-test('_redirects permanently consolidates legacy vite-file/vitefile hosts onto malaf.omarbadr.tech', () => {
-  const redirects = fs.readFileSync(path.join(PUBLIC_DIR, '_redirects'), 'utf8');
-  assert.ok(
-    redirects.includes(`https://vite-file.omarbadr.tech/* ${ORIGIN}/:splat 301`)
-  );
-  assert.ok(
-    redirects.includes(`https://vitefile.omarbadr.tech/* ${ORIGIN}/:splat 301`)
-  );
-  assert.ok(
-    redirects.includes(`https://vitefile.pages.dev/* ${ORIGIN}/:splat 301`)
-  );
-});
-
 test('_headers sets X-Robots-Tag on 404.html and cache headers on crawl endpoints', () => {
   const headers = fs.readFileSync(path.join(PUBLIC_DIR, '_headers'), 'utf8');
   assert.ok(headers.includes('/404.html\n  X-Robots-Tag: noindex, follow'));
