@@ -12,10 +12,12 @@ import { initWorkflowStory } from './animations/workflow-story.ts';
 import { mountHomepageDropzone } from './components/dropzone.ts';
 import {
   createCloseIcon,
+  createCompressIcon,
   createCropIcon,
   createFileImageIcon,
   createFileMarkdownIcon,
   createFilePdfIcon,
+  createMergeIcon,
   createSearchIcon,
 } from './components/icons.ts';
 import { mountSiteFooter } from './components/site-footer.ts';
@@ -60,23 +62,29 @@ mountSiteFooter();
 const dropzoneEl = document.querySelector<HTMLElement>('[data-homepage-dropzone]');
 const cleanupDropzone = dropzoneEl ? mountHomepageDropzone(dropzoneEl) : () => {};
 
-function mountFloatIcons(): void {
-  const slots = document.querySelectorAll<HTMLElement>('[data-float-icon]');
+function mountDropzoneTileIcons(): void {
+  const slots = document.querySelectorAll<HTMLElement>('[data-tile-icon]');
   for (const slot of slots) {
-    const kind = slot.dataset['floatIcon'];
+    const kind = slot.dataset['tileIcon'];
+    const baseClass = 'h-5 w-5 sm:h-6 sm:w-6 lg:h-7 lg:w-7';
+    const midClass = 'h-6 w-6 lg:h-8 lg:w-8';
     if (kind === 'image') {
-      slot.appendChild(createFileImageIcon({ size: 24 }));
+      slot.appendChild(createFileImageIcon({ size: 24, className: baseClass }));
     } else if (kind === 'crop') {
-      slot.appendChild(createCropIcon({ size: 20 }));
-    } else if (kind === 'pdf') {
-      slot.appendChild(createFilePdfIcon({ size: 24 }));
+      slot.appendChild(createCropIcon({ size: 24, className: midClass }));
     } else if (kind === 'markdown') {
-      slot.appendChild(createFileMarkdownIcon({ size: 20 }));
+      slot.appendChild(createFileMarkdownIcon({ size: 24, className: baseClass }));
+    } else if (kind === 'pdf') {
+      slot.appendChild(createFilePdfIcon({ size: 24, className: baseClass }));
+    } else if (kind === 'compress') {
+      slot.appendChild(createCompressIcon({ size: 24, className: midClass }));
+    } else if (kind === 'merge') {
+      slot.appendChild(createMergeIcon({ size: 24, className: baseClass }));
     }
   }
 }
 
-mountFloatIcons();
+mountDropzoneTileIcons();
 
 function mountToolDirectory(category: ToolCategory): void {
   const container = document.querySelector<HTMLElement>(`[data-tool-list="${category}"]`);
