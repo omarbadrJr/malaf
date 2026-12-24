@@ -126,7 +126,7 @@ The page has three states:
 ### 6.4 PDF page organizer (Reorder & Rotate, Split, delete pages)
 - Thumbnail grid: `grid-cols-[repeat(auto-fill,minmax(120px,1fr))]` with gap 16. Each thumbnail is the rendered page on `bg-surface` with a 1px border, and its page number below in mono.
 - Selection: click or Space toggles a page; Shift+click selects a range. A selected page gets a 2px `brand` outline and a `bg-brandSoft` caption.
-- Toolbar, sticky under the header while pages are selected: `Rotate left`, `Rotate right`, `Delete` (with a confirm dialog), `Extract`, plus the count ("3 selected").
+- Sticky organizer bar under the header (`top-14`): on Reorder & Rotate, a single sticky container hosts both session history (`Undo`, `Redo`, `Revert`, always visible while editing) in the top row and selection actions (`Rotate left`, `Rotate right`, `Extract`, `Delete` with a confirm dialog, `Clear`, plus the `"3 selected"` count, shown while pages are selected) in the bottom row separated by a hairline divider, so history and selection controls never overlap at any scroll position.
 - Reorder: drag with the pointer. With the keyboard, focus a page and press Alt+←/→ (Alt+↑/↓ moves by row). After each move, announce it in a live region: "Page 3 moved to position 5." A thumbnail being dragged gets `--shadow-float`, and text selection is disabled during the drag.
 
 ### 6.5 Info pages (`/privacy`, `/supported-formats`, `/help`) & `404.html`
