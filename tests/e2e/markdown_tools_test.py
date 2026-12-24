@@ -844,7 +844,7 @@ def verify_singular_pluralization(browser: Browser, base_url: str, errors: list[
     page.locator("[data-md-pdf-submit]").click()
     expect(page.locator("[data-md-pdf-result]")).to_be_visible()
     expect(page.locator("[data-result-summary]")).to_have_text("1 page")
-    expect(page.locator('[data-markdown-to-pdf-app] aside p[aria-live="polite"]')).to_contain_text(
+    expect(page.locator('[data-markdown-to-pdf-app] aside > p[aria-live="polite"]')).to_contain_text(
         "with 1 page."
     )
     assert_clean_security_state(page, errors)
