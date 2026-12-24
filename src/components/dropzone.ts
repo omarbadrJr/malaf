@@ -149,9 +149,12 @@ export function mountHomepageDropzone(container: HTMLElement): () => void {
 
     const label = document.createElement('label');
     activeLabel = label;
+    if (hasError) {
+      label.setAttribute('data-error', 'true');
+    }
     label.className = [
       'dropzone-surface flex min-h-[240px] sm:min-h-[300px] w-full cursor-pointer flex-col items-center justify-center rounded-[18px] border-2 border-dashed bg-surface px-6 py-10 sm:px-10 sm:py-12 text-center',
-      hasError ? 'border-error' : 'border-borderStrong hover:border-brand',
+      hasError ? 'border-error' : 'border-borderStrong',
     ].join(' ');
 
     const input = document.createElement('input');
@@ -489,6 +492,7 @@ export function mountHomepageDropzone(container: HTMLElement): () => void {
       if (active) {
         stack.setAttribute('data-drag-over', 'true');
         if (activeLabel) {
+          activeLabel.setAttribute('data-drag-active', 'true');
           activeLabel.classList.remove(
             'border-dashed',
             'border-borderStrong',
@@ -500,6 +504,7 @@ export function mountHomepageDropzone(container: HTMLElement): () => void {
       } else {
         stack.removeAttribute('data-drag-over');
         if (activeLabel) {
+          activeLabel.removeAttribute('data-drag-active');
           activeLabel.classList.remove('border-solid', 'border-brand', 'bg-brandSoft');
           activeLabel.classList.add(
             'border-dashed',

@@ -118,7 +118,7 @@ The page has three states:
 
 - The original file stays available until the user downloads or clicks `Start over`.
 - **Session Undo / Redo / Revert:** Image workbenches provide a compact `Undo`, `Redo`, and `Revert` toolbar in the preview mat header, paired with `Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z` shortcuts (ignored while focus is inside `<input>`, `<textarea>`, or `<select>`) and polite `aria-live="polite"` status announcements.
-- **Interactive Crop canvas (`/crop-image`):** Inside the recessed preview mat, the Crop canvas renders the EXIF-oriented, transformed image with an outside scrim, rule-of-thirds guides, and a keyboard-accessible crop overlay: pointer drag on the crop frame to move, 8 focusable resize handle buttons (`nw`, `n`, `ne`, `e`, `se`, `s`, `sw`, `w`) supporting pointer drag and arrow-key nudging (`Shift+Arrow` for larger steps), plus live-region dimension announcements on commit.
+- **Interactive Crop canvas (`/crop-image`):** Inside the recessed preview mat, the Crop canvas renders the EXIF-oriented, transformed image with an outside scrim, rule-of-thirds guides, and a keyboard-accessible crop overlay: pointer drag on the crop frame to move, 8 focusable resize handle buttons (`nw`, `n`, `ne`, `e`, `se`, `s`, `sw`, `w`) supporting pointer drag and arrow-key nudging (`Shift+Arrow` for larger steps), plus live-region dimension announcements on commit. Both the frame (`.crop-frame`: `2px solid` `--brand-primary` border with outer `1px` `--crop-ring-light` and inner `1px` `--crop-ring-dark` rings) and resize handle dots (`.crop-handle-dot`: `--brand-primary` fill, `2px solid` `--crop-ring-light` ring, `1.5px` `--crop-ring-dark` outer outline, and `--crop-shadow` shadow, inside `border-0` focusable `<button>` targets) use dual-contrast rings so they remain legible over light, dark, and brand-colored image edges in both light and dark modes.
 - Multi-file tools (Merge PDF, Images to PDF) show the file list (§7.4) in the working state, and it can be reordered with the keyboard.
 - Errors appear inline at the top of the panel (§7.8) and keep the user's file and settings.
 - **Below-workbench reference & related tools:** Below the interactive `[data-*-app]` mount (`mt-14 border-t border-borderSubtle pt-10`, keeping the tool workbench Operate-first above the fold), each tool page includes a quiet `max-w-[68ch]` factual Q&A section (`<h2 id="tool-faq-heading">` → 2–3 `<h3>` question cards styled with `rounded-[10px] border border-borderSubtle bg-surface p-4` matching `FAQPage` JSON-LD verbatim, naming exact browser engines, formats, and honest limits) and a `<nav aria-label="Related tools">` row (`<h2>` `"Related tools"` with `min-h-[40px]` pill links to 3–4 workflow siblings plus `/supported-formats` and `/privacy`, zero glued arrow glyphs).
@@ -162,20 +162,20 @@ Build each component once in `src/components/` and reuse it. Never restyle a com
 - Labels name the action and its object: `Merge 4 PDFs`, `Download PNG`, `Download ZIP`. Never `Submit`, `Continue`, `Get started`, or `Learn more`. Never glue arrow glyphs onto labels.
 
 ### 7.2 Dropzone (the signature)
-- Structure: a `<label>` wrapping a visually hidden `<input type="file">` with the correct `accept`, plus `multiple` where the tool supports it. Click, keyboard, and screen readers then all work through the native input. Drag-and-drop handlers go on the label.
-- Look: `bg-surface`, a 2px dashed `border-borderStrong` edge, `rounded-[14px]`, min-height 240px on desktop and 180px on mobile.
+- Structure: a `<label>` wrapping a visually hidden `<input type="file">` with the correct `accept`, plus `multiple` where the tool supports it. Click, keyboard, and screen readers then all work through the native input. Drag-and-drop handlers go on the label. All tool pages share one reusable primitive (`src/components/tool-dropzone.ts` exporting `createToolDropzone`, wrapped by `createImageDropzone`, `createPdfDropzone`, and `createMarkdownDropzone`) so resting, hover, keyboard focus, drag-over, and error states match across image, PDF, and Markdown tools.
+- Look: `bg-surface`, a 2px dashed `border-borderStrong` edge (`border-2 border-dashed border-borderStrong bg-surface`, or `border-error` with `data-error="true"` on rejection), `rounded-[14px]`, min-height 240px on desktop and 180px on mobile.
 - Behind the homepage stage sit two **back sheets** (`.dropzone-stage`): `::before` in Mint (`--sticker-mint`) rotated −2.2° and `::after` in Marigold (`--sticker-marigold`) rotated +1.8°, fanning outward to −3.8° and +3.2° on drag-over over 180ms `var(--ease-crisp)` (motionless under `prefers-reduced-motion`). Dark mode uses calibrated solid `--sticker-mint` (`#38B289`) and `--sticker-marigold` (`#DBA032`) tokens directly with no alpha opacity reduction. On tool subpages, a single `bg-recessed` back sheet suffices.
 - Content: the dropzone glyph (§8), a title ("Drop a PDF here", "Drop an image here", or on the homepage "Drop any image or PDF"), "or choose a file" as part of the label, and the formats line in `text-muted text-sm`.
-- States:
+- States (scoped to `label.dropzone-surface` so compound matched-state containers on `/` stay unaffected):
 
 | State | Change |
 |---|---|
-| Rest | As described above |
-| Hover (pointer) | Border turns `brand` |
-| Keyboard focus | Focus ring on the label via `:focus-within` |
-| Drag-over | Solid `border-brand`, `bg-brandSoft`, and the back sheet rotates to −4° over 180ms |
+| Rest | As described above (`border-2 border-dashed border-borderStrong bg-surface`) |
+| Hover (pointer) | Gated under `@media (hover: hover) and (pointer: fine)` on `label.dropzone-surface:not([data-error="true"]):not([data-drag-active="true"]):hover`: border turns `--brand-primary` so touch pointers never stick blue and error borders stay red |
+| Keyboard focus | `label.dropzone-surface:has(:focus-visible)` applies a `2px solid var(--brand-primary)` outline (`outline-offset: 2px`) and turns border `--brand-primary` (with `@supports not selector(:has(*))` `:focus-within` fallback) so mouse clicks never leave the dropzone stuck blue |
+| Drag-over | Sets `data-drag-active="true"`, solid `border-brand`, `bg-brandSoft`, and the back sheet rotates to −4° over 180ms |
 | Drop | The file "lands": the front surface settles with a 120ms `translateY(2px)` |
-| Rejected file | `border-error`, plus an inline alert below with the reason and the fix (strings in §10) |
+| Rejected file | Sets `data-error="true"` and `border-error`, plus an inline alert below with the reason and the fix (strings in §10) |
 | Disabled (while processing) | `opacity-60`, not interactive |
 
 - The privacy line sits under every dropzone: "Processed on your device. Never uploaded." in `text-muted text-sm`.
@@ -337,7 +337,7 @@ Rules:
 
 - Semantic elements first: `<a>` navigates, `<button>` acts, `<label>` labels. No clickable `<div>`s.
 - One h1 per page; headings go h1 → h2 → h3 without skipping levels.
-- A visible `:focus-visible` ring on everything interactive. The global rule is in `tokens.css`; never remove outlines. Use `:focus-within` for compound controls such as the dropzone.
+- A visible `:focus-visible` ring on everything interactive. The global rule is in `tokens.css`; never remove outlines. Use `:has(:focus-visible)` on the dropzone `<label>` (with a `:focus-within` fallback where `:has()` is unsupported) and `:focus-within` for other compound controls.
 - Every drag interaction has a click alternative and a keyboard alternative (§6.4, §7.4).
 - Status, progress, and errors are announced through live regions, and errors are also shown inline.
 - Never use color alone to show state; pair it with text or a glyph.

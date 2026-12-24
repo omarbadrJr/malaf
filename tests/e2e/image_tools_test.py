@@ -143,6 +143,52 @@ def verify_crop_image(browser: Browser, errors: list[str], tmp_dir: Path) -> Non
     expect(page.locator("[data-operation-animation]")).to_be_hidden()
     assert page.locator("[data-operation-stage-3d] canvas").count() == 0
 
+    # Dual-contrast crop frame and resize handle dot checks
+    crop_styles = page.evaluate(
+        """() => {
+          const box = document.querySelector('[data-crop-box]');
+          const boxCs = box ? getComputedStyle(box) : null;
+          const handles = Array.from(document.querySelectorAll('[data-crop-handle]'));
+          return {
+            box: boxCs ? { borderTopStyle: boxCs.borderTopStyle, boxShadow: boxCs.boxShadow } : null,
+            handleCount: handles.length,
+            buttons: handles.map((el) => {
+              const cs = getComputedStyle(el);
+              return { borderTopStyle: cs.borderTopStyle, borderTopWidth: cs.borderTopWidth };
+            }),
+            dots: handles.map((el) => {
+              const dot = el.querySelector('span');
+              if (!dot) return null;
+              const cs = getComputedStyle(dot);
+              return {
+                backgroundColor: cs.backgroundColor,
+                borderTopColor: cs.borderTopColor,
+                borderTopStyle: cs.borderTopStyle,
+                boxShadow: cs.boxShadow,
+              };
+            }),
+          };
+        }"""
+    )
+    assert crop_styles["box"] is not None
+    assert crop_styles["box"]["borderTopStyle"] == "solid", crop_styles["box"]
+    assert crop_styles["box"]["boxShadow"] != "none", crop_styles["box"]
+    assert crop_styles["handleCount"] == 8, crop_styles["handleCount"]
+    for idx, btn_style in enumerate(crop_styles["buttons"]):
+        assert btn_style["borderTopStyle"] == "none" or btn_style["borderTopWidth"] == "0px", (
+            f"Handle button {idx} has unexpected UA border: {btn_style}"
+        )
+    for idx, dot_style in enumerate(crop_styles["dots"]):
+        assert dot_style is not None, f"Missing dot span for handle {idx}"
+        assert dot_style["borderTopStyle"] == "solid", f"Handle dot {idx}: {dot_style}"
+        assert dot_style["boxShadow"] != "none", f"Handle dot {idx}: {dot_style}"
+        assert dot_style["backgroundColor"] != "rgb(255, 255, 255)", (
+            f"Handle dot {idx} fill is white: {dot_style}"
+        )
+        assert dot_style["backgroundColor"] != dot_style["borderTopColor"], (
+            f"Handle dot {idx} fill matches border color: {dot_style}"
+        )
+
     # Aspect preset 1:1 -> 200x200
     page.locator('[data-aspect-chip="1:1"]').click()
     expect(page.locator("[data-crop-dims-readout]")).to_have_text("200 × 200")
@@ -433,9 +479,41 @@ def verify_responsive_theme_and_reduced_motion(
         page = context.new_page()
         attach_guards(page, errors)
 
+        dropzone_borders: dict[str, str] = {}
         for route in ("/", "/crop-image", "/resize-image", "/convert-image", "/compress-image"):
             page.goto(f"{BASE_URL}{route}", wait_until="networkidle")
             assert_no_horizontal_overflow(page, route)
+            if route != "/" and width == 1280:
+                page.mouse.move(0, 0)
+                page.evaluate("() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }")
+                dz = page.evaluate(
+                    """() => {
+                      const el = document.querySelector('[data-tool-dropzone]');
+                      if (!el) return null;
+                      const cs = getComputedStyle(el);
+                      const probe = document.createElement('div');
+                      probe.style.borderTopColor = 'var(--border-strong)';
+                      document.body.appendChild(probe);
+                      const expectedBorder = getComputedStyle(probe).borderTopColor;
+                      probe.remove();
+                      return {
+                        borderTopColor: cs.borderTopColor,
+                        borderTopStyle: cs.borderTopStyle,
+                        expectedBorder,
+                      };
+                    }"""
+                )
+                assert dz is not None, f"Missing [data-tool-dropzone] on {route}"
+                assert dz["borderTopStyle"] == "dashed", f"Unexpected border style on {route}: {dz}"
+                assert dz["borderTopColor"] == dz["expectedBorder"], (
+                    f"Resting dropzone border mismatch on {route}: {dz}"
+                )
+                dropzone_borders[route] = dz["borderTopColor"]
+
+        if width == 1280:
+            assert len(set(dropzone_borders.values())) == 1, (
+                f"Inconsistent image tool dropzone border colors: {dropzone_borders}"
+            )
 
         # Toggle theme dark -> light on /crop-image
         page.goto(f"{BASE_URL}/crop-image", wait_until="networkidle")
