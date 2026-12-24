@@ -20,6 +20,7 @@ export interface PdfPageGridOptions {
   onSelectChange: (nextSelectedIds: Set<string>) => void;
   onReorder?: (fromIndex: number, toIndex: number) => void;
   onLoadError?: (message: string) => void;
+  onLoadErrorClear?: () => void;
 }
 
 export interface PdfPageGridHandle {
@@ -55,13 +56,35 @@ export function mountPdfPageGrid(
 
   let pdfDoc: PDFDocumentProxy | null = null;
   let pdfDocPromise: Promise<PDFDocumentProxy | null> | null = null;
-  let docLoadFailed = false;
+  let docLoadError: string | null = null;
+  let activeRenderError: string | null = null;
   let isDrainingQueue = false;
   const thumbnailUrls = new Map<string, ThumbnailEntry>();
   const lastCachedByPage = new Map<number, { rotation: PdfPageRotation; entry: ThumbnailEntry }>();
   const inFlightKeys = new Set<string>();
-  const failedKeys = new Set<string>();
+  const failedErrors = new Map<string, string>();
   const cardRefsById = new Map<string, CardThumbRefs>();
+
+  const syncRenderError = (): void => {
+    if (disposed) return;
+    let desiredError: string | null = docLoadError;
+    if (desiredError === null) {
+      for (const item of currentItems) {
+        const msg = failedErrors.get(getThumbCacheKey(item.sourcePageNumber, item.rotationDelta));
+        if (msg !== undefined) {
+          desiredError = msg;
+          break;
+        }
+      }
+    }
+    if (desiredError === activeRenderError) return;
+    activeRenderError = desiredError;
+    if (desiredError !== null) {
+      options.onLoadError?.(desiredError);
+    } else {
+      options.onLoadErrorClear?.();
+    }
+  };
 
   const wrapper = document.createElement('div');
   wrapper.className = 'flex flex-col gap-3';
@@ -167,14 +190,17 @@ export function mountPdfPageGrid(
       thumbWell.className =
         'flex aspect-square w-full items-center justify-center overflow-hidden bg-recessed p-2.5';
 
-      const exact = thumbnailUrls.get(getThumbCacheKey(item.sourcePageNumber, item.rotationDelta));
-      const fallback = exact
-        ? undefined
-        : (lastCachedByPage.get(item.sourcePageNumber) ??
-          (() => {
-            const base = thumbnailUrls.get(getThumbCacheKey(item.sourcePageNumber, 0));
-            return base ? { rotation: 0 as PdfPageRotation, entry: base } : undefined;
-          })());
+      const key = getThumbCacheKey(item.sourcePageNumber, item.rotationDelta);
+      const exact = thumbnailUrls.get(key);
+      const hasFailed = docLoadError !== null || failedErrors.has(key);
+      const fallback =
+        exact || hasFailed
+          ? undefined
+          : (lastCachedByPage.get(item.sourcePageNumber) ??
+            (() => {
+              const base = thumbnailUrls.get(getThumbCacheKey(item.sourcePageNumber, 0));
+              return base ? { rotation: 0 as PdfPageRotation, entry: base } : undefined;
+            })());
 
       const img = document.createElement('img');
       img.alt = '';
@@ -203,6 +229,7 @@ export function mountPdfPageGrid(
         placeholder.hidden = true;
       } else {
         img.hidden = true;
+        img.removeAttribute('data-rendered-rotation');
         placeholder.hidden = false;
       }
 
@@ -311,11 +338,12 @@ export function mountPdfPageGrid(
         }
       }
     }
+    syncRenderError();
   };
 
   const ensurePdfDoc = (): Promise<PDFDocumentProxy | null> => {
     if (pdfDoc) return Promise.resolve(pdfDoc);
-    if (disposed || docLoadFailed) return Promise.resolve(null);
+    if (disposed || docLoadError !== null) return Promise.resolve(null);
     if (!pdfDocPromise) {
       pdfDocPromise = openPdfJsDocument(options.pdfBytes)
         .then(async (opened) => {
@@ -327,13 +355,18 @@ export function mountPdfPageGrid(
           return opened;
         })
         .catch((error: unknown) => {
-          docLoadFailed = true;
+          const msg =
+            error instanceof Error && error.message
+              ? error.message
+              : 'Could not render PDF page previews.';
+          docLoadError = msg;
           if (!disposed) {
-            const msg =
-              error instanceof Error && error.message
-                ? error.message
-                : 'Could not render PDF page previews.';
-            options.onLoadError?.(msg);
+            for (const refs of cardRefsById.values()) {
+              refs.img.hidden = true;
+              refs.img.removeAttribute('data-rendered-rotation');
+              refs.placeholder.hidden = false;
+            }
+            syncRenderError();
           }
           return null;
         });
@@ -348,7 +381,7 @@ export function mountPdfPageGrid(
   } | null => {
     for (const item of currentItems) {
       const key = getThumbCacheKey(item.sourcePageNumber, item.rotationDelta);
-      if (thumbnailUrls.has(key) || inFlightKeys.has(key) || failedKeys.has(key)) {
+      if (thumbnailUrls.has(key) || inFlightKeys.has(key) || failedErrors.has(key)) {
         continue;
       }
       return {
@@ -413,14 +446,28 @@ export function mountPdfPageGrid(
               }
             }
           }
+          syncRenderError();
         } catch (error: unknown) {
           if (!disposed) {
-            failedKeys.add(next.key);
             const msg =
               error instanceof Error && error.message
                 ? error.message
                 : 'Could not render PDF page previews.';
-            options.onLoadError?.(msg);
+            failedErrors.set(next.key, msg);
+            for (const item of currentItems) {
+              if (
+                item.sourcePageNumber === next.sourcePageNumber &&
+                item.rotationDelta === next.rotationDelta
+              ) {
+                const refs = cardRefsById.get(item.id);
+                if (refs) {
+                  refs.img.hidden = true;
+                  refs.img.removeAttribute('data-rendered-rotation');
+                  refs.placeholder.hidden = false;
+                }
+              }
+            }
+            syncRenderError();
           }
         } finally {
           inFlightKeys.delete(next.key);
@@ -458,7 +505,9 @@ export function mountPdfPageGrid(
       thumbnailUrls.clear();
       lastCachedByPage.clear();
       inFlightKeys.clear();
-      failedKeys.clear();
+      failedErrors.clear();
+      docLoadError = null;
+      activeRenderError = null;
       cardRefsById.clear();
       wrapper.remove();
     },
