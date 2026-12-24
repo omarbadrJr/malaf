@@ -106,7 +106,7 @@ Sections, in this order and nothing else:
 No stats strip, testimonials, "how it works" steps, feature cards, pricing, or FAQ.
 
 ### 6.3 Tool page (`/crop-image`, `/merge-pdf`, …)
-Top block (always shown): the h1 tool name, one sentence on what the tool does, and the formats and key limits in muted text written as sentences. Example: "Works with JPG, PNG and WebP. Very large photos (over about 16 MP) may not open on iPhone."
+Top block (always shown): the h1 tool name, one sentence on what the tool does, and the formats and key limits in muted text written as sentences. Example: "Works with JPG, PNG and WebP. Very large photos (over about 16.7 MP) may not open on iPhone."
 
 The page has three states:
 
