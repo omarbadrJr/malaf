@@ -37,6 +37,17 @@ const UNICODE_ASCII_FALLBACKS: Readonly<Record<string, string>> = {
   '\u2264': '<=',
   '\u2265': '>=',
   '\u2212': '-',
+  '\u2500': '-',
+  '\u2502': '|',
+  '\u250c': '+',
+  '\u2510': '+',
+  '\u2514': '`',
+  '\u2518': '+',
+  '\u251c': '|',
+  '\u2524': '+',
+  '\u252c': '+',
+  '\u2534': '+',
+  '\u253c': '+',
 };
 
 export function validateMarkdownFile(file: File): FileValidationResult {
@@ -95,6 +106,186 @@ export function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})/;
+const GFM_TABLE_SEPARATOR_RE = /^\s*\|?(?:\s*:?-{1,}:?\s*\|)+\s*:?-{0,}:?\s*$/;
+const TREE_LINE_RE =
+  /^\s*(?:(?:[│|]\s*)*(?:[├└┌┐┘┤┬┴┼])|(?:[|`+]-{2,}))/;
+const INDENTED_LINE_RE = /^(?: {2,}|\t+)\S/;
+
+const STRUCTURAL_LINE_PATTERNS: readonly RegExp[] = [
+  /^\s{0,3}#{1,6}(?:\s|$)/,
+  /^\s{0,3}>/,
+  /^\s{0,3}(?:[-*+]|\d{1,9}[.)])\s+/,
+  /^\s{0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/,
+  /^\s{0,3}(?:=+|-+)\s*$/,
+  /^\s{0,3}<[A-Za-z!/]/,
+];
+
+interface MarkdownFence {
+  char: string;
+  length: number;
+}
+
+function matchFenceOpening(line: string): MarkdownFence | null {
+  const match = FENCE_OPEN_RE.exec(line);
+  const marker = match?.[1];
+  const char = marker?.[0];
+  if (!match || !marker || !char) return null;
+  if (char === '`' && line.slice(match[0].length).includes('`')) return null;
+  return { char, length: marker.length };
+}
+
+function isFenceClosing(line: string, fence: MarkdownFence): boolean {
+  const trimmed = line.replace(/^ {0,3}/, '');
+  if (!trimmed.startsWith(fence.char.repeat(fence.length))) return false;
+  return Array.from(trimmed).every((ch) => ch === fence.char || /\s/.test(ch));
+}
+
+function isMarkdownStructuralLine(line: string): boolean {
+  return STRUCTURAL_LINE_PATTERNS.some((pattern) => pattern.test(line));
+}
+
+function isTreeLine(line: string): boolean {
+  if (GFM_TABLE_SEPARATOR_RE.test(line)) return false;
+  return TREE_LINE_RE.test(line);
+}
+
+function isRootCandidateLine(line: string): boolean {
+  if (!line.trim() || INDENTED_LINE_RE.test(line)) return false;
+  if (/^\s*\|/.test(line)) return false;
+  if (isMarkdownStructuralLine(line) || isTreeLine(line)) return false;
+  const trimmed = line.trim();
+  if (/\s/.test(trimmed)) {
+    return /[\\/]$/.test(trimmed) || /\.[A-Za-z0-9]{1,10}$/.test(trimmed);
+  }
+  return !/[.!?;:,]$/.test(trimmed);
+}
+
+function findStructuredBlock(
+  lines: readonly string[],
+  start: number,
+  regionEnd: number
+): { start: number; end: number } | null {
+  const first = lines[start] ?? '';
+
+  if (isTreeLine(first)) {
+    let end = start;
+    while (end < regionEnd) {
+      const line = lines[end] ?? '';
+      if (isTreeLine(line) || INDENTED_LINE_RE.test(line)) {
+        end += 1;
+      } else {
+        break;
+      }
+    }
+    return end > start ? { start, end } : null;
+  }
+
+  if (!isRootCandidateLine(first)) return null;
+
+  const second = start + 1 < regionEnd ? lines[start + 1] ?? '' : '';
+  if (isTreeLine(second)) {
+    let end = start + 1;
+    while (end < regionEnd) {
+      const line = lines[end] ?? '';
+      if (isTreeLine(line) || INDENTED_LINE_RE.test(line)) {
+        end += 1;
+      } else {
+        break;
+      }
+    }
+    return { start, end };
+  }
+
+  let end = start + 1;
+  while (end < regionEnd && INDENTED_LINE_RE.test(lines[end] ?? '')) {
+    end += 1;
+  }
+  if (end - (start + 1) >= 2) {
+    return { start, end };
+  }
+  return null;
+}
+
+function createCodeFence(lines: readonly string[]): string {
+  let longestRun = 0;
+  for (const line of lines) {
+    for (const match of line.matchAll(/`+/g)) {
+      longestRun = Math.max(longestRun, match[0].length);
+    }
+  }
+  return '`'.repeat(Math.max(3, longestRun + 1));
+}
+
+/**
+ * Wraps un-fenced directory tree and indented directory blocks in a fenced
+ * code block so Markdown parsers preserve their line breaks and indentation
+ * instead of collapsing them into paragraph prose. Existing fenced blocks are
+ * left untouched.
+ */
+export function preserveMarkdownTreeBlocks(markdown: string): string {
+  const eol = markdown.includes('\r\n') ? '\r\n' : '\n';
+  const lines = markdown.split(/\r\n|\n|\r/);
+  const out: string[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i] ?? '';
+    const opening = matchFenceOpening(line);
+    if (opening) {
+      out.push(line);
+      i += 1;
+      while (i < lines.length) {
+        const fencedLine = lines[i] ?? '';
+        out.push(fencedLine);
+        i += 1;
+        if (isFenceClosing(fencedLine, opening)) break;
+      }
+      continue;
+    }
+
+    if (!line.trim() || isMarkdownStructuralLine(line)) {
+      out.push(line);
+      i += 1;
+      continue;
+    }
+
+    let regionEnd = i;
+    while (regionEnd < lines.length) {
+      const regionLine = lines[regionEnd] ?? '';
+      if (!regionLine.trim()) break;
+      if (matchFenceOpening(regionLine)) break;
+      if (regionEnd > i && isMarkdownStructuralLine(regionLine)) break;
+      regionEnd += 1;
+    }
+
+    let cursor = i;
+    while (cursor < regionEnd) {
+      const block = findStructuredBlock(lines, cursor, regionEnd);
+      if (!block) {
+        out.push(lines[cursor] ?? '');
+        cursor += 1;
+        continue;
+      }
+
+      const blockLines = lines.slice(block.start, block.end);
+      if (out.length > 0 && (out[out.length - 1] ?? '').trim() !== '') {
+        out.push('');
+      }
+      const fence = createCodeFence(blockLines);
+      out.push(fence, ...blockLines, fence);
+      if (block.end < regionEnd) {
+        out.push('');
+      }
+      cursor = block.end;
+    }
+
+    i = regionEnd;
+  }
+
+  return out.join(eol);
 }
 
 function stripUrlControlAndWhitespace(url: string): string {

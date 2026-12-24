@@ -516,10 +516,40 @@
       <section class="mt-16 sm:mt-20" aria-label="Tool directory">
         <div
           data-anim="directory-bar"
-          class="flex flex-wrap items-center justify-between gap-4 border-b border-borderSubtle pb-4"
+          class="flex flex-col gap-4 border-b border-borderSubtle pb-4 lg:flex-row lg:items-center lg:justify-between"
         >
           <p class="m-0 font-display text-lg font-semibold text-ink">Browse all tools</p>
-          <div class="flex flex-wrap items-center gap-2" data-category-filter></div>
+          <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
+            <div class="relative w-full sm:w-60">
+              <span
+                data-tool-search-icon
+                class="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 items-center text-muted"
+                aria-hidden="true"
+              ></span>
+              <label for="tool-search" class="sr-only">Search tools</label>
+              <input
+                id="tool-search"
+                type="search"
+                placeholder="Search tools"
+                autocomplete="off"
+                spellcheck="false"
+                enterkeyhint="search"
+                data-tool-search
+                class="h-10 w-full rounded-[6px] border border-solid border-borderStrong bg-surface pl-10 pr-10 font-sans text-sm text-ink transition-colors placeholder:text-muted hover:border-brand focus-visible:border-brand"
+              />
+              <button
+                type="button"
+                data-tool-search-clear
+                aria-label="Clear search"
+                title="Clear search"
+                hidden
+                class="absolute right-0 top-0 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[6px] border-0 bg-transparent p-0 text-muted transition-colors hover:text-ink active:translate-y-px"
+              >
+                <span data-tool-search-clear-icon class="inline-flex" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2" data-category-filter></div>
+          </div>
         </div>
 
         <div
@@ -540,7 +570,7 @@
             >
               Image tools
             </h2>
-            <span class="text-sm text-muted">4 tools</span>
+            <span class="text-sm text-muted" data-tool-count>4 tools</span>
           </div>
           <div class="tool-grid-3d mt-4 grid gap-2 sm:grid-cols-2" data-tool-list="image">
             <a href="/crop-image" class="group flex items-start gap-3.5 rounded-[10px] border border-transparent p-4 text-ink no-underline transition-colors hover:border-borderSubtle hover:bg-surface">
@@ -596,7 +626,7 @@
             >
               PDF tools
             </h2>
-            <span class="text-sm text-muted">6 tools</span>
+            <span class="text-sm text-muted" data-tool-count>6 tools</span>
           </div>
           <div class="tool-grid-3d mt-4 grid gap-2 sm:grid-cols-2" data-tool-list="pdf">
             <a href="/merge-pdf" class="group flex items-start gap-3.5 rounded-[10px] border border-transparent p-4 text-ink no-underline transition-colors hover:border-borderSubtle hover:bg-surface">
@@ -668,7 +698,7 @@
             >
               Markdown tools
             </h2>
-            <span class="text-sm text-muted">4 tools</span>
+            <span class="text-sm text-muted" data-tool-count>4 tools</span>
           </div>
           <div class="tool-grid-3d mt-4 grid gap-2 sm:grid-cols-2" data-tool-list="markdown">
             <a href="/markdown-to-pdf" class="group flex items-start gap-3.5 rounded-[10px] border border-transparent p-4 text-ink no-underline transition-colors hover:border-borderSubtle hover:bg-surface">
@@ -704,6 +734,26 @@
               <span class="hidden shrink-0 self-center text-sm text-muted sm:inline">HTML</span>
             </a>
           </div>
+        </div>
+
+        <div
+          data-tool-search-empty
+          hidden
+          class="mt-10 rounded-[10px] border border-solid border-borderSubtle bg-surface p-6 text-center"
+        >
+          <p class="m-0 font-display text-lg font-semibold text-ink">No matching tools</p>
+          <p class="m-0 mt-1 break-words text-sm text-muted">
+            No tools match "<span data-tool-search-empty-query></span>"<span
+              data-tool-search-empty-scope
+            ></span>. Try another word or clear the search.
+          </p>
+          <button
+            type="button"
+            data-tool-search-empty-clear
+            class="mt-4 inline-flex h-10 cursor-pointer items-center justify-center rounded-[10px] border border-solid border-borderStrong bg-surface px-4 font-sans text-sm font-semibold text-ink transition-colors hover:bg-recessed active:translate-y-px"
+          >
+            Clear search
+          </button>
         </div>
       </section>
     </main>

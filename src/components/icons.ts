@@ -438,6 +438,16 @@ export function createCloseIcon(options?: IconOptions): SVGSVGElement {
   );
 }
 
+export function createSearchIcon(options?: IconOptions): SVGSVGElement {
+  return createSvg(
+    [
+      { tag: 'circle', attrs: { cx: '8.75', cy: '8.75', r: '4.75' } },
+      { tag: 'path', attrs: { d: 'm12.25 12.25 4 4' } },
+    ],
+    options,
+  );
+}
+
 export function createArrowUpIcon(options?: IconOptions): SVGSVGElement {
   return createSvg(
     [{ tag: 'path', attrs: { d: 'M10 15.5v-11M5.5 9 10 4.5 14.5 9' } }],
