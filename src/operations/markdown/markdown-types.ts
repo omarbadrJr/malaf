@@ -22,7 +22,7 @@ export interface MarkdownToHtmlResult {
 }
 
 export type HtmlHeadingStyle = 'atx' | 'setext';
-export type HtmlBulletMarker = '-' | '*';
+export type HtmlBulletMarker = '-' | '*' | '+';
 export type HtmlCodeBlockStyle = 'fenced' | 'indented';
 
 export interface HtmlToMarkdownOptions {

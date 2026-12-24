@@ -538,6 +538,10 @@ def verify_html_to_markdown(browser: Browser, base_url: str, errors: list[str]) 
     page.locator('[data-segment-value="*"]').click()
     expect(live_md).to_contain_text("*   First bullet")
 
+    page.locator('[data-segment-value="+"]').click()
+    expect(live_md).to_contain_text("+   First bullet")
+    expect(live_md).to_contain_text("+   Second bullet")
+
     page.locator('[data-segment-value="indented"]').click()
     expect(live_md).to_contain_text("    const x = 42;")
 
@@ -673,6 +677,15 @@ def verify_html_to_markdown(browser: Browser, base_url: str, errors: list[str]) 
             vp_w,
             r_pane_scroll,
         )
+        segment_overflow = r_page.evaluate(
+            """() => Array.from(document.querySelectorAll('[data-html-md-panel] [data-segment-value]'))
+              .filter(el => el.scrollWidth > el.clientWidth)
+              .map(el => ({ text: el.textContent, sw: el.scrollWidth, cw: el.clientWidth }))"""
+        )
+        assert not segment_overflow, (vp_w, segment_overflow)
+        r_page.locator("[data-html-md-source]").fill("<ul><li>Item</li></ul>")
+        r_page.locator('[data-segment-value="+"]').click()
+        expect(r_live).to_have_text(re.compile(r"^\+\s+Item\s*$"))
         assert_no_horizontal_overflow(r_page, f"/html-to-markdown split {vp_w}px")
         assert_clean_security_state(r_page, errors)
         r_ctx.close()

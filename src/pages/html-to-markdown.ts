@@ -49,6 +49,7 @@ const HEADING_OPTIONS: ReadonlyArray<{ value: HtmlHeadingStyle; label: string }>
 const BULLET_OPTIONS: ReadonlyArray<{ value: HtmlBulletMarker; label: string }> = [
   { value: '-', label: 'Hyphen (-)' },
   { value: '*', label: 'Asterisk (*)' },
+  { value: '+', label: 'Plus (+)' },
 ];
 
 const CODE_OPTIONS: ReadonlyArray<{ value: HtmlCodeBlockStyle; label: string }> = [
@@ -211,7 +212,7 @@ function mountHtmlToMarkdownApp(root: HTMLElement): void {
     if (legendEl) {
       legendEl.className = 'sr-only';
     }
-    viewSwitch.element.className = 'w-full max-w-[18rem] sm:w-72 shrink-0 border-0 p-0 m-0';
+    viewSwitch.element.className = 'w-full max-w-[21rem] sm:w-[21rem] shrink-0 border-0 p-0 m-0';
 
     matHeader.append(fileMeta, viewSwitch.element);
 
@@ -459,7 +460,7 @@ function mountHtmlToMarkdownApp(root: HTMLElement): void {
           'flex flex-col gap-3 rounded-[10px] border border-borderSubtle bg-surface p-4 sm:px-5';
         settingsBody.className = 'flex flex-col gap-3';
         controlsGrid.className =
-          'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)_auto] xl:items-end';
+          'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)_minmax(0,1fr)_auto] xl:items-end';
         linksActionGroup.className =
           'flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between sm:border-t sm:border-borderSubtle sm:pt-3 lg:col-span-3 xl:col-span-1 xl:justify-end xl:gap-4 xl:border-t-0 xl:pt-0';
         linksWrap.className =

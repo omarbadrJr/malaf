@@ -45,7 +45,9 @@ function addMarkdownExtensionRules(
     replacement(_content: string, node: HTMLElement): string {
       const checked =
         node.hasAttribute('checked') ||
-        (node instanceof HTMLInputElement && node.checked);
+        (typeof HTMLInputElement !== 'undefined' &&
+          node instanceof HTMLInputElement &&
+          node.checked);
       return checked ? '[x] ' : '[ ] ';
     },
   });
@@ -122,22 +124,14 @@ function addMarkdownExtensionRules(
   }
 }
 
-export async function convertHtmlToMarkdown(
+export async function convertSanitizedHtmlToMarkdown(
+  sanitizedInput: string | DocumentFragment,
   input: HtmlToMarkdownInput,
   ctx: OperationContext
 ): Promise<HtmlToMarkdownResult> {
   assertNotAborted(ctx.signal);
 
   const inputBytes = new TextEncoder().encode(input.html).length;
-  ctx.reportProgress({
-    ratio: 0.2,
-    label: 'Sanitizing HTML input…',
-  });
-
-  // Always sanitize untrusted HTML into a detached DOM fragment before converting.
-  const sanitizedFragment = await sanitizeHtmlToFragment(input.html, 'export');
-  assertNotAborted(ctx.signal);
-
   ctx.reportProgress({
     ratio: 0.65,
     label: 'Converting to Markdown…',
@@ -155,7 +149,7 @@ export async function convertHtmlToMarkdown(
 
   addMarkdownExtensionRules(service, input.options);
 
-  const rawMarkdown = service.turndown(sanitizedFragment).trim();
+  const rawMarkdown = service.turndown(sanitizedInput).trim();
   const markdown = rawMarkdown ? `${rawMarkdown}\n` : '';
   const stats = computeTextStats(markdown);
 
@@ -179,4 +173,20 @@ export async function convertHtmlToMarkdown(
     outputBytes: blob.size,
     lineCount: stats.lines,
   };
+}
+
+export async function convertHtmlToMarkdown(
+  input: HtmlToMarkdownInput,
+  ctx: OperationContext
+): Promise<HtmlToMarkdownResult> {
+  assertNotAborted(ctx.signal);
+
+  ctx.reportProgress({
+    ratio: 0.2,
+    label: 'Sanitizing HTML input…',
+  });
+
+  // Always sanitize untrusted HTML into a detached DOM fragment before converting.
+  const sanitizedFragment = await sanitizeHtmlToFragment(input.html, 'export');
+  return convertSanitizedHtmlToMarkdown(sanitizedFragment, input, ctx);
 }
