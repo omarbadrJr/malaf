@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { BaseScene } from '../scenes/shared/base-scene.ts';
+import { PerformanceMonitor } from './performance-monitor.ts';
 import { SharedRendererManager } from './renderer.ts';
 
 export interface SceneManagerOptions {
   onContextLost?: () => void;
+  onLowPerformance?: () => void;
 }
 
 export class SceneManager {
@@ -17,11 +19,22 @@ export class SceneManager {
   private unmounted = false;
   private unsubscribeContextLost: (() => void) | null = null;
   private readonly onContextLostCallback?: () => void;
+  private readonly onLowPerformanceCallback?: () => void;
+  private performanceMonitor: PerformanceMonitor | null = null;
+  private monitorStarted = false;
+  private lowPerformanceTriggered = false;
 
   private readonly handleVisibilityChange = (): void => {
     if (document.hidden) {
+      this.performanceMonitor?.pause();
       this.stopLoop();
-    } else if (this.activeScene && !this.unmounted && !this.rendererManager.isContextLost()) {
+    } else if (
+      this.activeScene &&
+      !this.unmounted &&
+      !this.rendererManager.isContextLost() &&
+      !this.lowPerformanceTriggered
+    ) {
+      this.performanceMonitor?.resume();
       this.startLoop();
     }
   };
@@ -29,6 +42,7 @@ export class SceneManager {
   constructor(container: HTMLElement, options?: SceneManagerOptions) {
     this.container = container;
     this.onContextLostCallback = options?.onContextLost;
+    this.onLowPerformanceCallback = options?.onLowPerformance;
   }
 
   async mount(scene: BaseScene): Promise<boolean> {
@@ -57,6 +71,17 @@ export class SceneManager {
     scene.resize(width, height);
     this.rendererManager.resize(width, height);
 
+    this.lowPerformanceTriggered = false;
+    this.monitorStarted = false;
+    this.performanceMonitor = new PerformanceMonitor({
+      onLowPerformance: () => {
+        if (this.unmounted || this.lowPerformanceTriggered) return;
+        this.lowPerformanceTriggered = true;
+        this.stopLoop();
+        this.onLowPerformanceCallback?.();
+      },
+    });
+
     this.resizeObserver = new ResizeObserver((entries) => {
       if (this.unmounted || !this.activeScene) return;
       const entry = entries[0];
@@ -69,6 +94,7 @@ export class SceneManager {
     this.resizeObserver.observe(this.container);
 
     this.unsubscribeContextLost = this.rendererManager.onContextLost(() => {
+      this.performanceMonitor?.pause();
       this.stopLoop();
       this.onContextLostCallback?.();
     });
@@ -83,16 +109,23 @@ export class SceneManager {
   }
 
   private startLoop(): void {
-    if (this.rafId !== null) return;
+    if (this.rafId !== null || this.unmounted || this.lowPerformanceTriggered) return;
     this.lastTimestamp = performance.now();
 
+    if (this.performanceMonitor && !this.monitorStarted) {
+      this.monitorStarted = true;
+      this.performanceMonitor.start(this.lastTimestamp);
+    }
+
     const tick = (now: number): void => {
-      if (this.unmounted || !this.activeScene || !this.renderer) {
-        this.rafId = null;
-        return;
-      }
-      if (this.rendererManager.isContextLost()) {
-        this.rafId = null;
+      this.rafId = null;
+      if (
+        this.unmounted ||
+        !this.activeScene ||
+        !this.renderer ||
+        this.lowPerformanceTriggered ||
+        this.rendererManager.isContextLost()
+      ) {
         return;
       }
 
@@ -101,6 +134,17 @@ export class SceneManager {
 
       this.activeScene.update(deltaSeconds);
       this.renderer.render(this.activeScene.scene, this.activeScene.camera);
+      this.performanceMonitor?.recordFrame(now);
+
+      if (
+        this.unmounted ||
+        !this.activeScene ||
+        !this.renderer ||
+        this.rendererManager.isContextLost() ||
+        this.lowPerformanceTriggered
+      ) {
+        return;
+      }
 
       this.rafId = requestAnimationFrame(tick);
     };
@@ -120,6 +164,11 @@ export class SceneManager {
     this.unmounted = true;
 
     this.stopLoop();
+    if (this.performanceMonitor) {
+      this.performanceMonitor.dispose();
+      this.performanceMonitor = null;
+    }
+    this.monitorStarted = false;
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
 
     if (this.resizeObserver) {

@@ -191,6 +191,7 @@ export function mountOperationAnimation(
           stageEl,
           controller,
           resolveStageTheme(),
+          fallbackTo2D,
           fallbackTo2D
         );
         if (disposed || stageDisabled) {
@@ -214,6 +215,7 @@ export function mountOperationAnimation(
           stageEl,
           modelId,
           resolveStageTheme(),
+          fallbackTo2D,
           fallbackTo2D
         );
         if (disposed || stageDisabled) {

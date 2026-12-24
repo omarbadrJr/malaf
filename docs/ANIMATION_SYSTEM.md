@@ -17,7 +17,7 @@ Vite-File's file-operation pipeline separates processing, 3D choreography, and U
 
 2. **3D Animation Stage (`src/animations/3d/` — *Phases 1–3 implemented; Phases 4–6 planned*)**
    - Self-contained Three.js + Anime.js v5 runtime organized into:
-     - `core/` — shared `WebGLRenderer`, scene manager, GLTF asset loader/cache, animation manager/controller/lifecycle, progress bridge, and performance monitor.
+     - `core/` — shared `WebGLRenderer`, scene manager, GLTF asset loader/cache, animation manager/controller/lifecycle, progress bridge, and performance monitor (`performance-monitor.ts`, *implemented*).
      - `scenes/` — `shared/` lighting, camera, environment, and base scene; `image/compression-scene.ts` implemented, with additional per-tool scenes planned under `image/`, `pdf/`, and `archive/`.
      - `choreography/` — Anime.js v5 timelines (`compression-timeline.ts` implemented; `conversion-timeline.ts`, `resize-timeline.ts`, `crop-timeline.ts`, `merge-timeline.ts`, `split-timeline.ts`, `zip-timeline.ts` planned).
      - `objects/` — reusable 3D wrappers and procedural props (`file-character.ts`, `paper-object.ts`, `particle-system.ts`, `impact-burst.ts`, `paper-strips.ts`, `procedural-geometry.ts`, `portal-effects.ts`).
@@ -76,7 +76,7 @@ Animations must **never** delay file processing or block downloads. If an operat
 ## 5. Accessibility, Reduced Motion, Fallbacks & Audio
 
 - **`prefers-reduced-motion: reduce`:** Skip mounting the 3D WebGL stage and render a clean 2D progress bar and completion state with `tabular-nums` counters and `aria-live` announcements.
-- **Automatic 2D Fallback:** Triggered when WebGL is unavailable, `webglcontextlost` fires, or `core/performance-monitor.ts` detects constrained hardware / sustained low FPS.
+- **Automatic 2D Fallback:** Triggered when WebGL is unavailable, `webglcontextlost` fires, or `core/performance-monitor.ts` (*implemented*) detects constrained hardware / sustained low FPS.
 - **Optional Audio (Muted by Default):** `audio/sound-manager.ts` and `audio/sound-effects.ts` are **muted by default** and require explicit user opt-in before playing any sound.
 - **Canonical Color Tokens:** Scene lighting, rim lights, particles, and UI overlays must align with canonical `docs/BRAND.md` tokens — Cobalt (`#2248E6` / `#669AFF`), Mint (`#4AD4A3` / `#4FD6A8`), Marigold (`#F7B93E` / `#DBA032`), Vermilion (`#C93325` / `#FF8373`), Teal (`#0C7458` / `#4FD6A8`), Amber (`#9A5600` / `#F2B94B`), and Paper (`#FBFBF9` / `#F4F1EA`) — rather than legacy off-brand hex palettes (`#635BFF`, `#FFCA58`, `#72D9B0`, `#FF806E`, `#FAF9F6`).
 
@@ -89,7 +89,7 @@ Animations must **never** delay file processing or block downloads. If an operat
 3. **Phase 3 — First Vertical Slice *(Implemented)*:** Implemented shared procedural `FileCharacter` (`objects/file-character.ts`), `ParticleSystem`, `ImpactBurst`, `CameraShake`, `squash-stretch.ts`, muted-by-default Web Audio `SoundManager`, `CompressionChoreography` (Sequences A–E), `CompressionScene` (`boxing-glove.glb` + procedural document character), real HTML5 Canvas `compressImage` (`src/operations/image/compression.ts`), and the `/compress-image` MPA tool route.
 4. **Phase 4 — Remaining Image Scenes:** Implement `conversion`, `resize`, `crop`, `rotate`, and `flip` scenes and timelines.
 5. **Phase 5 — PDF & Archive Scenes:** Implement `merge`, `split`, `reorder`, `delete-pages`, `rotate`, `pdf-to-images`, `images-to-pdf`, and `zip` scenes and timelines.
-6. **Phase 6 — Polish & Optimization:** Tune `performance-monitor.ts` thresholds, add optional muted-by-default audio, and evaluate GLB texture/geometry optimization.
+6. **Phase 6 — Polish & Optimization:** `core/performance-monitor.ts` (*implemented*) with auto-2D fallback; next, tune `performance-monitor.ts` thresholds, add optional muted-by-default audio, and evaluate GLB texture/geometry optimization.
 
 ---
 

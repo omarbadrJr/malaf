@@ -16,9 +16,14 @@ export * from './types.ts';
 export { SoundManager, type SoundCue } from './audio/sound-manager.ts';
 export { AnimationLifecycle } from './core/animation-lifecycle.ts';
 export { clearModelCache, loadModel } from './core/asset-loader.ts';
+export {
+  PerformanceMonitor,
+  type PerformanceMetrics,
+  type PerformanceMonitorOptions,
+} from './core/performance-monitor.ts';
 export { ProgressBridge, type ProgressTarget } from './core/progress-bridge.ts';
 export { SharedRendererManager } from './core/renderer.ts';
-export { SceneManager } from './core/scene-manager.ts';
+export { SceneManager, type SceneManagerOptions } from './core/scene-manager.ts';
 export { CompressionScene } from './scenes/image/compression.ts';
 export { FileCharacter, type CharacterExpression } from './objects/file-character.ts';
 export { BaseScene } from './scenes/shared/base-scene.ts';
@@ -76,13 +81,14 @@ export async function mountModelPreview(
   container: HTMLElement,
   modelId: ModelId,
   theme: StageTheme = 'light',
-  onContextLost?: () => void
+  onContextLost?: () => void,
+  onLowPerformance?: () => void
 ): Promise<StagePreviewHandle> {
   const rect = container.getBoundingClientRect();
   const aspect = rect.height > 0 ? rect.width / rect.height : 1;
 
   const scene = new ModelPreviewScene(modelId, aspect, theme);
-  const manager = new SceneManager(container, { onContextLost });
+  const manager = new SceneManager(container, { onContextLost, onLowPerformance });
   const mounted = await manager.mount(scene);
 
   if (!mounted) {
@@ -106,13 +112,14 @@ export async function mountCompressionStage(
   container: HTMLElement,
   controller: Pick<OperationController<unknown, unknown>, 'subscribe'>,
   theme: StageTheme = 'light',
-  onContextLost?: () => void
+  onContextLost?: () => void,
+  onLowPerformance?: () => void
 ): Promise<CompressionStageHandle | null> {
   const rect = container.getBoundingClientRect();
   const aspect = rect.height > 0 ? rect.width / rect.height : 1;
 
   const scene = new CompressionScene(aspect, theme);
-  const manager = new SceneManager(container, { onContextLost });
+  const manager = new SceneManager(container, { onContextLost, onLowPerformance });
   const mounted = await manager.mount(scene);
 
   if (!mounted) {
