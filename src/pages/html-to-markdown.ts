@@ -38,6 +38,7 @@ import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 type HtmlToMdTab = 'split' | 'markdown' | 'preview';
 
@@ -49,6 +50,7 @@ const HEADING_OPTIONS: ReadonlyArray<{ value: HtmlHeadingStyle; label: string }>
 const BULLET_OPTIONS: ReadonlyArray<{ value: HtmlBulletMarker; label: string }> = [
   { value: '-', label: 'Hyphen (-)' },
   { value: '*', label: 'Asterisk (*)' },
+  { value: '+', label: 'Plus (+)' },
 ];
 
 const CODE_OPTIONS: ReadonlyArray<{ value: HtmlCodeBlockStyle; label: string }> = [
@@ -186,8 +188,7 @@ function mountHtmlToMarkdownApp(root: HTMLElement): void {
 
     const updateStats = (): void => {
       const stats = computeTextStats(htmlText);
-      const nf = new Intl.NumberFormat('en-US');
-      statsLine.textContent = `${nf.format(stats.lines)} lines, ${formatFileSize(stats.bytes)}`;
+      statsLine.textContent = `${formatCount(stats.lines, 'line')}, ${formatFileSize(stats.bytes)}`;
     };
     updateStats();
 
@@ -211,7 +212,7 @@ function mountHtmlToMarkdownApp(root: HTMLElement): void {
     if (legendEl) {
       legendEl.className = 'sr-only';
     }
-    viewSwitch.element.className = 'w-full max-w-[18rem] sm:w-72 shrink-0 border-0 p-0 m-0';
+    viewSwitch.element.className = 'w-full max-w-[21rem] sm:w-[21rem] shrink-0 border-0 p-0 m-0';
 
     matHeader.append(fileMeta, viewSwitch.element);
 
@@ -459,7 +460,7 @@ function mountHtmlToMarkdownApp(root: HTMLElement): void {
           'flex flex-col gap-3 rounded-[10px] border border-borderSubtle bg-surface p-4 sm:px-5';
         settingsBody.className = 'flex flex-col gap-3';
         controlsGrid.className =
-          'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)_auto] xl:items-end';
+          'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)_minmax(0,1fr)_auto] xl:items-end';
         linksActionGroup.className =
           'flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between sm:border-t sm:border-borderSubtle sm:pt-3 lg:col-span-3 xl:col-span-1 xl:justify-end xl:gap-4 xl:border-t-0 xl:pt-0';
         linksWrap.className =
@@ -550,13 +551,12 @@ function mountHtmlToMarkdownApp(root: HTMLElement): void {
           const outputFile = new File([res.blob], res.filename, {
             type: 'text/markdown',
           });
-          const nf = new Intl.NumberFormat('en-US');
 
           resultSlot.textContent = '';
           resultSlot.appendChild(
             createMarkdownResultCard({
               title: 'Converted to Markdown',
-              summaryText: `${nf.format(res.lineCount)} ${res.lineCount === 1 ? 'line' : 'lines'}`,
+              summaryText: formatCount(res.lineCount, 'line'),
               sizeComparison: `${formatFileSize(res.inputBytes)} → ${formatFileSize(res.outputBytes)}`,
               downloadLabel: 'Download .md',
               outputFile,

@@ -113,8 +113,8 @@ export function createSegmentedControl<T extends string>(
       const isSelected = radio.value === currentValue;
       radio.checked = isSelected;
       label.className = isSelected
-        ? 'cursor-pointer rounded-[6px] bg-surface py-1.5 text-center text-sm font-semibold text-ink focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-1'
-        : 'cursor-pointer rounded-[6px] py-1.5 text-center text-sm font-medium text-muted transition-colors hover:text-ink focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-1';
+        ? 'flex min-h-[32px] cursor-pointer items-center justify-center rounded-[6px] bg-surface px-1 py-1.5 text-center text-sm font-semibold leading-tight text-ink focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-1'
+        : 'flex min-h-[32px] cursor-pointer items-center justify-center rounded-[6px] px-1 py-1.5 text-center text-sm font-medium leading-tight text-muted transition-colors hover:text-ink focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-1';
     }
   };
 

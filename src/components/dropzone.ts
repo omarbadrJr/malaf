@@ -2,6 +2,7 @@ import { prefersReducedMotion } from '../animations/animation-config.ts';
 import { animateDropzoneTransition } from '../animations/scroll-reveals.ts';
 import { clearFileHandoff, stageFilesForToolHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 import { mountGlobalFileDrop } from './global-drop.ts';
 import {
   createAlertIcon,
@@ -58,15 +59,15 @@ function detectFileKind(file: File): DroppedFileKind | null {
 
 function getKindSummaryLabel(kind: DroppedFileKind, count: number): string {
   if (kind === 'pdf') {
-    return count === 1 ? 'PDF' : `${count} PDFs`;
+    return count === 1 ? 'PDF' : formatCount(count, 'PDF');
   }
   if (kind === 'image') {
-    return count === 1 ? 'Image' : `${count} images`;
+    return count === 1 ? 'Image' : formatCount(count, 'image');
   }
   if (kind === 'html') {
-    return count === 1 ? 'HTML' : `${count} HTML files`;
+    return count === 1 ? 'HTML' : formatCount(count, 'HTML file');
   }
-  return count === 1 ? 'Markdown' : `${count} Markdown files`;
+  return count === 1 ? 'Markdown' : formatCount(count, 'Markdown file');
 }
 
 function getAcceptForKind(kind: DroppedFileKind): string {
@@ -275,7 +276,7 @@ export function mountHomepageDropzone(container: HTMLElement): () => void {
 
     const kindText = document.createElement('span');
     kindText.textContent =
-      files.length === 1 ? getKindSummaryLabel(kind, 1) : `${files.length} files`;
+      files.length === 1 ? getKindSummaryLabel(kind, 1) : formatCount(files.length, 'file');
 
     const sizeText = document.createElement('span');
     sizeText.className = 'font-mono tabular-nums';
@@ -326,7 +327,7 @@ export function mountHomepageDropzone(container: HTMLElement): () => void {
           }
           clearAlert();
           renderMatchedState();
-          statusRegion.textContent = `${file.name} removed. ${selectedFiles.length} ${selectedFiles.length === 1 ? 'file' : 'files'} selected.`;
+          statusRegion.textContent = `${file.name} removed. ${formatCount(selectedFiles.length, 'file')} selected.`;
         });
 
         li.append(nameSpan, itemSize, removeBtn);
@@ -429,7 +430,7 @@ export function mountHomepageDropzone(container: HTMLElement): () => void {
       files.length === 1 && firstFile
         ? firstFile.name
         : getKindSummaryLabel(kind, files.length);
-    statusRegion.textContent = `${summaryTarget} selected. Showing ${matchingTools.length} matching ${matchingTools.length === 1 ? 'tool' : 'tools'}.`;
+    statusRegion.textContent = `${summaryTarget} selected. Showing ${formatCount(matchingTools.length, 'matching tool')}.`;
   }
 
   function handleFiles(incoming: File[], append: boolean): void {
@@ -481,7 +482,7 @@ export function mountHomepageDropzone(container: HTMLElement): () => void {
 
     const warningMessage =
       unsupported.length > 0
-        ? `Skipped ${unsupported.length} unsupported ${unsupported.length === 1 ? 'file' : 'files'}.`
+        ? `Skipped ${formatCount(unsupported.length, 'unsupported file')}.`
         : undefined;
     renderMatchedState(warningMessage);
   }

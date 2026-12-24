@@ -38,6 +38,7 @@ import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 const MODE_OPTIONS: ReadonlyArray<{ value: SplitPdfMode; label: string }> = [
   { value: 'single', label: 'One PDF' },
@@ -178,7 +179,7 @@ function mountSplitPdfApp(root: HTMLElement): void {
       'flex items-center gap-2.5 font-mono text-[0.8125rem] tabular-nums text-muted';
 
     const pagesEl = document.createElement('span');
-    pagesEl.textContent = `${totalPages} ${totalPages === 1 ? 'page' : 'pages'}`;
+    pagesEl.textContent = formatCount(totalPages, 'page');
 
     const sizeEl = document.createElement('span');
     sizeEl.textContent = formatFileSize(file.size);
@@ -190,7 +191,7 @@ function mountSplitPdfApp(root: HTMLElement): void {
     if (totalPages > 100) {
       gridNoticeSlot.appendChild(
         createInlineAlert(
-          `This PDF has ${totalPages} pages. Processing runs in your browser and may take a moment.`,
+          `This PDF has ${formatCount(totalPages, 'page')}. Processing runs in your browser and may take a moment.`,
           'warning'
         )
       );
@@ -391,8 +392,8 @@ function mountSplitPdfApp(root: HTMLElement): void {
       });
 
       const summaryText = result.isZip
-        ? `${result.outputCount} PDFs in ZIP (${result.totalExtractedPages} pages)`
-        : `${result.totalExtractedPages} ${result.totalExtractedPages === 1 ? 'page' : 'pages'}`;
+        ? `${formatCount(result.outputCount, 'PDF')} in ZIP (${formatCount(result.totalExtractedPages, 'page')})`
+        : formatCount(result.totalExtractedPages, 'page');
 
       rightCol.appendChild(
         createPdfResultCard({
