@@ -37,6 +37,7 @@ ALL_ROUTES = (
     "/split-pdf",
     "/reorder-pdf",
     "/pdf-to-images",
+    "/pdf-to-markdown",
     "/images-to-pdf",
     "/markdown-to-pdf",
     "/markdown-to-html",
@@ -617,13 +618,20 @@ def verify_privacy_and_network_active_flows(
     expect(page.locator("[data-pdf-to-images-result]")).to_be_visible()
     assert_csp_clean(page, errors)
 
+    # /pdf-to-markdown extracts selectable text locally through lazy-loaded PDF.js.
+    page.goto(f"{base_url}/pdf-to-markdown", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(PDF_3))
+    expect(page.locator("[data-pdf-to-markdown-output-text]")).to_contain_text("## Page 1")
+    expect(page.locator("[data-pdf-to-markdown-output-text]")).to_contain_text("## Page 3")
+    assert_csp_clean(page, errors)
+
     context.close()
 
 
 def verify_responsive_mobile_webgl_and_memory(
     browser: Browser, base_url: str, errors: list[str]
 ) -> dict[str, object]:
-    # 1. Responsive breakpoints (375, 768, 1280) x Light/Dark across all 13 routes
+    # 1. Responsive breakpoints (375, 768, 1280) x Light/Dark across all 18 routes
     for width, height in ((375, 812), (768, 1024), (1280, 800)):
         context = browser.new_context(viewport={"width": width, "height": height})
         page = context.new_page()

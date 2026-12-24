@@ -20,6 +20,7 @@
 - [Split PDF](https://vite-file.omarbadr.tech/split-pdf): Extract selected page ranges into a single PDF or split individual pages into a client-side ZIP archive.
 - [Reorder & Rotate PDF](https://vite-file.omarbadr.tech/reorder-pdf): Rearrange, rotate 90°, extract, or delete PDF pages with pointer drag and keyboard navigation.
 - [PDF to Images](https://vite-file.omarbadr.tech/pdf-to-images): Render PDF pages locally to PNG or JPEG images at configurable scale and bundle multi-page exports into a ZIP.
+- [PDF to Markdown](https://vite-file.omarbadr.tech/pdf-to-markdown): Extract selectable PDF text locally into one Markdown file with page headings; scanned pages are images and need text recognition (OCR) in a PDF app.
 - [Images to PDF](https://vite-file.omarbadr.tech/images-to-pdf): Combine JPG, PNG, and WebP images into a single ordered PDF with page size and margin options.
 
 ## Markdown & HTML Tools

@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import type { BaseScene } from '../scenes/shared/base-scene.ts';
+import {
+  PerformanceMonitor,
+  type PerformanceFallbackReason,
+} from './performance-monitor.ts';
 import { SharedRendererManager } from './renderer.ts';
 
 export interface SceneManagerOptions {
   onContextLost?: () => void;
+  onPerformanceFallback?: (reason: PerformanceFallbackReason) => void;
 }
 
 export class SceneManager {
@@ -13,15 +18,24 @@ export class SceneManager {
   private activeScene: BaseScene | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private rafId: number | null = null;
+  private loopActive = false;
   private lastTimestamp = 0;
   private unmounted = false;
   private unsubscribeContextLost: (() => void) | null = null;
   private readonly onContextLostCallback?: () => void;
+  private readonly performanceMonitor: PerformanceMonitor | null;
 
   private readonly handleVisibilityChange = (): void => {
     if (document.hidden) {
       this.stopLoop();
-    } else if (this.activeScene && !this.unmounted && !this.rendererManager.isContextLost()) {
+      this.performanceMonitor?.stop();
+    } else if (
+      this.activeScene &&
+      !this.unmounted &&
+      !this.rendererManager.isContextLost() &&
+      !this.performanceMonitor?.isFallbackTriggered()
+    ) {
+      this.performanceMonitor?.start();
       this.startLoop();
     }
   };
@@ -29,6 +43,15 @@ export class SceneManager {
   constructor(container: HTMLElement, options?: SceneManagerOptions) {
     this.container = container;
     this.onContextLostCallback = options?.onContextLost;
+    const onPerformanceFallback = options?.onPerformanceFallback;
+    this.performanceMonitor = onPerformanceFallback
+      ? new PerformanceMonitor({
+          onFallback: (reason) => {
+            this.stopLoop();
+            onPerformanceFallback(reason);
+          },
+        })
+      : null;
   }
 
   async mount(scene: BaseScene): Promise<boolean> {
@@ -70,12 +93,14 @@ export class SceneManager {
 
     this.unsubscribeContextLost = this.rendererManager.onContextLost(() => {
       this.stopLoop();
+      this.performanceMonitor?.stop();
       this.onContextLostCallback?.();
     });
 
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
     if (!document.hidden) {
+      this.performanceMonitor?.start();
       this.startLoop();
     }
 
@@ -83,16 +108,24 @@ export class SceneManager {
   }
 
   private startLoop(): void {
-    if (this.rafId !== null) return;
+    if (this.loopActive) return;
+    this.loopActive = true;
     this.lastTimestamp = performance.now();
 
     const tick = (now: number): void => {
-      if (this.unmounted || !this.activeScene || !this.renderer) {
-        this.rafId = null;
+      this.rafId = null;
+      if (
+        !this.loopActive ||
+        this.unmounted ||
+        !this.activeScene ||
+        !this.renderer ||
+        this.rendererManager.isContextLost()
+      ) {
         return;
       }
-      if (this.rendererManager.isContextLost()) {
-        this.rafId = null;
+
+      this.performanceMonitor?.sample(now);
+      if (!this.loopActive || this.unmounted || !this.activeScene || !this.renderer) {
         return;
       }
 
@@ -109,6 +142,7 @@ export class SceneManager {
   }
 
   private stopLoop(): void {
+    this.loopActive = false;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -120,6 +154,7 @@ export class SceneManager {
     this.unmounted = true;
 
     this.stopLoop();
+    this.performanceMonitor?.destroy();
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
 
     if (this.resizeObserver) {

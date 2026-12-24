@@ -98,6 +98,13 @@
 - **Inputs:** `.html` / `.htm` files (up to 5 MB) or pasted HTML markup.
 - **Capabilities:** Live Split input/output view alongside Markdown and sanitized HTML Preview tabs, configurable ATX/Setext heading style, `-` / `*` / `+` bullet marker, fenced/indented code blocks, and safe-link preservation after stripping `<script>`, `<iframe>`, forms, and inline `on*` handlers via `DOMPurify`.
 
+### 14. PDF to Markdown
+- **URL:** https://vite-file.omarbadr.tech/pdf-to-markdown
+- **Inputs:** One standard, unencrypted PDF file.
+- **Output:** One UTF-8 `.md` file with selectable text grouped by PDF page headings (`## Page N`); the Markdown can also be copied or opened in Markdown Editor.
+- **Processing:** Extracts PDF.js text locally, in page order where the PDF text layer provides it. No upload, OCR, semantic heading detection, or visual layout preservation.
+- **Limits:** Scanned/image-only pages without selectable text cannot be converted. OCR means text recognition from page images and must happen in another PDF app. Text reading order can differ for columns or complex layouts.
+
 ---
 
 ## Frequently Asked Questions (Factual Summary)

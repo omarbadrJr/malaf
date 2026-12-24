@@ -1,3 +1,4 @@
+import { formatCount } from '../utils/pluralize.ts';
 import { createDropzoneIcon } from './icons.ts';
 import { showToast } from './toast.ts';
 
@@ -10,9 +11,8 @@ export function selectSingleDroppedFile(
   if (!first) return null;
   if (files.length > 1) {
     const extraCount = files.length - 1;
-    const noun = extraCount === 1 ? 'file' : 'files';
     showToast(
-      `${toolName} opens one ${kindLabel} at a time. Opened ${first.name} and skipped ${extraCount} other ${noun}.`,
+      `${toolName} opens one ${kindLabel} at a time. Opened ${first.name} and skipped ${formatCount(extraCount, 'other file')}.`,
     );
   }
   return first;

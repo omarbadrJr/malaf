@@ -1,9 +1,7 @@
-import { prefersReducedMotion } from '../animations/animation-config.ts';
 import { clearFileHandoff, stageFileForToolHandoff } from '../utils/file-handoff.ts';
 import { openStartOverDialog } from './dialog.ts';
-import { createDropzoneIcon } from './icons.ts';
-import { createInlineAlert } from './image-workbench.ts';
 import { showToast } from './toast.ts';
+import { createToolDropzone, type ToolDropzoneHandle } from './tool-dropzone.ts';
 import { TOOLS, getStartOverNewFileLabel, renderToolRow } from './tools.ts';
 
 export interface PdfDropzoneOptions {
@@ -13,122 +11,42 @@ export interface PdfDropzoneOptions {
   accept: string;
   multiple?: boolean;
   errorMessage?: string;
+  selectedFileName?: string;
+  retryLabel?: string;
+  onRetry?: () => void;
   onFiles: (files: File[]) => void;
 }
 
-export interface PdfDropzoneHandle {
-  element: HTMLDivElement;
-  dropLabel: HTMLLabelElement;
-  setDragActive: (active: boolean) => void;
-}
+export type PdfDropzoneHandle = ToolDropzoneHandle;
 
 export function createPdfDropzone(options: PdfDropzoneOptions): PdfDropzoneHandle {
-  const {
-    heading,
-    ctaLabel,
-    formatsText,
-    accept,
-    multiple = false,
-    errorMessage,
-    onFiles,
-  } = options;
-  const reduceMotion = prefersReducedMotion();
-  const hasError = Boolean(errorMessage);
+  const { selectedFileName, retryLabel, onRetry, ...toolOptions } = options;
+  const handle = createToolDropzone(toolOptions);
+  if (selectedFileName) {
+    const recovery = document.createElement('div');
+    recovery.className = 'mt-3 flex flex-col gap-2 sm:flex-row sm:items-center';
 
-  const wrap = document.createElement('div');
-  wrap.className = 'max-w-[720px]';
+    const selectedFile = document.createElement('p');
+    selectedFile.setAttribute('data-pdf-dropzone-selected-file', '');
+    selectedFile.className = 'm-0 min-w-0 break-words text-sm text-muted';
+    selectedFile.textContent = `Selected file: ${selectedFileName}`;
+    selectedFile.title = selectedFileName;
+    recovery.appendChild(selectedFile);
 
-  const stage = document.createElement('div');
-  stage.className = 'relative isolate';
+    if (retryLabel && onRetry) {
+      const retryButton = document.createElement('button');
+      retryButton.type = 'button';
+      retryButton.setAttribute('data-pdf-dropzone-retry', '');
+      retryButton.className =
+        'inline-flex h-10 shrink-0 cursor-pointer items-center rounded-[10px] border border-solid border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
+      retryButton.textContent = retryLabel;
+      retryButton.addEventListener('click', onRetry);
+      recovery.appendChild(retryButton);
+    }
 
-  const backSheet = document.createElement('div');
-  backSheet.setAttribute('aria-hidden', 'true');
-  backSheet.className = reduceMotion
-    ? 'pointer-events-none absolute inset-0 -z-10 rounded-[14px] bg-recessed'
-    : 'pointer-events-none absolute inset-0 -z-10 rounded-[14px] bg-recessed transition-transform duration-[180ms] -rotate-1 translate-x-1.5 translate-y-1.5';
-
-  const dropLabel = document.createElement('label');
-  dropLabel.setAttribute('data-tool-dropzone', '');
-  dropLabel.className = [
-    'dropzone-surface flex min-h-[180px] sm:min-h-[240px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[14px] border-2 border-dashed bg-surface p-8 text-center transition-colors hover:border-brand focus-within:border-brand focus-within:bg-brandSoft',
-    hasError ? 'border-error' : 'border-borderStrong',
-  ].join(' ');
-
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = accept;
-  input.multiple = multiple;
-  input.setAttribute('data-tool-file-input', '');
-  input.className = 'sr-only';
-
-  const iconWrap = document.createElement('span');
-  iconWrap.className = 'text-brand';
-  iconWrap.appendChild(createDropzoneIcon({ size: 24 }));
-
-  const titleEl = document.createElement('p');
-  titleEl.className = 'font-display text-lg font-semibold text-ink';
-  titleEl.textContent = heading;
-
-  const cta = document.createElement('span');
-  cta.className =
-    'inline-flex h-10 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brandInk transition-colors hover:bg-brandHover';
-  cta.textContent = ctaLabel;
-
-  const formats = document.createElement('p');
-  formats.className = 'text-sm text-muted';
-  formats.textContent = formatsText;
-
-  dropLabel.append(input, iconWrap, titleEl, cta, formats);
-  stage.append(backSheet, dropLabel);
-
-  const privacy = document.createElement('p');
-  privacy.className = 'mt-3 text-sm text-muted';
-  privacy.textContent = 'Processed on your device. Never uploaded.';
-
-  wrap.append(stage, privacy);
-
-  if (errorMessage) {
-    const alert = createInlineAlert(errorMessage, 'error');
-    alert.classList.add('mt-3');
-    wrap.appendChild(alert);
+    handle.element.appendChild(recovery);
   }
-
-  input.addEventListener('change', () => {
-    const selected = input.files ? Array.from(input.files) : [];
-    if (selected.length > 0) {
-      onFiles(selected);
-    }
-    input.value = '';
-  });
-
-  const setDragActive = (active: boolean): void => {
-    if (active) {
-      dropLabel.classList.remove(
-        'border-dashed',
-        'border-borderStrong',
-        'border-error',
-        'bg-surface'
-      );
-      dropLabel.classList.add('border-solid', 'border-brand', 'bg-brandSoft');
-      if (!reduceMotion) {
-        backSheet.classList.remove('-rotate-1', 'translate-x-1.5', 'translate-y-1.5');
-        backSheet.classList.add('-rotate-[4deg]', 'translate-x-2', 'translate-y-2');
-      }
-    } else {
-      dropLabel.classList.remove('border-solid', 'border-brand', 'bg-brandSoft');
-      dropLabel.classList.add(
-        'border-dashed',
-        hasError ? 'border-error' : 'border-borderStrong',
-        'bg-surface'
-      );
-      if (!reduceMotion) {
-        backSheet.classList.remove('-rotate-[4deg]', 'translate-x-2', 'translate-y-2');
-        backSheet.classList.add('-rotate-1', 'translate-x-1.5', 'translate-y-1.5');
-      }
-    }
-  };
-
-  return { element: wrap, dropLabel, setDragActive };
+  return handle;
 }
 
 export interface PdfResultCardOptions {

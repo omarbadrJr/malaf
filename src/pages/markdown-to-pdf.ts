@@ -48,6 +48,7 @@ import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 type ViewMode = 'preview' | 'edit';
 
@@ -267,39 +268,45 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
     matHeader.className = 'mb-3 flex flex-wrap items-center justify-between gap-3';
 
     const fileMeta = document.createElement('div');
-    fileMeta.className = 'min-w-0';
+    fileMeta.className = 'flex min-w-0 flex-1 basis-[200px] flex-col gap-0.5';
 
     const fileLabel = document.createElement('p');
+    fileLabel.setAttribute('data-md-pdf-source-name', '');
     fileLabel.className = 'm-0 truncate text-sm font-semibold text-ink';
+
+    const outputLabel = document.createElement('p');
+    outputLabel.setAttribute('data-md-pdf-output-name', '');
+    outputLabel.className = 'm-0 truncate text-xs text-muted';
 
     const statsLine = document.createElement('p');
     statsLine.className = 'm-0 font-mono text-[0.8125rem] tabular-nums text-muted';
 
     const updateHeaderMeta = (): void => {
+      const resolvedSourceName = sourceName ?? 'document.md';
+      fileLabel.textContent = resolvedSourceName;
+      fileLabel.title = resolvedSourceName;
+
       const resolvedPdfName = buildMarkdownOutputFilename(
         outputStem.trim() || sourceName,
         'document',
         'pdf'
       );
-      fileLabel.textContent = resolvedPdfName;
-      fileLabel.title = resolvedPdfName;
+      outputLabel.textContent = `Output: ${resolvedPdfName}`;
+      outputLabel.title = resolvedPdfName;
 
       const stats = computeTextStats(markdownText);
-      const nf = new Intl.NumberFormat('en-US');
       const parts = [
-        `${nf.format(stats.words)} words`,
+        formatCount(stats.words, 'word'),
         formatFileSize(stats.bytes),
       ];
       if (previewPageCount > 0) {
-        parts.push(
-          `${nf.format(previewPageCount)} ${previewPageCount === 1 ? 'page' : 'pages'}`
-        );
+        parts.push(formatCount(previewPageCount, 'page'));
       }
       statsLine.textContent = parts.join(', ');
     };
     updateHeaderMeta();
 
-    fileMeta.append(fileLabel, statsLine);
+    fileMeta.append(fileLabel, outputLabel, statsLine);
 
     const headerRight = document.createElement('div');
     headerRight.className = 'flex flex-wrap items-center gap-2';
@@ -482,7 +489,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
           expandBtn.setAttribute('data-pdf-preview-show-all', '');
           expandBtn.className =
             'h-10 self-center cursor-pointer rounded-[10px] border border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed';
-          expandBtn.textContent = `Show all ${nf.format(totalPages)} pages`;
+          expandBtn.textContent = `Show all ${formatCount(totalPages, 'page')}`;
           expandBtn.addEventListener('click', () => {
             showAllPreviewPages = true;
             void renderPaginatedPdfPreview();
@@ -497,7 +504,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
         updateHeaderMeta();
         previewPane.replaceChildren(...nextChildren);
         updatingPill.hidden = true;
-        statusAnnouncement.textContent = `Preview updated: ${nf.format(totalPages)} ${totalPages === 1 ? 'page' : 'pages'}.`;
+        statusAnnouncement.textContent = `Preview updated: ${formatCount(totalPages, 'page')}.`;
       } catch (error: unknown) {
         if (nextDoc) {
           await destroyPdfJsDocument(nextDoc);
@@ -805,7 +812,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
           localImages.set(name, image);
         }
         refreshLocalImages();
-        localImagesStatus.textContent = `Added ${entries.length} ${entries.length === 1 ? 'image' : 'images'}.`;
+        localImagesStatus.textContent = `Added ${formatCount(entries.length, 'image')}.`;
         latestResult = null;
         onSettingChanged(0);
       })();
@@ -816,7 +823,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
       const count = localImages.size;
       localImages.clear();
       refreshLocalImages();
-      localImagesStatus.textContent = `Cleared ${count} ${count === 1 ? 'image' : 'images'}.`;
+      localImagesStatus.textContent = `Cleared ${formatCount(count, 'image')}.`;
       latestResult = null;
       onSettingChanged(0);
     });
@@ -910,13 +917,12 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
       const outputFile = new File([res.blob], res.filename, {
         type: 'application/pdf',
       });
-      const nf = new Intl.NumberFormat('en-US');
 
       resultSlot.textContent = '';
       resultSlot.appendChild(
         createMarkdownResultCard({
           title: 'Converted to PDF',
-          summaryText: `${nf.format(res.pageCount)} ${res.pageCount === 1 ? 'page' : 'pages'}`,
+          summaryText: formatCount(res.pageCount, 'page'),
           sizeComparison: `${formatFileSize(res.inputBytes)} → ${formatFileSize(res.outputBytes)}`,
           downloadLabel: 'Download PDF',
           outputFile,
@@ -948,7 +954,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
 
       settingsBody.hidden = true;
       resultSlot.hidden = false;
-      statusAnnouncement.textContent = `Converted ${res.filename} with ${res.pageCount} pages.`;
+      statusAnnouncement.textContent = `Converted ${res.filename} with ${formatCount(res.pageCount, 'page')}.`;
       resultSlot.querySelector<HTMLButtonElement>('[data-result-download]')?.focus();
     };
 

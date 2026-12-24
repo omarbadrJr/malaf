@@ -114,12 +114,18 @@ test('sanitizeTextForWinAnsi maps symbols cleanly and preserves Latin-1 + Window
 
   const clean = sanitizeTextForWinAnsi('Simple Latin-1: naïve — “quoted” €5');
   assert.equal(clean.substitutedCount, 0);
+
+  const tree = sanitizeTextForWinAnsi('StudentID_FullName.zip\n├── report.pdf\n└── code/\n    └── index.php');
+  assert.equal(
+    tree.text,
+    'StudentID_FullName.zip\n|-- report.pdf\n`-- code/\n    `-- index.php'
+  );
 });
 
 test('box-drawing characters fall back to aligned ASCII for directory trees', () => {
   const tree = 'src/\n├── app.ts\n│   └── main.ts\n└── index.ts';
   const res = sanitizeTextForWinAnsi(tree);
-  assert.equal(res.text, 'src/\n+-- app.ts\n|   +-- main.ts\n+-- index.ts');
+  assert.equal(res.text, 'src/\n|-- app.ts\n|   `-- main.ts\n`-- index.ts');
   assert.equal(res.substitutedCount, 10);
 });
 
