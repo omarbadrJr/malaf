@@ -83,6 +83,23 @@ function mountDropzoneTileIcons(): void {
   }
 }
 
+function mountFloatIcons(): void {
+  const slots = document.querySelectorAll<HTMLElement>('[data-float-icon]');
+  for (const slot of slots) {
+    const kind = slot.dataset['floatIcon'];
+    if (kind === 'image') {
+      slot.appendChild(createFileImageIcon({ size: 24 }));
+    } else if (kind === 'crop') {
+      slot.appendChild(createCropIcon({ size: 20 }));
+    } else if (kind === 'pdf') {
+      slot.appendChild(createFilePdfIcon({ size: 24 }));
+    } else if (kind === 'markdown') {
+      slot.appendChild(createFileMarkdownIcon({ size: 20 }));
+    }
+  }
+}
+
+mountFloatIcons();
 mountDropzoneTileIcons();
 
 function mountToolDirectory(category: ToolCategory): void {

@@ -218,6 +218,79 @@
           />
         </svg>
 
+        <!-- Floating studio file cards (outer: scroll + pointer parallax; inner: 2D wave float loop) -->
+        <div
+          data-anim="float-parallax"
+          aria-hidden="true"
+          class="pointer-events-none absolute hidden select-none z-0 sm:block sm:left-2 sm:-top-2 lg:left-0 lg:top-4 xl:-left-10 xl:top-6"
+        >
+          <div
+            data-anim="float-accent"
+            class="w-20 rounded-[12px] border border-borderSubtle bg-surface p-2.5 text-left lg:w-24 lg:rounded-[14px] lg:p-3"
+          >
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-medium text-image lg:text-[11px]">JPG</span>
+              <span data-float-icon="image" class="text-image"></span>
+            </div>
+            <div class="mt-1.5 h-1 w-8 rounded-full bg-imageBg lg:mt-2 lg:h-1.5 lg:w-12"></div>
+            <div class="mt-1 h-1 w-5 rounded-full bg-recessed lg:h-1.5 lg:w-8"></div>
+          </div>
+        </div>
+
+        <div
+          data-anim="float-parallax"
+          aria-hidden="true"
+          class="pointer-events-none absolute hidden select-none z-0 sm:block sm:left-2 sm:-bottom-16 lg:left-2 lg:-bottom-16 xl:-left-24 xl:-bottom-4"
+        >
+          <div
+            data-anim="float-accent"
+            class="w-20 rounded-[12px] border border-borderSubtle bg-surface p-2.5 text-left lg:w-24 lg:rounded-[14px] lg:p-3"
+          >
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-medium text-brand lg:text-[11px]">CROP</span>
+              <span data-float-icon="crop" class="text-brand"></span>
+            </div>
+            <div class="mt-1.5 h-1 w-9 rounded-full bg-brandSoft lg:mt-2 lg:h-1.5 lg:w-14"></div>
+            <div class="mt-1 h-1 w-6 rounded-full bg-recessed lg:h-1.5 lg:w-9"></div>
+          </div>
+        </div>
+
+        <div
+          data-anim="float-parallax"
+          aria-hidden="true"
+          class="pointer-events-none absolute hidden select-none z-0 sm:block sm:right-2 sm:-top-2 lg:right-0 lg:top-6 xl:-right-10 xl:top-10"
+        >
+          <div
+            data-anim="float-accent"
+            class="w-20 rounded-[12px] border border-borderSubtle bg-surface p-2.5 text-left lg:w-24 lg:rounded-[14px] lg:p-3"
+          >
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-medium text-pdf lg:text-[11px]">PDF</span>
+              <span data-float-icon="pdf" class="text-pdf"></span>
+            </div>
+            <div class="mt-1.5 h-1 w-9 rounded-full bg-pdfBg lg:mt-2 lg:h-1.5 lg:w-14"></div>
+            <div class="mt-1 h-1 w-6 rounded-full bg-recessed lg:h-1.5 lg:w-10"></div>
+          </div>
+        </div>
+
+        <div
+          data-anim="float-parallax"
+          aria-hidden="true"
+          class="pointer-events-none absolute hidden select-none z-0 sm:block sm:right-2 sm:-bottom-16 lg:right-2 lg:-bottom-16 xl:-right-24 xl:-bottom-4"
+        >
+          <div
+            data-anim="float-accent"
+            class="w-20 rounded-[12px] border border-borderSubtle bg-surface p-2.5 text-left lg:w-24 lg:rounded-[14px] lg:p-3"
+          >
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-medium text-markdown lg:text-[11px]">MD</span>
+              <span data-float-icon="markdown" class="text-markdown"></span>
+            </div>
+            <div class="mt-1.5 h-1 w-8 rounded-full bg-markdownBg lg:mt-2 lg:h-1.5 lg:w-12"></div>
+            <div class="mt-1 h-1 w-5 rounded-full bg-recessed lg:h-1.5 lg:w-8"></div>
+          </div>
+        </div>
+
         <h1
           data-anim="hero-title"
           class="relative z-10 mx-auto max-w-[900px] font-display text-[clamp(2.8rem,7vw,5.25rem)] font-bold leading-[0.96] tracking-[-0.04em] text-ink text-balance"
