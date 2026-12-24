@@ -124,3 +124,10 @@
 - **Concise Index (`llms.txt`):** https://malaf.omarbadr.tech/llms.txt
 - **Source Repository:** https://github.com/omarbadrJr/vite-file
 - **Creator:** https://omarbadr.tech
+
+
+## Arabic keywords (real features only)
+
+أدوات ملفات مجانية، بدون رفع ملفات، بدون تسجيل، بدون علامة مائية، خصوصية، ملفاتك لا تغادر جهازك، تعمل في المتصفح، ضغط الصور اون لاين، قص الصور، تغيير حجم الصور، تحويل صيغ الصور، دمج ملفات PDF، تقسيم PDF، ترتيب صفحات PDF، تحويل الصور الى PDF، تحويل PDF الى صور، تحويل PDF الى Markdown، تحويل Markdown الى PDF.
+
+English: free online file tools, no uploads, no sign up, no account, no watermark, private, privacy, files never leave your device, 100% client-side, works in your browser, local processing.

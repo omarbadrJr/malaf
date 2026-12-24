@@ -41,3 +41,10 @@
 - [Full Product & Tool Reference (llms-full.txt)](https://malaf.omarbadr.tech/llms-full.txt): Detailed per-tool capabilities, technical constraints, and factual Q&A reference.
 - [Source Repository](https://github.com/omarbadrJr/vite-file): Open-source repository (MIT licensed) and issue tracker.
 - [Creator Portfolio](https://omarbadr.tech): Omar Hany Badr's site and contact page.
+
+
+## Arabic keywords (real features only)
+
+أدوات ملفات مجانية، بدون رفع ملفات، بدون تسجيل، بدون علامة مائية، خصوصية، ملفاتك لا تغادر جهازك، تعمل في المتصفح، ضغط الصور اون لاين، قص الصور، تغيير حجم الصور، تحويل صيغ الصور، دمج ملفات PDF، تقسيم PDF، ترتيب صفحات PDF، تحويل الصور الى PDF، تحويل PDF الى صور، تحويل PDF الى Markdown، تحويل Markdown الى PDF.
+
+English: free online file tools, no uploads, no sign up, no account, no watermark, private, privacy, files never leave your device, 100% client-side, works in your browser, local processing.
