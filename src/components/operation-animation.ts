@@ -1,10 +1,22 @@
 import { prefersReducedMotion } from '../animations/animation-config.ts';
+import { isConstrainedHardware } from '../animations/3d/core/performance-monitor.ts';
 import type { ModelId, StageTheme } from '../animations/3d/types.ts';
 import type { OperationController } from '../operations/shared/operation-controller.ts';
 import type { OperationSnapshot } from '../operations/shared/operation-types.ts';
 import { createVolumeOffIcon, createVolumeOnIcon } from './icons.ts';
 
 export type OperationSceneKind = 'compression';
+
+export interface MountedStageRef {
+  dispose(): void;
+  setSoundEnabled?: (enabled: boolean) => void;
+  isSoundEnabled?: () => boolean;
+}
+
+export type OperationStageMount = (
+  container: HTMLElement,
+  onFallback: () => void
+) => Promise<MountedStageRef | null>;
 
 export interface OperationAnimationOptions {
   controller: Pick<OperationController<unknown, unknown>, 'subscribe' | 'cancel'>;
@@ -15,16 +27,12 @@ export interface OperationAnimationOptions {
   persistentStage?: boolean;
   /** Hide the progress panel while idle or completed (show during active processing, errors, or cancel). */
   hideWhenIdle?: boolean;
+  /** Optional stage mount override, intended for deterministic tests. */
+  mountStage?: OperationStageMount;
 }
 
 export interface OperationAnimationHandle {
   dispose(): void;
-}
-
-interface MountedStageRef {
-  dispose(): void;
-  setSoundEnabled?: (enabled: boolean) => void;
-  isSoundEnabled?: () => boolean;
 }
 
 export function resolveStageTheme(): StageTheme {
@@ -45,6 +53,7 @@ export function mountOperationAnimation(
     force2D = false,
     persistentStage = false,
     hideWhenIdle = false,
+    mountStage,
   } = options;
 
   const root = document.createElement('section');
@@ -173,14 +182,37 @@ export function mountOperationAnimation(
       stageRef ||
       stageMountInFlight ||
       force2D ||
-      (!scene && !modelId) ||
-      prefersReducedMotion()
+      (!scene && !modelId && !mountStage)
     ) {
       return;
     }
 
+    if (isConstrainedHardware()) {
+      stageDisabled = true;
+      return;
+    }
+    if (prefersReducedMotion()) return;
+
     stageMountInFlight = true;
     try {
+      if (mountStage) {
+        stageEl.hidden = false;
+        const handle = await mountStage(stageEl, fallbackTo2D);
+        if (disposed || stageDisabled) {
+          handle?.dispose();
+          stageEl.hidden = true;
+          return;
+        }
+        if (!handle) {
+          fallbackTo2D();
+          return;
+        }
+        handle.setSoundEnabled?.(soundEnabled);
+        stageRef = handle;
+        if (handle.setSoundEnabled) soundBtn.hidden = false;
+        return;
+      }
+
       const mod = await import('../animations/3d/index.ts');
       if (disposed || stageDisabled) return;
 
