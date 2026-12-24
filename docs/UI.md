@@ -329,6 +329,7 @@ Rules:
 - Error messages use second person or name Vite-File; never "we".
 - Tool reference Q&As below workbenches name exact browser engines, supported formats, and honest limits in plain second-person/factual copy (zero superlatives, never "we").
 - Format numbers with `Intl.NumberFormat` and file sizes with `src/utils/format-size.ts`. Never build these strings by hand.
+- Format countable nouns (pages, lines, words, chars, files, images, PDFs, tools) via `src/utils/pluralize.ts` (`formatCount` / `pluralize`) so singular counts (`1`) render singular forms (`1 page`, `1 line`, `1 word`) and zero/plural counts render plural forms (`0 words`, `2 pages`).
 - Filenames and document metadata go in with `textContent` only.
 
 ---

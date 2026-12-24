@@ -48,6 +48,7 @@ import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 function pagesEqual(a: readonly PdfPageItem[], b: readonly PdfPageItem[]): boolean {
   if (a.length !== b.length) return false;
@@ -289,7 +290,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
     if (originalPageCount > 100) {
       alertSlot.appendChild(
         createInlineAlert(
-          `This PDF has ${originalPageCount} pages. Processing runs in your browser and may take a moment.`,
+          `This PDF has ${formatCount(originalPageCount, 'page')}. Processing runs in your browser and may take a moment.`,
           'warning'
         )
       );
@@ -377,7 +378,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
       );
       commitPages(
         next,
-        `Rotated ${selectedIds.size} ${selectedIds.size === 1 ? 'page' : 'pages'}.`
+        `Rotated ${formatCount(selectedIds.size, 'page')}.`
       );
     };
 
@@ -423,7 +424,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
       const count = selectedIds.size;
       void openConfirmDialog({
         title: 'Delete selected pages?',
-        message: `Delete ${count} ${count === 1 ? 'page' : 'pages'}? This can't be undone.`,
+        message: `Delete ${formatCount(count, 'page')}? This can't be undone.`,
         confirmLabel: 'Delete pages',
         cancelLabel: 'Cancel',
         destructive: true,
@@ -431,7 +432,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
         if (!confirmed) return;
         const next = currentPages.filter((item) => !selectedIds.has(item.id));
         selectedIds = new Set();
-        commitPages(next, `Deleted ${count} ${count === 1 ? 'page' : 'pages'}.`);
+        commitPages(next, `Deleted ${formatCount(count, 'page')}.`);
       });
     });
 
@@ -516,7 +517,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
       syncPanelSummary = (): void => {
         const rotatedCount = currentPages.filter((p) => p.rotationDelta !== 0).length;
         const deletedCount = Math.max(0, originalPageCount - currentPages.length);
-        changeSummary.textContent = `${currentPages.length} pages kept (${rotatedCount} rotated, ${deletedCount} deleted)`;
+        changeSummary.textContent = `${formatCount(currentPages.length, 'page')} kept (${rotatedCount} rotated, ${deletedCount} deleted)`;
       };
 
       syncPanelSummary();
@@ -537,7 +538,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
       rightCol.appendChild(
         createPdfResultCard({
           title: 'Updated PDF',
-          summaryText: `${result.originalPageCount} → ${result.outputPageCount} pages`,
+          summaryText: `${result.originalPageCount} → ${formatCount(result.outputPageCount, 'page')}`,
           sizeComparison: `${formatFileSize(result.originalBytes)} → ${formatFileSize(result.outputBytes)}`,
           downloadLabel: 'Download PDF',
           outputFile,
@@ -558,8 +559,8 @@ function mountReorderPdfApp(root: HTMLElement): void {
     syncAllUI = (): void => {
       pagesEl.textContent =
         currentPages.length === originalPageCount
-          ? `${currentPages.length} ${currentPages.length === 1 ? 'page' : 'pages'}`
-          : `${originalPageCount} → ${currentPages.length} pages`;
+          ? formatCount(currentPages.length, 'page')
+          : `${originalPageCount} → ${formatCount(currentPages.length, 'page')}`;
 
       historyToolbar.update({
         canUndo: historyStack.canUndo,

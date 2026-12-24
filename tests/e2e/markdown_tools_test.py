@@ -678,6 +678,55 @@ def verify_html_to_markdown(browser: Browser, base_url: str, errors: list[str]) 
         r_ctx.close()
 
 
+def verify_singular_pluralization(browser: Browser, base_url: str, errors: list[str]) -> None:
+    context = browser.new_context(viewport={"width": 1280, "height": 800})
+    page = context.new_page()
+    attach_security_and_error_guards(page, errors)
+
+    # /markdown-to-pdf: 1 word, 1 page summary, and "with 1 page." live announcement
+    page.goto(f"{base_url}/markdown-to-pdf", wait_until="networkidle")
+    page.locator("[data-markdown-paste-trigger]").click()
+    page.locator("[data-md-pdf-source]").fill("Hello")
+    expect(page.locator("[data-markdown-to-pdf-app] section p.font-mono")).to_contain_text("1 word,")
+    page.locator("[data-md-pdf-submit]").click()
+    expect(page.locator("[data-md-pdf-result]")).to_be_visible()
+    expect(page.locator("[data-result-summary]")).to_have_text("1 page")
+    expect(page.locator('[data-markdown-to-pdf-app] aside p[aria-live="polite"]')).to_contain_text(
+        "with 1 page."
+    )
+    assert_clean_security_state(page, errors)
+
+    # /html-to-markdown: live stats line shows "1 line," for single-line HTML
+    page.goto(f"{base_url}/html-to-markdown", wait_until="networkidle")
+    page.locator("[data-markdown-paste-trigger]").click()
+    page.locator("[data-html-md-source]").fill("<p>Hello</p>")
+    expect(page.locator("[data-html-md-mat] p.font-mono")).to_contain_text("1 line,")
+    assert_clean_security_state(page, errors)
+
+    # /markdown-to-html: live stats line shows "1 word," and result summary shows "1 word, sanitized HTML"
+    page.goto(f"{base_url}/markdown-to-html", wait_until="networkidle")
+    page.locator("[data-markdown-paste-trigger]").click()
+    page.locator("[data-md-html-source]").fill("Hello")
+    expect(page.locator("[data-markdown-to-html-app] section p.font-mono")).to_contain_text(
+        "1 word,"
+    )
+    page.locator("[data-md-html-submit]").click()
+    expect(page.locator("[data-md-html-result]")).to_be_visible()
+    expect(page.locator("[data-result-summary]")).to_have_text("1 word, sanitized HTML")
+    assert_clean_security_state(page, errors)
+
+    # /markdown-editor: "1 word, 1 char" and "1 word, 5 chars"
+    page.goto(f"{base_url}/markdown-editor", wait_until="networkidle")
+    editor = page.locator("[data-md-editor-input]")
+    editor.fill("a")
+    expect(page.locator("[data-md-editor-stats]")).to_have_text("1 word, 1 char")
+    editor.fill("Hello")
+    expect(page.locator("[data-md-editor-stats]")).to_have_text("1 word, 5 chars")
+    assert_clean_security_state(page, errors)
+
+    context.close()
+
+
 def main() -> None:
     env_url = (
         os.environ.get("VITE_FILE_BASE_URL")
@@ -700,6 +749,7 @@ def main() -> None:
                 verify_markdown_to_html(browser, base_url, errors)
                 verify_markdown_editor(browser, base_url, errors)
                 verify_html_to_markdown(browser, base_url, errors)
+                verify_singular_pluralization(browser, base_url, errors)
             finally:
                 browser.close()
     finally:
