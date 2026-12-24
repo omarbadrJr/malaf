@@ -5,10 +5,10 @@ import 'virtual:uno.css';
 import '../styles/tokens.css';
 
 import { mountGlobalFileDrop, selectSingleDroppedFile } from '../components/global-drop.ts';
+import { createAlertIcon } from '../components/icons.ts';
 import {
   createInlineAlert,
   createPanelActionBar,
-  createSegmentedControl,
 } from '../components/image-workbench.ts';
 import {
   mountOperationAnimation,
@@ -39,11 +39,140 @@ import { OperationController } from '../operations/shared/operation-controller.t
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
 
-const MODE_OPTIONS: ReadonlyArray<{ value: SplitPdfMode; label: string }> = [
-  { value: 'single', label: 'One PDF' },
-  { value: 'separate-ranges', label: 'Separate' },
-  { value: 'every-page', label: 'Every page' },
+interface SplitModeOption {
+  value: SplitPdfMode;
+  title: string;
+  description: string;
+}
+
+const MODE_OPTIONS: ReadonlyArray<SplitModeOption> = [
+  {
+    value: 'every-page',
+    title: 'One PDF per page',
+    description: 'Exports each page as its own PDF inside one ZIP.',
+  },
+  {
+    value: 'single',
+    title: 'Extract into one PDF',
+    description: 'Combines selected pages into a single PDF file.',
+  },
+  {
+    value: 'separate-ranges',
+    title: 'Split by ranges',
+    description: 'Creates one PDF per comma-separated range (e.g. 1-2, 3-4).',
+  },
 ];
+
+interface SplitModeCardsHandle {
+  element: HTMLFieldSetElement;
+  setValue: (next: SplitPdfMode) => void;
+}
+
+function createSplitModeCards(options: {
+  value: SplitPdfMode;
+  onChange: (next: SplitPdfMode) => void;
+}): SplitModeCardsHandle {
+  let currentValue = options.value;
+
+  const fieldset = document.createElement('fieldset');
+  fieldset.className = 'm-0 border-0 p-0';
+
+  const legend = document.createElement('legend');
+  legend.className = 'mb-2 text-sm font-medium text-ink';
+  legend.textContent = 'Split mode';
+
+  const list = document.createElement('div');
+  list.className = 'flex flex-col gap-2';
+
+  const labels: HTMLLabelElement[] = [];
+  const radios: HTMLInputElement[] = [];
+  const rings: HTMLSpanElement[] = [];
+  const dots: HTMLSpanElement[] = [];
+
+  const syncUI = (): void => {
+    for (let i = 0; i < labels.length; i += 1) {
+      const label = labels[i];
+      const radio = radios[i];
+      const ring = rings[i];
+      const dot = dots[i];
+      if (!label || !radio || !ring || !dot) continue;
+
+      const isSelected = radio.value === currentValue;
+      radio.checked = isSelected;
+      label.setAttribute('data-selected', String(isSelected));
+      label.className = isSelected
+        ? 'flex min-h-[44px] cursor-pointer items-start gap-3 rounded-[10px] border border-solid border-brand bg-brandSoft px-3 py-2.5 text-left transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2'
+        : 'flex min-h-[44px] cursor-pointer items-start gap-3 rounded-[10px] border border-solid border-borderSubtle bg-surface px-3 py-2.5 text-left transition-colors hover:border-borderStrong hover:bg-recessed focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2';
+      ring.className = isSelected
+        ? 'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-solid border-brand bg-surface'
+        : 'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-solid border-borderStrong bg-surface';
+      dot.hidden = !isSelected;
+    }
+  };
+
+  for (const opt of MODE_OPTIONS) {
+    const label = document.createElement('label');
+    label.setAttribute('data-segment-value', opt.value);
+
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'split-mode';
+    radio.value = opt.value;
+    radio.checked = opt.value === currentValue;
+    radio.className = 'sr-only';
+    radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      currentValue = opt.value;
+      syncUI();
+      options.onChange(opt.value);
+    });
+
+    const ring = document.createElement('span');
+    ring.setAttribute('aria-hidden', 'true');
+
+    const dot = document.createElement('span');
+    dot.className = 'h-2 w-2 rounded-full bg-brand';
+    ring.appendChild(dot);
+
+    const textStack = document.createElement('span');
+    textStack.className = 'flex min-w-0 flex-col gap-0.5';
+
+    const title = document.createElement('span');
+    title.className = 'text-sm font-semibold leading-[1.35] text-ink';
+    title.textContent = opt.title;
+
+    const description = document.createElement('span');
+    description.className = 'text-xs leading-[1.45] text-muted';
+    description.textContent = opt.description;
+
+    textStack.append(title, description);
+    label.append(radio, ring, textStack);
+
+    labels.push(label);
+    radios.push(radio);
+    rings.push(ring);
+    dots.push(dot);
+    list.appendChild(label);
+  }
+
+  fieldset.append(legend, list);
+  syncUI();
+
+  return {
+    element: fieldset,
+    setValue(next: SplitPdfMode): void {
+      currentValue = next;
+      syncUI();
+    },
+  };
+}
+
+function createMonoCount(count: number): HTMLSpanElement {
+  const span = document.createElement('span');
+  span.className = 'font-mono text-[0.8125rem] font-medium tabular-nums text-ink';
+  span.textContent = String(count);
+  return span;
+}
 
 const themeSwitchEl = document.querySelector<HTMLElement>('[data-theme-switch]');
 if (themeSwitchEl) {
@@ -123,7 +252,7 @@ function mountSplitPdfApp(root: HTMLElement): void {
       selectedFile = file;
       pdfBytes = meta.bytes;
       totalPages = meta.pageCount;
-      mode = meta.pageCount > 1 ? 'separate-ranges' : 'single';
+      mode = meta.pageCount > 1 ? 'every-page' : 'single';
       rangeExpression = meta.pageCount > 1 ? `1-${meta.pageCount}` : '1';
       selectedIds = new Set(
         Array.from({ length: meta.pageCount }, (_, idx) => `p-${idx + 1}`)
@@ -162,7 +291,7 @@ function mountSplitPdfApp(root: HTMLElement): void {
 
     const mat = document.createElement('div');
     mat.className =
-      'flex flex-col gap-3 rounded-[10px] border border-borderSubtle bg-recessed p-4';
+      'flex flex-col gap-3 rounded-[10px] border border-solid border-borderSubtle bg-recessed p-4';
 
     const metaRow = document.createElement('div');
     metaRow.className = 'flex flex-wrap items-center justify-between gap-2 text-sm';
@@ -203,6 +332,7 @@ function mountSplitPdfApp(root: HTMLElement): void {
       rotationDelta: 0,
     }));
 
+    let syncModeControl: () => void = () => {};
     let syncFromRangeChange: () => void = () => {};
 
     gridHandle = mountPdfPageGrid(pageGridHost, {
@@ -216,6 +346,10 @@ function mountSplitPdfApp(root: HTMLElement): void {
           .map((id) => Number(id.replace('p-', '')))
           .filter((n) => Number.isInteger(n) && n >= 1);
         rangeExpression = formatPageRanges(selectedNumbers);
+        if (mode === 'every-page') {
+          mode = 'single';
+          syncModeControl();
+        }
         gridHandle?.update(pageItems, selectedIds);
         syncFromRangeChange();
       },
@@ -231,23 +365,29 @@ function mountSplitPdfApp(root: HTMLElement): void {
     const rightCol = document.createElement('aside');
     rightCol.setAttribute('data-split-panel', '');
     rightCol.className =
-      'flex flex-col gap-5 rounded-[10px] border border-borderSubtle bg-surface p-5 lg:min-h-[60vh]';
+      'flex flex-col gap-4 rounded-[10px] border border-solid border-borderSubtle bg-surface p-5 lg:min-h-[60vh]';
 
     const renderSettingsPanel = (): void => {
       rightCol.textContent = '';
       rightCol.removeAttribute('data-split-result');
       pageGridHost.hidden = false;
 
-      const modeControl = createSegmentedControl<SplitPdfMode>({
-        legend: 'Split mode',
-        name: 'split-mode',
-        options: MODE_OPTIONS,
+      const modeControl = createSplitModeCards({
         value: mode,
         onChange(nextMode) {
           mode = nextMode;
-          syncFromRangeChange();
+          if (nextMode === 'every-page') {
+            selectedIds = new Set(pageItems.map((item) => item.id));
+            gridHandle?.update(pageItems, selectedIds);
+            validateAndSync(false);
+          } else {
+            validateAndSync(true);
+          }
         },
       });
+      syncModeControl = (): void => {
+        modeControl.setValue(mode);
+      };
 
       const rangeGroup = document.createElement('div');
       rangeGroup.className = 'flex flex-col gap-2';
@@ -264,7 +404,7 @@ function mountSplitPdfApp(root: HTMLElement): void {
       rangeInput.placeholder = '1-3, 5';
       rangeInput.setAttribute('data-split-range-input', '');
       rangeInput.className =
-        'w-full rounded-[6px] border border-borderStrong bg-ground px-3 py-2 font-mono text-[0.8125rem] text-ink';
+        'w-full rounded-[6px] border border-solid border-borderStrong bg-ground px-3 py-2 font-mono text-[0.8125rem] text-ink';
 
       const rangeHelp = document.createElement('p');
       rangeHelp.id = 'split-range-help';
@@ -280,6 +420,11 @@ function mountSplitPdfApp(root: HTMLElement): void {
 
       const actions = createPanelActionBar();
 
+      const outputPreview = document.createElement('div');
+      outputPreview.setAttribute('data-split-output-preview', '');
+      outputPreview.setAttribute('aria-live', 'polite');
+      outputPreview.setAttribute('role', 'status');
+
       const disabledHint = document.createElement('p');
       disabledHint.className = 'text-xs text-error';
       disabledHint.hidden = true;
@@ -288,46 +433,97 @@ function mountSplitPdfApp(root: HTMLElement): void {
       submitBtn.type = 'button';
       submitBtn.setAttribute('data-split-submit', '');
       submitBtn.className =
-        'h-10 w-full cursor-pointer rounded-[10px] bg-brand px-4 text-sm font-semibold text-brandInk transition-colors hover:bg-brandHover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50';
+        'h-10 w-full cursor-pointer rounded-[10px] border-0 bg-brand px-4 text-sm font-semibold text-brandInk transition-colors hover:bg-brandHover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50';
 
       const changeFileBtn = document.createElement('button');
       changeFileBtn.type = 'button';
       changeFileBtn.setAttribute('data-split-change-file', '');
       changeFileBtn.className =
-        'h-10 w-full cursor-pointer rounded-[10px] border border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
+        'h-10 w-full cursor-pointer rounded-[10px] border border-solid border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
       changeFileBtn.textContent = 'Choose a different file';
       changeFileBtn.addEventListener('click', () => renderEmptyState());
 
       const validateAndSync = (syncGridSelection: boolean): void => {
         rangeGroup.hidden = mode === 'every-page';
+        rangeHelp.textContent =
+          mode === 'separate-ranges'
+            ? 'Each comma-separated range becomes its own PDF (e.g. 1-2, 3-4 creates 2 PDFs).'
+            : 'Example: 1-3, 5. Click pages on the left or type ranges separated by commas.';
         if (rangeInput.value !== rangeExpression) {
           rangeInput.value = rangeExpression;
         }
         errorSlot.textContent = '';
+        outputPreview.textContent = '';
 
         if (mode === 'every-page') {
+          outputPreview.className = 'rounded-[6px] bg-recessed px-3 py-2 text-sm text-muted';
+          outputPreview.hidden = false;
+          if (totalPages > 1) {
+            outputPreview.append(
+              document.createTextNode('Output: '),
+              createMonoCount(totalPages),
+              document.createTextNode(' separate PDFs in a ZIP')
+            );
+          } else {
+            outputPreview.append(
+              document.createTextNode('Output: '),
+              createMonoCount(1),
+              document.createTextNode(' PDF')
+            );
+          }
           submitBtn.disabled = false;
           submitBtn.removeAttribute('aria-busy');
-          submitBtn.textContent = totalPages > 1 ? 'Split into ZIP' : 'Split PDF';
+          submitBtn.textContent =
+            totalPages > 1 ? `Split into ${totalPages} PDFs (ZIP)` : 'Extract 1 page';
           disabledHint.hidden = true;
           return;
         }
 
         const parsed = parsePageRanges(rangeExpression, totalPages);
         if (!parsed.ok) {
+          outputPreview.hidden = true;
           errorSlot.appendChild(createInlineAlert(parsed.message, 'error'));
           submitBtn.disabled = true;
           disabledHint.textContent = 'Enter a valid page range to continue.';
           disabledHint.hidden = false;
         } else {
+          const count = parsed.flatPages.length;
+          if (mode === 'single') {
+            outputPreview.className = 'rounded-[6px] bg-recessed px-3 py-2 text-sm text-muted';
+            outputPreview.hidden = false;
+            outputPreview.append(
+              document.createTextNode('Output: '),
+              createMonoCount(1),
+              document.createTextNode(' PDF with '),
+              createMonoCount(count),
+              document.createTextNode(` ${count === 1 ? 'page' : 'pages'}`)
+            );
+            submitBtn.textContent = `Extract ${count} ${count === 1 ? 'page' : 'pages'} (1 PDF)`;
+          } else if (parsed.groups.length > 1) {
+            outputPreview.className = 'rounded-[6px] bg-recessed px-3 py-2 text-sm text-muted';
+            outputPreview.hidden = false;
+            outputPreview.append(
+              document.createTextNode('Output: '),
+              createMonoCount(parsed.groups.length),
+              document.createTextNode(' separate PDFs in a ZIP')
+            );
+            submitBtn.textContent = `Split into ${parsed.groups.length} PDFs (ZIP)`;
+          } else {
+            outputPreview.className =
+              'flex items-start gap-2 rounded-[10px] bg-warningBg p-3 text-sm text-warning';
+            outputPreview.hidden = false;
+            const noticeText = document.createElement('span');
+            noticeText.textContent =
+              '1 range entered — will create 1 PDF. Use commas (e.g. 1, 2) to split into separate PDFs.';
+            outputPreview.append(
+              createAlertIcon({ size: 20, className: 'mt-0.5 shrink-0' }),
+              noticeText
+            );
+            submitBtn.textContent = `Extract ${count} ${count === 1 ? 'page' : 'pages'} (1 PDF)`;
+          }
+
           submitBtn.disabled = false;
           submitBtn.removeAttribute('aria-busy');
-          submitBtn.textContent =
-            mode === 'single'
-              ? 'Extract pages'
-              : parsed.groups.length > 1
-                ? 'Split into ZIP'
-                : 'Extract pages';
           disabledHint.hidden = true;
 
           if (syncGridSelection) {
@@ -375,7 +571,7 @@ function mountSplitPdfApp(root: HTMLElement): void {
           });
       });
 
-      actions.append(disabledHint, submitBtn, changeFileBtn);
+      actions.append(outputPreview, disabledHint, submitBtn, changeFileBtn);
       rightCol.append(modeControl.element, rangeGroup, errorSlot, actions);
       validateAndSync(false);
     };

@@ -184,17 +184,42 @@ def verify_split_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None
     expect(page.locator("[data-pdf-page-card]")).to_have_count(3)
     assert_no_3d_stage(page)
 
-    # Invalid range validation disables submit
+    # Multi-page PDF defaults to "every-page" with clear live output preview
     range_input = page.locator("[data-split-range-input]")
+    output_preview = page.locator("[data-split-output-preview]")
+    submit_btn = page.locator("[data-split-submit]")
+
+    expect(page.locator('[data-segment-value="every-page"] input[type="radio"]')).to_be_checked()
+    expect(output_preview).to_be_visible()
+    expect(output_preview).to_contain_text("Output: 3 separate PDFs in a ZIP")
+    expect(submit_btn).to_have_text("Split into 3 PDFs (ZIP)")
+    expect(range_input).to_be_hidden()
+
+    # Clicking a thumbnail card while in "every-page" switches cleanly to "single"
+    page.locator("[data-pdf-page-card]").nth(1).click()
+    expect(page.locator('[data-segment-value="single"] input[type="radio"]')).to_be_checked()
+    expect(range_input).to_be_visible()
+    expect(range_input).to_have_value("1, 3")
+    expect(output_preview).to_contain_text("Output: 1 PDF with 2 pages")
+    expect(submit_btn).to_have_text("Extract 2 pages (1 PDF)")
+
+    # Switch back to every-page, then explicitly to single ("Extract into one PDF")
+    page.locator('[data-segment-value="every-page"]').click()
+    expect(range_input).to_be_hidden()
+    page.locator('[data-segment-value="single"]').click()
+
+    # Invalid range validation disables submit
     range_input.fill("99")
     expect(page.locator('[data-split-error] [data-inline-alert="error"]')).to_be_visible()
-    expect(page.locator("[data-split-submit]")).to_be_disabled()
+    expect(submit_btn).to_be_disabled()
+    expect(output_preview).to_be_hidden()
 
     # Single PDF extraction
-    page.locator('[data-segment-value="single"]').click()
     range_input.fill("1, 3")
-    expect(page.locator("[data-split-submit]")).to_be_enabled()
-    page.locator("[data-split-submit]").click()
+    expect(output_preview).to_contain_text("Output: 1 PDF with 2 pages")
+    expect(submit_btn).to_be_enabled()
+    expect(submit_btn).to_have_text("Extract 2 pages (1 PDF)")
+    submit_btn.click()
     expect(page.locator("[data-split-result]")).to_be_visible()
     expect(page.locator("[data-result-summary]")).to_have_text("2 pages")
 
@@ -205,10 +230,40 @@ def verify_split_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None
     pdf_dl.save_as(str(pdf_path))
     assert pdf_path.read_bytes()[:5] == b"%PDF-"
 
+    # Edit again -> Split by ranges: single range shows clarification notice
+    page.locator("[data-result-edit-again]").click()
+    page.locator('[data-segment-value="separate-ranges"]').click()
+    range_input.fill("1-2")
+    expect(output_preview).to_contain_text("1 range entered — will create 1 PDF")
+    expect(output_preview).to_contain_text("Use commas")
+    expect(submit_btn).to_have_text("Extract 2 pages (1 PDF)")
+
+    # Split by ranges: multiple comma-separated ranges produce a 2-PDF ZIP
+    range_input.fill("1-2, 3")
+    expect(output_preview).to_contain_text("Output: 2 separate PDFs in a ZIP")
+    expect(submit_btn).to_have_text("Split into 2 PDFs (ZIP)")
+    submit_btn.click()
+    expect(page.locator("[data-split-result]")).to_be_visible()
+    expect(page.locator("[data-result-summary]")).to_contain_text("2 PDFs in ZIP")
+
+    with page.expect_download() as range_zip_dl_info:
+        page.locator("[data-result-download]").click()
+    range_zip_dl = range_zip_dl_info.value
+    assert range_zip_dl.suggested_filename.endswith(".zip"), range_zip_dl.suggested_filename
+    range_zip_path = tmp_dir / range_zip_dl.suggested_filename
+    range_zip_dl.save_as(str(range_zip_path))
+    with zipfile.ZipFile(range_zip_path, "r") as zf:
+        names = zf.namelist()
+        assert len(names) == 2
+        for name in names:
+            assert zf.read(name)[:5] == b"%PDF-"
+
     # Edit again -> Every page ZIP bundle
     page.locator("[data-result-edit-again]").click()
     page.locator('[data-segment-value="every-page"]').click()
-    page.locator("[data-split-submit]").click()
+    expect(output_preview).to_contain_text("Output: 3 separate PDFs in a ZIP")
+    expect(submit_btn).to_have_text("Split into 3 PDFs (ZIP)")
+    submit_btn.click()
     expect(page.locator("[data-split-result]")).to_be_visible()
     expect(page.locator("[data-result-summary]")).to_contain_text("3 PDFs in ZIP")
 
