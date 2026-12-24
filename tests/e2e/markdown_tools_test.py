@@ -452,6 +452,14 @@ def verify_markdown_editor(browser: Browser, base_url: str, errors: list[str]) -
     page.locator("[data-dialog-confirm]").click()
     assert textarea.input_value() == ""
 
+    # Issue 72: un-fenced directory tree indentation stays preformatted instead of collapsing
+    tree_md = "project/\n├── report.pdf\n└── code/\n    ├── index.php\n    └── style.css"
+    textarea.fill(tree_md)
+    expect(preview.locator("pre code")).to_contain_text("├── report.pdf")
+    tree_rendered = preview.locator("pre code").inner_text()
+    assert "└── code/\n    ├── index.php" in tree_rendered, tree_rendered
+    assert preview.locator("p", has_text="├──").count() == 0
+
     # Toolbar inserts formatting cleanly & Export as PDF hands off (clean input)
     textarea.fill("Hello")
     textarea.focus()

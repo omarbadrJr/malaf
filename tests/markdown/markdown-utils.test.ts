@@ -110,6 +110,12 @@ test('sanitizeTextForWinAnsi maps symbols cleanly and preserves Latin-1 + Window
 
   const clean = sanitizeTextForWinAnsi('Simple Latin-1: naïve — “quoted” €5');
   assert.equal(clean.substitutedCount, 0);
+
+  const tree = sanitizeTextForWinAnsi('StudentID_FullName.zip\n├── report.pdf\n└── code/\n    └── index.php');
+  assert.equal(
+    tree.text,
+    'StudentID_FullName.zip\n|-- report.pdf\n`-- code/\n    `-- index.php'
+  );
 });
 
 test('normalizeHexColor, parseHexColorToRgb, isDarkHexColor, and filename sanitization work accurately', () => {
