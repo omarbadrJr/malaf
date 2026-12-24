@@ -24,7 +24,7 @@
 
 ## Markdown & HTML Tools
 
-- [Markdown to PDF](https://vite-file.omarbadr.tech/markdown-to-pdf): Convert `.md`/`.markdown` files or pasted text into a selectable PDF with live paginated PDF.js preview, customizable paper size, margins, and paper background colors.
+- [Markdown to PDF](https://vite-file.omarbadr.tech/markdown-to-pdf): Convert `.md`/`.markdown` files or pasted text into a selectable PDF with clickable links and heading jumps, local/data images, on-demand Mermaid diagrams, aligned box-drawing trees, live PDF.js preview, and customizable paper size, margins, and background colors.
 - [Markdown to HTML](https://vite-file.omarbadr.tech/markdown-to-html): Export CommonMark/GFM Markdown to DOMPurify-sanitized standalone HTML pages or embeddable HTML fragments.
 - [Markdown Editor](https://vite-file.omarbadr.tech/markdown-editor): Write and preview Markdown side-by-side locally with formatting toolbar actions and `.md`, PDF, or HTML export.
 - [HTML to Markdown](https://vite-file.omarbadr.tech/html-to-markdown): Safely convert untrusted HTML files or snippets into clean GitHub-flavored Markdown after stripping scripts and unsafe handlers.

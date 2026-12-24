@@ -37,6 +37,107 @@ const UNICODE_ASCII_FALLBACKS: Readonly<Record<string, string>> = {
   '\u2264': '<=',
   '\u2265': '>=',
   '\u2212': '-',
+  '\u2500': '-',
+  '\u2501': '-',
+  '\u2504': '-',
+  '\u2505': '-',
+  '\u2508': '-',
+  '\u2509': '-',
+  '\u254C': '-',
+  '\u254D': '-',
+  '\u2550': '=',
+  '\u2502': '|',
+  '\u2503': '|',
+  '\u2506': '|',
+  '\u2507': '|',
+  '\u250A': '|',
+  '\u250B': '|',
+  '\u254E': '|',
+  '\u254F': '|',
+  '\u2551': '|',
+  '\u250C': '+',
+  '\u250D': '+',
+  '\u250E': '+',
+  '\u250F': '+',
+  '\u2510': '+',
+  '\u2511': '+',
+  '\u2512': '+',
+  '\u2513': '+',
+  '\u2514': '+',
+  '\u2515': '+',
+  '\u2516': '+',
+  '\u2517': '+',
+  '\u2518': '+',
+  '\u2519': '+',
+  '\u251A': '+',
+  '\u251B': '+',
+  '\u251C': '+',
+  '\u251D': '+',
+  '\u251E': '+',
+  '\u251F': '+',
+  '\u2520': '+',
+  '\u2521': '+',
+  '\u2522': '+',
+  '\u2523': '+',
+  '\u2524': '+',
+  '\u2525': '+',
+  '\u2526': '+',
+  '\u2527': '+',
+  '\u2528': '+',
+  '\u2529': '+',
+  '\u252A': '+',
+  '\u252B': '+',
+  '\u252C': '+',
+  '\u252D': '+',
+  '\u252E': '+',
+  '\u252F': '+',
+  '\u2530': '+',
+  '\u2531': '+',
+  '\u2532': '+',
+  '\u2533': '+',
+  '\u2534': '+',
+  '\u2535': '+',
+  '\u2536': '+',
+  '\u2537': '+',
+  '\u2538': '+',
+  '\u2539': '+',
+  '\u253A': '+',
+  '\u253B': '+',
+  '\u253C': '+',
+  '\u253D': '+',
+  '\u253E': '+',
+  '\u253F': '+',
+  '\u2540': '+',
+  '\u2541': '+',
+  '\u2542': '+',
+  '\u2543': '+',
+  '\u2544': '+',
+  '\u2545': '+',
+  '\u2546': '+',
+  '\u2547': '+',
+  '\u2548': '+',
+  '\u2549': '+',
+  '\u254A': '+',
+  '\u254B': '+',
+  '\u2554': '+',
+  '\u2557': '+',
+  '\u255A': '+',
+  '\u255D': '+',
+  '\u2560': '+',
+  '\u2563': '+',
+  '\u2566': '+',
+  '\u2569': '+',
+  '\u256C': '+',
+  '\u256D': '+',
+  '\u256E': '+',
+  '\u256F': '+',
+  '\u2570': '+',
+  '\u25B8': '>',
+  '\u25B9': '>',
+  '\u25BE': 'v',
+  '\u25BF': 'v',
+  '\u25B4': '^',
+  '\u25B5': '^',
 };
 
 export function validateMarkdownFile(file: File): FileValidationResult {
@@ -141,6 +242,49 @@ export function isSafePreviewImageUrl(rawUrl: string): boolean {
   return /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=\r\n]+$/i.test(trimmed);
 }
 
+export function parseDataImageUrl(
+  rawUrl: string
+): { mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'; bytes: Uint8Array } | null {
+  const match = rawUrl
+    .trim()
+    .match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([a-z0-9+/=\r\n]+)$/i);
+  if (!match?.[2]) return null;
+  const rawMime = (match[1] ?? '').toLowerCase();
+  const mime =
+    rawMime === 'jpg' ? 'image/jpeg' : (`image/${rawMime}` as 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif');
+  const bytes = decodeBase64Bytes(match[2]);
+  if (bytes.length === 0) return null;
+  return { mime, bytes };
+}
+
+export function decodeBase64Bytes(base64: string): Uint8Array {
+  const cleaned = base64.replace(/\s+/g, '');
+  if (typeof globalThis.atob === 'function') {
+    const binary = globalThis.atob(cleaned);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const out: number[] = [];
+  for (let i = 0; i < cleaned.length; i += 4) {
+    const a = alphabet.indexOf(cleaned[i] ?? 'A');
+    const b = alphabet.indexOf(cleaned[i + 1] ?? 'A');
+    const cChar = cleaned[i + 2] ?? '=';
+    const dChar = cleaned[i + 3] ?? '=';
+    const c = cChar === '=' ? 0 : alphabet.indexOf(cChar);
+    const d = dChar === '=' ? 0 : alphabet.indexOf(dChar);
+    const triple = (a << 18) | (b << 12) | (c << 6) | d;
+    out.push((triple >> 16) & 0xff);
+    if (cChar !== '=') out.push((triple >> 8) & 0xff);
+    if (dChar !== '=') out.push(triple & 0xff);
+  }
+  return Uint8Array.from(out);
+}
+
 export function isSafeExportImageUrl(rawUrl: string): boolean {
   if (isSafePreviewImageUrl(rawUrl)) {
     return true;
@@ -157,6 +301,24 @@ export function isSafeExportImageUrl(rawUrl: string): boolean {
     return false;
   }
   return true;
+}
+
+export function slugifyMarkdownHeading(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '')
+    .replace(/\s/g, '-');
+}
+
+export function createHeadingSlugger(): (text: string) => string {
+  const counts = new Map<string, number>();
+  return (text: string): string => {
+    const base = slugifyMarkdownHeading(text) || 'section';
+    const count = counts.get(base) ?? 0;
+    counts.set(base, count + 1);
+    return count === 0 ? base : `${base}-${count}`;
+  };
 }
 
 export function normalizeHexColor(

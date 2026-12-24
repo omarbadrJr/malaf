@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import functools
 import http.server
+import json
 import os
 import re
 import socketserver
+import subprocess
 import tempfile
 import threading
 from pathlib import Path
@@ -19,6 +21,8 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 
 MD_NOTES = FIXTURES / "sample-notes.md"
 MD_XSS = FIXTURES / "sample-xss.md"
+MD_FEATURES = FIXTURES / "sample-pdf-features.md"
+MD_MERMAID = FIXTURES / "sample-mermaid.md"
 HTML_SAMPLE = FIXTURES / "sample-page.html"
 LANDSCAPE_PNG = FIXTURES / "sample-landscape.png"
 
@@ -238,6 +242,32 @@ def verify_homepage_handoff(browser: Browser, base_url: str, errors: list[str]) 
 
 
 def verify_markdown_to_pdf(browser: Browser, base_url: str, errors: list[str]) -> None:
+    # Issue 71 regression: Mermaid diagrams must rasterize their colored theme CSS variables (not black boxes)
+    mermaid_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+    mermaid_page = mermaid_ctx.new_page()
+    attach_security_and_error_guards(mermaid_page, errors)
+    mermaid_page.goto(f"{base_url}/markdown-to-pdf", wait_until="networkidle")
+    mermaid_page.locator("[data-tool-file-input]").set_input_files(str(MD_MERMAID))
+    expect(mermaid_page.locator('[data-pdf-preview-page="1"] canvas')).to_be_visible()
+    expect(mermaid_page.locator("[data-md-pdf-preview-updating]")).to_be_hidden()
+    mermaid_colorful = mermaid_page.evaluate(
+        """() => {
+          const c = document.querySelector('[data-pdf-preview-page="1"] canvas');
+          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+          let colored = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 128) continue;
+            const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+            const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+            if (mx - mn > 25) colored += 1;
+          }
+          return colored;
+        }"""
+    )
+    assert mermaid_colorful > 500, f"Expected colored Mermaid diagram pixels in preview, got {mermaid_colorful}"
+    assert_clean_security_state(mermaid_page, errors)
+    mermaid_ctx.close()
+
     context = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
     page = context.new_page()
     allow_csp_attr = attach_security_and_error_guards(page, errors)
@@ -275,6 +305,104 @@ def verify_markdown_to_pdf(browser: Browser, base_url: str, errors: list[str]) -
 
     # Reset cleanly via Start over dialog and verify live paginated preview + background + filename (clean input)
     allow_csp_attr[0] = False
+    page.locator("[data-result-start-over]").click()
+    page.locator("[data-start-over-new-file]").click()
+    expect(page.locator("[data-tool-dropzone]")).to_be_visible()
+
+    # Issue 71: local images, Mermaid rendering, clickable links, and box-drawing trees
+    page.locator("[data-tool-file-input]").set_input_files(str(MD_FEATURES))
+    expect(page.locator('[data-pdf-preview-page="1"] canvas')).to_be_visible()
+    expect(page.locator("[data-md-pdf-preview-updating]")).to_be_hidden()
+    expect(page.locator("[data-md-pdf-local-images-list]")).to_be_empty()
+    expect(page.locator("text=No local images added.")).to_be_visible()
+    expect(page.locator("[data-md-pdf-local-images-clear]")).to_be_hidden()
+    page.locator("[data-md-pdf-local-images-input]").set_input_files(str(LANDSCAPE_PNG))
+    expect(page.locator("[data-md-pdf-local-images-list]")).to_contain_text("sample-landscape.png")
+    expect(page.locator("[data-md-pdf-local-images-clear]")).to_be_visible()
+    expect(page.locator("[data-md-pdf-preview-updating]")).to_be_hidden()
+    preview_alerts = page.locator('[data-md-pdf-preview] [data-inline-alert="warning"]')
+    if preview_alerts.count() > 0:
+        preview_warning_text = preview_alerts.first.inner_text()
+        assert "Mermaid diagrams that couldn't be rendered" not in preview_warning_text, preview_warning_text
+        assert "Local images that couldn't be matched" not in preview_warning_text, preview_warning_text
+        assert "External image links were replaced" not in preview_warning_text, preview_warning_text
+
+    page.locator("[data-md-pdf-submit]").click()
+    expect(page.locator("[data-md-pdf-result]")).to_be_visible()
+    result_alert = page.locator('[data-md-pdf-result] [data-inline-alert="warning"]')
+    if result_alert.count() > 0:
+        result_warning_text = result_alert.inner_text()
+        assert "Mermaid diagrams that couldn't be rendered" not in result_warning_text, result_warning_text
+        assert "Local images that couldn't be matched" not in result_warning_text, result_warning_text
+
+    with page.expect_download() as features_dl_info:
+        page.locator("[data-result-download]").click()
+    features_dl = features_dl_info.value
+    with tempfile.TemporaryDirectory() as tmpdir:
+        feature_pdf = Path(tmpdir) / features_dl.suggested_filename
+        features_dl.save_as(str(feature_pdf))
+        probe_script = """
+import { PDFDocument, PDFArray, PDFDict, PDFName, PDFRef, PDFString } from 'pdf-lib';
+import fs from 'node:fs';
+const bytes = new Uint8Array(fs.readFileSync(process.argv[1]));
+const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+let uriLinks = [];
+let internalLinks = 0;
+let imageObjects = 0;
+for (const page of doc.getPages()) {
+  const annots = page.node.lookup(PDFName.of('Annots'));
+  if (annots instanceof PDFArray) {
+    for (let i = 0; i < annots.size(); i += 1) {
+      const annot = doc.context.lookup(annots.get(i), PDFDict);
+      const actionObj = annot.get(PDFName.of('A'));
+      if (actionObj) {
+        const action = doc.context.lookup(actionObj, PDFDict);
+        const uri = action.get(PDFName.of('URI'));
+        if (uri) uriLinks.push(doc.context.lookup(uri, PDFString).decodeText());
+      } else if (annot.get(PDFName.of('Dest'))) {
+        internalLinks += 1;
+      }
+    }
+  }
+  const resources = page.node.Resources();
+  const xObj = resources?.get(PDFName.of('XObject'));
+  if (xObj) {
+    const dict = doc.context.lookup(xObj, PDFDict);
+    for (const key of dict.keys()) {
+      const obj = doc.context.lookup(dict.get(key));
+      if (obj && obj.constructor.name === 'PDFRawStream') {
+        const subtype = obj.dict?.get(PDFName.of('Subtype'));
+        if (subtype && doc.context.lookup(subtype, PDFName).decodeText() === 'Image') {
+          imageObjects += 1;
+        }
+      }
+    }
+  }
+}
+console.log(JSON.stringify({ uriLinks, internalLinks, imageObjects }));
+"""
+        probe = subprocess.run(
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                probe_script,
+                str(feature_pdf),
+            ],
+            cwd=str(ROOT_DIR),
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        probe_data = json.loads(probe.stdout.strip())
+        assert "https://example.com/docs" in probe_data["uriLinks"], probe_data
+        assert probe_data["internalLinks"] >= 1, probe_data
+        assert probe_data["imageObjects"] >= 3, probe_data
+    page.wait_for_timeout(1200)
+    blob_stats = page.evaluate("() => window.__blobStats")
+    assert blob_stats["created"] >= 1 and blob_stats["revoked"] >= blob_stats["created"], blob_stats
+    assert_clean_security_state(page, errors)
+
     page.locator("[data-result-start-over]").click()
     page.locator("[data-start-over-new-file]").click()
     expect(page.locator("[data-tool-dropzone]")).to_be_visible()
