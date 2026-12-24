@@ -42,12 +42,14 @@ import { checkCanvasPixelLimit, validateFileType } from '../operations/shared/fi
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFilesFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 interface ImageEntry {
   id: string;
   file: File;
   width: number;
   height: number;
+  thumbnailUrl: string;
 }
 
 type MarginPreset = '0' | '24' | '48';
@@ -89,6 +91,12 @@ function mountImagesToPdfApp(root: HTMLElement): void {
   let dropzoneHandle: PdfDropzoneHandle | null = null;
   let fileListHandle: FileListHandle | null = null;
 
+  const revokeEntryThumbnails = (items: readonly ImageEntry[]): void => {
+    for (const entry of items) {
+      URL.revokeObjectURL(entry.thumbnailUrl);
+    }
+  };
+
   const cleanupWorkbench = (): void => {
     if (animHandle) {
       animHandle.dispose();
@@ -98,7 +106,9 @@ function mountImagesToPdfApp(root: HTMLElement): void {
   };
 
   const renderEmptyState = (errorMessage?: string): void => {
+    loadToken += 1;
     cleanupWorkbench();
+    revokeEntryThumbnails(entries);
     entries = [];
     latestResult = null;
     inlineErrorMessage = null;
@@ -124,7 +134,7 @@ function mountImagesToPdfApp(root: HTMLElement): void {
     if (incoming.length === 0) return;
 
     const token = ++loadToken;
-    const added: ImageEntry[] = [];
+    const candidates: Array<{ id: string; file: File; width: number; height: number }> = [];
     let firstError: string | null = null;
 
     for (const file of incoming) {
@@ -145,7 +155,7 @@ function mountImagesToPdfApp(root: HTMLElement): void {
           continue;
         }
 
-        added.push({
+        candidates.push({
           id: `img-${nextId++}`,
           file,
           width: bitmap.width,
@@ -166,10 +176,15 @@ function mountImagesToPdfApp(root: HTMLElement): void {
 
     if (token !== loadToken) return;
 
-    if (added.length === 0 && entries.length === 0) {
+    if (candidates.length === 0 && entries.length === 0) {
       renderEmptyState(firstError ?? undefined);
       return;
     }
+
+    const added: ImageEntry[] = candidates.map((candidate) => ({
+      ...candidate,
+      thumbnailUrl: URL.createObjectURL(candidate.file),
+    }));
 
     entries = [...entries, ...added];
     latestResult = null;
@@ -260,6 +275,7 @@ function mountImagesToPdfApp(root: HTMLElement): void {
         file: entry.file,
         kind: 'image',
         metaText: `${entry.width} × ${entry.height}`,
+        thumbnailUrl: entry.thumbnailUrl,
       }));
 
     fileListHandle = mountFileList(listHost, {
@@ -271,6 +287,10 @@ function mountImagesToPdfApp(root: HTMLElement): void {
         syncStats();
       },
       onRemove(id) {
+        const removed = entries.find((entry) => entry.id === id);
+        if (removed) {
+          URL.revokeObjectURL(removed.thumbnailUrl);
+        }
         entries = entries.filter((entry) => entry.id !== id);
         latestResult = null;
         if (entries.length === 0) {
@@ -383,7 +403,7 @@ function mountImagesToPdfApp(root: HTMLElement): void {
       rightCol.appendChild(
         createPdfResultCard({
           title: 'Created PDF',
-          summaryText: `${result.pageCount} ${result.pageCount === 1 ? 'page' : 'pages'}`,
+          summaryText: formatCount(result.pageCount, 'page'),
           sizeComparison: `${formatFileSize(result.totalInputBytes)} → ${formatFileSize(result.outputBytes)}`,
           downloadLabel: 'Download PDF',
           outputFile,
@@ -402,7 +422,7 @@ function mountImagesToPdfApp(root: HTMLElement): void {
 
     syncStats = (): void => {
       const totalBytes = entries.reduce((sum, entry) => sum + entry.file.size, 0);
-      countSpan.textContent = `${entries.length} ${entries.length === 1 ? 'image' : 'images'}`;
+      countSpan.textContent = formatCount(entries.length, 'image');
       sizeSpan.textContent = formatFileSize(totalBytes);
       errorSlot.textContent = '';
       if (inlineErrorMessage) {
@@ -448,8 +468,11 @@ function mountImagesToPdfApp(root: HTMLElement): void {
   window.addEventListener(
     'pagehide',
     () => {
+      loadToken += 1;
       cleanupGlobalDrop();
       cleanupWorkbench();
+      revokeEntryThumbnails(entries);
+      entries = [];
     },
     { once: true }
   );

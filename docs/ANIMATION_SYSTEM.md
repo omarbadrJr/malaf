@@ -76,7 +76,7 @@ Animations must **never** delay file processing or block downloads. If an operat
 ## 5. Accessibility, Reduced Motion, Fallbacks & Audio
 
 - **`prefers-reduced-motion: reduce`:** Skip mounting the 3D WebGL stage and render a clean 2D progress bar and completion state with `tabular-nums` counters and `aria-live` announcements.
-- **Automatic 2D Fallback:** Triggered when WebGL is unavailable, `webglcontextlost` fires, or `core/performance-monitor.ts` detects constrained hardware / sustained low FPS.
+- **Automatic 2D Fallback:** Triggered when WebGL is unavailable, `webglcontextlost` fires, or `core/performance-monitor.ts` detects constrained hardware / sustained low FPS. `SceneManager` feeds rendered frame timestamps to `PerformanceMonitor`, which falls back once after sustained frames below the 30 FPS target (ignoring mount warmup and background-tab pauses) or immediately on low-core/low-memory environments; `OperationAnimation` then hides and disposes the 3D stage without interrupting the underlying operation.
 - **Optional Audio (Muted by Default):** `audio/sound-manager.ts` and `audio/sound-effects.ts` are **muted by default** and require explicit user opt-in before playing any sound.
 - **Canonical Color Tokens:** Scene lighting, rim lights, particles, and UI overlays must align with canonical `docs/BRAND.md` tokens — Cobalt (`#2248E6` / `#669AFF`), Mint (`#4AD4A3` / `#4FD6A8`), Marigold (`#F7B93E` / `#DBA032`), Vermilion (`#C93325` / `#FF8373`), Teal (`#0C7458` / `#4FD6A8`), Amber (`#9A5600` / `#F2B94B`), and Paper (`#FBFBF9` / `#F4F1EA`) — rather than legacy off-brand hex palettes (`#635BFF`, `#FFCA58`, `#72D9B0`, `#FF806E`, `#FAF9F6`).
 

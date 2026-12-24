@@ -17,6 +17,15 @@ export { SoundManager, type SoundCue } from './audio/sound-manager.ts';
 export { AnimationLifecycle } from './core/animation-lifecycle.ts';
 export { clearModelCache, loadModel } from './core/asset-loader.ts';
 export { ProgressBridge, type ProgressTarget } from './core/progress-bridge.ts';
+export {
+  PERFORMANCE_MONITOR_DEFAULTS,
+  PerformanceMonitor,
+  isConstrainedHardware,
+  readPerformanceEnvironment,
+  type PerformanceEnvironment,
+  type PerformanceFallbackReason,
+  type PerformanceMonitorOptions,
+} from './core/performance-monitor.ts';
 export { SharedRendererManager } from './core/renderer.ts';
 export { SceneManager } from './core/scene-manager.ts';
 export { CompressionScene } from './scenes/image/compression.ts';
@@ -82,7 +91,10 @@ export async function mountModelPreview(
   const aspect = rect.height > 0 ? rect.width / rect.height : 1;
 
   const scene = new ModelPreviewScene(modelId, aspect, theme);
-  const manager = new SceneManager(container, { onContextLost });
+  const manager = new SceneManager(container, {
+    onContextLost,
+    onPerformanceFallback: onContextLost,
+  });
   const mounted = await manager.mount(scene);
 
   if (!mounted) {
@@ -112,7 +124,10 @@ export async function mountCompressionStage(
   const aspect = rect.height > 0 ? rect.width / rect.height : 1;
 
   const scene = new CompressionScene(aspect, theme);
-  const manager = new SceneManager(container, { onContextLost });
+  const manager = new SceneManager(container, {
+    onContextLost,
+    onPerformanceFallback: onContextLost,
+  });
   const mounted = await manager.mount(scene);
 
   if (!mounted) {

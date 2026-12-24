@@ -143,6 +143,52 @@ def verify_crop_image(browser: Browser, errors: list[str], tmp_dir: Path) -> Non
     expect(page.locator("[data-operation-animation]")).to_be_hidden()
     assert page.locator("[data-operation-stage-3d] canvas").count() == 0
 
+    # Dual-contrast crop frame and resize handle dot checks
+    crop_styles = page.evaluate(
+        """() => {
+          const box = document.querySelector('[data-crop-box]');
+          const boxCs = box ? getComputedStyle(box) : null;
+          const handles = Array.from(document.querySelectorAll('[data-crop-handle]'));
+          return {
+            box: boxCs ? { borderTopStyle: boxCs.borderTopStyle, boxShadow: boxCs.boxShadow } : null,
+            handleCount: handles.length,
+            buttons: handles.map((el) => {
+              const cs = getComputedStyle(el);
+              return { borderTopStyle: cs.borderTopStyle, borderTopWidth: cs.borderTopWidth };
+            }),
+            dots: handles.map((el) => {
+              const dot = el.querySelector('span');
+              if (!dot) return null;
+              const cs = getComputedStyle(dot);
+              return {
+                backgroundColor: cs.backgroundColor,
+                borderTopColor: cs.borderTopColor,
+                borderTopStyle: cs.borderTopStyle,
+                boxShadow: cs.boxShadow,
+              };
+            }),
+          };
+        }"""
+    )
+    assert crop_styles["box"] is not None
+    assert crop_styles["box"]["borderTopStyle"] == "solid", crop_styles["box"]
+    assert crop_styles["box"]["boxShadow"] != "none", crop_styles["box"]
+    assert crop_styles["handleCount"] == 8, crop_styles["handleCount"]
+    for idx, btn_style in enumerate(crop_styles["buttons"]):
+        assert btn_style["borderTopStyle"] == "none" or btn_style["borderTopWidth"] == "0px", (
+            f"Handle button {idx} has unexpected UA border: {btn_style}"
+        )
+    for idx, dot_style in enumerate(crop_styles["dots"]):
+        assert dot_style is not None, f"Missing dot span for handle {idx}"
+        assert dot_style["borderTopStyle"] == "solid", f"Handle dot {idx}: {dot_style}"
+        assert dot_style["boxShadow"] != "none", f"Handle dot {idx}: {dot_style}"
+        assert dot_style["backgroundColor"] != "rgb(255, 255, 255)", (
+            f"Handle dot {idx} fill is white: {dot_style}"
+        )
+        assert dot_style["backgroundColor"] != dot_style["borderTopColor"], (
+            f"Handle dot {idx} fill matches border color: {dot_style}"
+        )
+
     # Aspect preset 1:1 -> 200x200
     page.locator('[data-aspect-chip="1:1"]').click()
     expect(page.locator("[data-crop-dims-readout]")).to_have_text("200 × 200")
@@ -423,6 +469,68 @@ def verify_compress_image(browser: Browser, errors: list[str]) -> None:
 
     context.close()
 
+    # Compact laptop viewport (912x590): result Download CTA and preview stay above the fold
+    compact_ctx = browser.new_context(viewport={"width": 912, "height": 590})
+    compact_page = compact_ctx.new_page()
+    attach_guards(compact_page, errors)
+
+    compact_page.goto(f"{BASE_URL}/compress-image", wait_until="networkidle")
+    compact_page.locator('[data-tool-file-input]').set_input_files(str(LANDSCAPE_PNG))
+    compact_page.locator("[data-compress-submit]").click()
+    expect(compact_page.locator("[data-compress-result]")).to_be_visible()
+    expect(compact_page.locator("[data-operation-stage-3d]")).to_be_hidden()
+
+    dl_box = compact_page.locator("[data-result-download]").bounding_box()
+    assert dl_box is not None, "Expected visible bounding box for [data-result-download]"
+    assert dl_box["y"] >= 0 and dl_box["y"] + dl_box["height"] <= 590, (
+        f"Download button below fold at 912x590: {dl_box}"
+    )
+
+    preview_box = compact_page.locator("[data-compress-preview-img]").bounding_box()
+    assert preview_box is not None, "Expected visible bounding box for [data-compress-preview-img]"
+    assert preview_box["y"] >= 0 and preview_box["y"] + preview_box["height"] <= 590, (
+        f"Preview image below fold at 912x590: {preview_box}"
+    )
+
+    stage_toggle = compact_page.locator("[data-operation-stage-toggle]")
+    if stage_toggle.is_visible():
+        expect(stage_toggle).to_have_text("Show 3D stage")
+        stage_toggle.click()
+        expect(stage_toggle).to_have_text("Hide 3D stage")
+        expect(compact_page.locator("[data-operation-stage-3d]")).to_be_visible()
+        stage_toggle.click()
+        expect(stage_toggle).to_have_text("Show 3D stage")
+        expect(compact_page.locator("[data-operation-stage-3d]")).to_be_hidden()
+        compact_page.locator("[data-result-edit-again]").click()
+        expect(compact_page.locator("[data-operation-stage-3d]")).to_be_visible()
+        expect(stage_toggle).to_be_hidden()
+
+    compact_ctx.close()
+
+    # Mobile viewport (375x812): result card moves above preview and Download CTA is in view
+    mobile_ctx = browser.new_context(viewport={"width": 375, "height": 812})
+    mobile_page = mobile_ctx.new_page()
+    attach_guards(mobile_page, errors)
+
+    mobile_page.goto(f"{BASE_URL}/compress-image", wait_until="networkidle")
+    mobile_page.locator('[data-tool-file-input]').set_input_files(str(LANDSCAPE_PNG))
+    mobile_page.locator("[data-compress-submit]").click()
+    expect(mobile_page.locator("[data-compress-result]")).to_be_visible()
+    assert_no_horizontal_overflow(mobile_page, "/compress-image mobile result")
+
+    m_result_box = mobile_page.locator("[data-compress-result]").bounding_box()
+    m_preview_box = mobile_page.locator("[data-compress-preview-img]").bounding_box()
+    m_dl_box = mobile_page.locator("[data-result-download]").bounding_box()
+    assert m_result_box is not None and m_preview_box is not None and m_dl_box is not None
+    assert m_result_box["y"] < m_preview_box["y"], (
+        f"Expected result panel above preview on mobile: result={m_result_box}, preview={m_preview_box}"
+    )
+    assert m_dl_box["y"] >= 0 and m_dl_box["y"] + m_dl_box["height"] <= 812, (
+        f"Download button out of view on mobile 375x812: {m_dl_box}"
+    )
+
+    mobile_ctx.close()
+
 
 def verify_responsive_theme_and_reduced_motion(
     browser: Browser, errors: list[str]
@@ -433,9 +541,41 @@ def verify_responsive_theme_and_reduced_motion(
         page = context.new_page()
         attach_guards(page, errors)
 
+        dropzone_borders: dict[str, str] = {}
         for route in ("/", "/crop-image", "/resize-image", "/convert-image", "/compress-image"):
             page.goto(f"{BASE_URL}{route}", wait_until="networkidle")
             assert_no_horizontal_overflow(page, route)
+            if route != "/" and width == 1280:
+                page.mouse.move(0, 0)
+                page.evaluate("() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }")
+                dz = page.evaluate(
+                    """() => {
+                      const el = document.querySelector('[data-tool-dropzone]');
+                      if (!el) return null;
+                      const cs = getComputedStyle(el);
+                      const probe = document.createElement('div');
+                      probe.style.borderTopColor = 'var(--border-strong)';
+                      document.body.appendChild(probe);
+                      const expectedBorder = getComputedStyle(probe).borderTopColor;
+                      probe.remove();
+                      return {
+                        borderTopColor: cs.borderTopColor,
+                        borderTopStyle: cs.borderTopStyle,
+                        expectedBorder,
+                      };
+                    }"""
+                )
+                assert dz is not None, f"Missing [data-tool-dropzone] on {route}"
+                assert dz["borderTopStyle"] == "dashed", f"Unexpected border style on {route}: {dz}"
+                assert dz["borderTopColor"] == dz["expectedBorder"], (
+                    f"Resting dropzone border mismatch on {route}: {dz}"
+                )
+                dropzone_borders[route] = dz["borderTopColor"]
+
+        if width == 1280:
+            assert len(set(dropzone_borders.values())) == 1, (
+                f"Inconsistent image tool dropzone border colors: {dropzone_borders}"
+            )
 
         # Toggle theme dark -> light on /crop-image
         page.goto(f"{BASE_URL}/crop-image", wait_until="networkidle")
