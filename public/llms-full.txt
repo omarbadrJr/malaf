@@ -5,6 +5,7 @@
 ## Overview & Privacy Architecture
 
 - **Canonical URL:** https://malaf.omarbadr.tech/
+- **Arabic name:** ملف (Malaf)
 - **Hosting & Security Policy:** Static multi-page app hosted on Cloudflare Pages with strict Content Security Policy headers (`default-src 'self'`, `script-src 'self'`, `font-src 'self'`, `connect-src 'self'`, `img-src 'self' blob: data:`, `worker-src 'self' blob:`, `object-src 'none'`, `frame-ancestors 'none'`).
 - **On-Device Execution:** Files selected via drag-and-drop or file picker stay inside browser tab memory. Temporary object URLs (`URL.createObjectURL`) are revoked (`URL.revokeObjectURL`) and temporary canvases/PDF.js proxies are cleaned up when tasks reset or finish.
 - **Cross-Tool Handoff ("Use in another tool"):** Output Blobs passed between Malaf tools use a single-slot ephemeral IndexedDB database (`vite-file-ephemeral-handoff`) plus a `sessionStorage` flag (`vite-file-handoff-ready`) deleted immediately on read or after 60 seconds.

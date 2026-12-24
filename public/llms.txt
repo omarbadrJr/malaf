@@ -3,6 +3,7 @@
 > Malaf is a free, 100% client-side browser utility for image editing, PDF manipulation, and Markdown/HTML conversion created by Omar Hany Badr. Every operation executes locally inside the user's browser with zero file uploads, zero accounts, zero watermarks, and zero analytics or ad trackers.
 
 - Canonical URL: https://malaf.omarbadr.tech/
+- Arabic name: ملف (Malaf)
 - Processing architecture: Static multi-page web application (Vanilla TypeScript, Vite 6, UnoCSS) hosted on Cloudflare Pages. All user files stay in browser tab memory and temporary object URLs are revoked after use.
 - Core local engines: HTML5 Canvas API + `createImageBitmap` (images), `pdf-lib` + self-hosted `pdfjs-dist` worker/`cmaps`/`standard_fonts` (PDFs), `marked` + `DOMPurify` + `turndown` (Markdown/HTML), and `fflate` (client-side ZIP packaging).
 - Explicit technical limits: Image Canvas exports guard against mobile Safari's ~16.7 MP pixel-area ceiling; Markdown and HTML file inputs cap at 5 MB; password-protected PDFs are rejected with instructions to unlock them first (no password bypass); `pdf-lib` alone does not perform lossy PDF re-compression; Markdown-to-PDF uses built-in Helvetica and Courier Latin-1 fonts.
