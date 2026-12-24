@@ -299,7 +299,7 @@ Approved strings. Use them exactly, and add new ones here before using them:
 | Footer links | Privacy / Supported formats / Help / Contact |
 | Info page headings | Privacy policy / Supported formats and limitations / Help and contact |
 | 404 page heading | Page not found |
-| Homepage tool search | Search tools / Clear search / No matching tools / No tools match "{query}". Try another word or clear the search. / No tools match "{query}" in {category}. Try another word or clear the search. / Showing all {count} tools. / Showing {count} tools in {category}. / Showing {count} tools for "{query}". / Showing {count} tools for "{query}" in {category}. / No tools match "{query}". |
+| Homepage tool search | Search tools / Clear search / No matching tools / No tools match "{query}". Try another word or clear the search. / No tools match "{query}" in {category}. Try another word or clear the search. / Showing all {count} tools. / Showing {count} tools in {category}. / Showing {count} tools for "{query}". / Showing {count} tools for "{query}" in {category}. / No tools match "{query}". / No tools match "{query}" in {category}. |
 | Homepage dropzone title | Drop an image, PDF, or Markdown |
 | Homepage dropzone button | Choose files |
 | Dropzone secondary | or choose a file |

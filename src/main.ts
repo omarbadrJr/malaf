@@ -37,7 +37,7 @@ const FILTER_OPTIONS: ReadonlyArray<{ value: FilterValue; label: string }> = [
   { value: 'markdown', label: 'Markdown' },
 ];
 
-const numberFormatter = new Intl.NumberFormat();
+const numberFormatter = new Intl.NumberFormat('en-US');
 
 function formatToolCount(count: number): string {
   return `${numberFormatter.format(count)} ${count === 1 ? 'tool' : 'tools'}`;
@@ -128,7 +128,9 @@ function mountCategoryFilter(): () => void {
     const categoryLabel = getFilterLabel(activeFilter);
     if (trimmedQuery !== '') {
       if (totalMatches === 0) {
-        return `No tools match "${trimmedQuery}".`;
+        return activeFilter === 'all'
+          ? `No tools match "${trimmedQuery}".`
+          : `No tools match "${trimmedQuery}" in ${categoryLabel}.`;
       }
       const countLabel = formatToolCount(totalMatches);
       return activeFilter === 'all'
@@ -335,7 +337,7 @@ function mountCategoryFilter(): () => void {
     link.addEventListener(
       'click',
       () => {
-        if (activeFilter !== 'all' || query.trim() !== '') {
+        if (activeFilter !== 'all' || query !== '') {
           resetDirectoryFilters();
         }
       },
