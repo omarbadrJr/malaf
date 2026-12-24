@@ -15,12 +15,12 @@ let initialized = false;
 const KINETIC_EASE = cubicBezier(0.16, 1, 0.3, 1);
 
 const TILE_CONFIGS = [
-  { x: -240, y: -165, from: -6, to: -24, maxScale: 2.3 }, // 0: image (left-top)
-  { x: -330, y: -24, from: 3, to: 16, maxScale: 2.5 }, // 1: crop (left-mid, closest)
-  { x: -220, y: 150, from: 6, to: 22, maxScale: 2.2 }, // 2: markdown (left-bottom)
-  { x: 240, y: -165, from: 6, to: 24, maxScale: 2.3 }, // 3: pdf (right-top)
-  { x: 330, y: -24, from: -3, to: -16, maxScale: 2.5 }, // 4: compress (right-mid, closest)
-  { x: 220, y: 150, from: -6, to: -22, maxScale: 2.2 }, // 5: merge (right-bottom)
+  { x: -290, y: -210, rotate: -11, maxScale: 2.55 }, // 0: image (left-top, Mint)
+  { x: -380, y: -30, rotate: 6, maxScale: 3.0 }, // 1: crop (left-mid, Cobalt, foreground)
+  { x: -240, y: 195, rotate: 10, maxScale: 2.35 }, // 2: markdown (left-bottom, Marigold)
+  { x: 300, y: -215, rotate: 9, maxScale: 2.65 }, // 3: pdf (right-top, PDF tint)
+  { x: 370, y: -20, rotate: -8, maxScale: 2.9 }, // 4: compress (right-mid, Image tint, foreground)
+  { x: 245, y: 200, rotate: -12, maxScale: 2.4 }, // 5: merge (right-bottom, Surface + PDF)
 ] as const;
 
 export function initHeroEntrance(): () => void {
@@ -186,25 +186,31 @@ export function initHeroEntrance(): () => void {
     }
   }
 
-  // Scroll-scrubbed zoom-through: runs even when landing at an anchor or mid-page.
-  // Zero idle loops and zero mouse parallax; every frame derives purely from scrollY.
+  // Scroll-scrubbed zoom-through over ~80vh with self-stopping weighted lerp.
+  // Zero idle loops and zero mouse parallax; every target derives purely from scrollY.
+  const getTargetProgress = (): number =>
+    Math.max(0, Math.min(1, window.scrollY / Math.max(1, window.innerHeight * 0.8)));
+
+  let currentProgress = getTargetProgress();
+  let targetProgress = currentProgress;
   let rafId = 0;
 
-  const updateHeroScroll = (): void => {
-    rafId = 0;
-    if (!heroSection) return;
-
+  const applyHeroProgress = (p: number): void => {
     const amp = isDesktopViewport() ? 1 : 0.55;
-    const scrollY = window.scrollY;
-    const heroBottom = Math.max(1, heroSection.getBoundingClientRect().bottom + scrollY);
-    const p = Math.max(0, Math.min(1, scrollY / heroBottom));
 
     if (dropzoneStage) {
       dropzoneStage.style.setProperty('--fan', p.toFixed(4));
+      if (p <= 0.0005) {
+        dropzoneStage.style.transform = '';
+      } else {
+        const dzScale = 1 + 0.04 * p;
+        const dzY = -16 * amp * p;
+        dropzoneStage.style.transform = `translate3d(0, ${dzY.toFixed(1)}px, 0) scale(${dzScale.toFixed(4)})`;
+      }
     }
 
     // Hold solid opacity while growing so tiles exit by cropping past viewport edges.
-    const opacity = p <= 0.72 ? 1 : Math.max(0, 1 - (p - 0.72) / 0.28);
+    const opacity = p <= 0.75 ? 1 : Math.max(0, 1 - (p - 0.75) / 0.25);
 
     dropzoneTiles.forEach((tile, idx) => {
       const cfg = TILE_CONFIGS[idx % TILE_CONFIGS.length];
@@ -212,22 +218,60 @@ export function initHeroEntrance(): () => void {
       const tx = cfg.x * amp * p;
       const ty = cfg.y * amp * p;
       const sc = 1 + (cfg.maxScale - 1) * amp * p;
-      const rot = cfg.from + (cfg.to - cfg.from) * p;
-      tile.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+      tile.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${cfg.rotate}deg)`;
       tile.style.opacity = opacity.toFixed(3);
     });
   };
 
-  const scheduleUpdate = (): void => {
+  const tick = (): void => {
+    rafId = 0;
+    const delta = targetProgress - currentProgress;
+    if (Math.abs(delta) < 0.0005) {
+      currentProgress = targetProgress;
+      applyHeroProgress(currentProgress);
+      return;
+    }
+    currentProgress += delta * 0.12;
+    applyHeroProgress(currentProgress);
+    rafId = window.requestAnimationFrame(tick);
+  };
+
+  const onScrollOrResize = (): void => {
+    targetProgress = getTargetProgress();
     if (!rafId) {
-      rafId = window.requestAnimationFrame(updateHeroScroll);
+      rafId = window.requestAnimationFrame(tick);
     }
   };
 
+  const setWillChange = (inView: boolean): void => {
+    const value = inView ? 'transform' : '';
+    for (const tile of dropzoneTiles) {
+      tile.style.willChange = value;
+    }
+    if (dropzoneStage) {
+      dropzoneStage.style.willChange = value;
+    }
+  };
+
+  let heroObserver: IntersectionObserver | null = null;
+
   if (heroSection && (dropzoneStage || dropzoneTiles.length > 0)) {
-    updateHeroScroll();
-    window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    applyHeroProgress(currentProgress);
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      heroObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) {
+            setWillChange(entry.isIntersecting);
+          }
+        },
+        { threshold: 0, rootMargin: '80px 0px' },
+      );
+      heroObserver.observe(heroSection);
+    }
   }
 
   return () => {
@@ -237,7 +281,9 @@ export function initHeroEntrance(): () => void {
       window.cancelAnimationFrame(rafId);
       rafId = 0;
     }
-    window.removeEventListener('scroll', scheduleUpdate);
-    window.removeEventListener('resize', scheduleUpdate);
+    window.removeEventListener('scroll', onScrollOrResize);
+    window.removeEventListener('resize', onScrollOrResize);
+    heroObserver?.disconnect();
+    setWillChange(false);
   };
 }

@@ -66,20 +66,26 @@ function mountDropzoneTileIcons(): void {
   const slots = document.querySelectorAll<HTMLElement>('[data-tile-icon]');
   for (const slot of slots) {
     const kind = slot.dataset['tileIcon'];
-    const baseClass = 'h-5 w-5 sm:h-6 sm:w-6 lg:h-7 lg:w-7';
-    const midClass = 'h-6 w-6 lg:h-8 lg:w-8';
     if (kind === 'image') {
-      slot.appendChild(createFileImageIcon({ size: 24, className: baseClass }));
+      slot.appendChild(
+        createFileImageIcon({ size: 24, className: 'h-5 w-5 sm:h-7 sm:w-7 lg:h-9 lg:w-9' }),
+      );
     } else if (kind === 'crop') {
-      slot.appendChild(createCropIcon({ size: 24, className: midClass }));
+      slot.appendChild(createCropIcon({ size: 24, className: 'h-8 w-8 lg:h-12 lg:w-12' }));
     } else if (kind === 'markdown') {
-      slot.appendChild(createFileMarkdownIcon({ size: 24, className: baseClass }));
+      slot.appendChild(
+        createFileMarkdownIcon({ size: 24, className: 'h-5 w-5 sm:h-6 sm:w-6 lg:h-8 lg:w-8' }),
+      );
     } else if (kind === 'pdf') {
-      slot.appendChild(createFilePdfIcon({ size: 24, className: baseClass }));
+      slot.appendChild(
+        createFilePdfIcon({ size: 24, className: 'h-5 w-5 sm:h-7 sm:w-7 lg:h-10 lg:w-10' }),
+      );
     } else if (kind === 'compress') {
-      slot.appendChild(createCompressIcon({ size: 24, className: midClass }));
+      slot.appendChild(createCompressIcon({ size: 24, className: 'h-8 w-8 lg:h-11 lg:w-11' }));
     } else if (kind === 'merge') {
-      slot.appendChild(createMergeIcon({ size: 24, className: baseClass }));
+      slot.appendChild(
+        createMergeIcon({ size: 24, className: 'h-5 w-5 sm:h-6 sm:w-6 lg:h-8 lg:w-8' }),
+      );
     }
   }
 }
