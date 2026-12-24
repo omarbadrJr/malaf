@@ -99,3 +99,33 @@ test('directory tree code blocks escape raw HTML instead of rendering untrusted 
   assert.ok(!html.includes('<img'));
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
 });
+
+test('preserveMarkdownTreeBlocks leaves compact and aligned GFM tables untouched', async () => {
+  const compactTable = ['|Name|Value|', '|---|---|', '|foo|bar|'].join('\n');
+  assert.equal(preserveMarkdownTreeBlocks(compactTable), compactTable);
+  const compactHtml = await parseMarkdownRawHtml(compactTable);
+  assert.ok(compactHtml.includes('<table>'));
+  assert.ok(!compactHtml.includes('<pre><code>'));
+
+  const alignedTable = ['|Name|Value|', '|:---|---:|', '|foo|bar|'].join('\n');
+  assert.equal(preserveMarkdownTreeBlocks(alignedTable), alignedTable);
+  const alignedHtml = await parseMarkdownRawHtml(alignedTable);
+  assert.ok(alignedHtml.includes('<table>'));
+  assert.ok(!alignedHtml.includes('<pre><code>'));
+});
+
+test('preserveMarkdownTreeBlocks ignores inline triple-backtick spans when detecting fences', async () => {
+  const markdown = [
+    '```foo``` is inline.',
+    '',
+    'project/',
+    '├── a.ts',
+    '└── b.ts',
+  ].join('\n');
+
+  const normalized = preserveMarkdownTreeBlocks(markdown);
+  assert.ok(normalized.includes('```\nproject/\n├── a.ts\n└── b.ts\n```'));
+  const html = await parseMarkdownRawHtml(markdown);
+  assert.ok(html.includes('<p><code>foo</code> is inline.</p>'));
+  assert.ok(html.includes('<pre><code>project/\n├── a.ts\n└── b.ts\n</code></pre>'));
+});

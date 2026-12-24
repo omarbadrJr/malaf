@@ -109,6 +109,7 @@ export function escapeHtml(value: string): string {
 }
 
 const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})/;
+const GFM_TABLE_SEPARATOR_RE = /^\s*\|?(?:\s*:?-{1,}:?\s*\|)+\s*:?-{0,}:?\s*$/;
 const TREE_LINE_RE =
   /^\s*(?:(?:[│|]\s*)*(?:[├└┌┐┘┤┬┴┼])|(?:[|`+]-{2,}))/;
 const INDENTED_LINE_RE = /^(?: {2,}|\t+)\S/;
@@ -128,9 +129,11 @@ interface MarkdownFence {
 }
 
 function matchFenceOpening(line: string): MarkdownFence | null {
-  const marker = FENCE_OPEN_RE.exec(line)?.[1];
+  const match = FENCE_OPEN_RE.exec(line);
+  const marker = match?.[1];
   const char = marker?.[0];
-  if (!marker || !char) return null;
+  if (!match || !marker || !char) return null;
+  if (char === '`' && line.slice(match[0].length).includes('`')) return null;
   return { char, length: marker.length };
 }
 
@@ -145,11 +148,13 @@ function isMarkdownStructuralLine(line: string): boolean {
 }
 
 function isTreeLine(line: string): boolean {
+  if (GFM_TABLE_SEPARATOR_RE.test(line)) return false;
   return TREE_LINE_RE.test(line);
 }
 
 function isRootCandidateLine(line: string): boolean {
   if (!line.trim() || INDENTED_LINE_RE.test(line)) return false;
+  if (/^\s*\|/.test(line)) return false;
   if (isMarkdownStructuralLine(line) || isTreeLine(line)) return false;
   const trimmed = line.trim();
   if (/\s/.test(trimmed)) {
