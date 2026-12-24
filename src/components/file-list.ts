@@ -13,6 +13,7 @@ export interface FileListItem {
   file: File;
   kind: 'pdf' | 'image';
   metaText?: string;
+  thumbnailUrl?: string;
 }
 
 export interface FileListOptions {
@@ -71,20 +72,57 @@ export function mountFileList(
         `${item.file.name}, item ${index + 1} of ${currentItems.length}. Press Alt plus Up or Down arrows to reorder.`
       );
       li.className =
-        'flex items-center gap-2.5 rounded-[10px] border border-borderSubtle bg-surface px-3 py-2.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand';
+        'flex flex-wrap items-center gap-2 rounded-[10px] border border-solid border-borderSubtle bg-surface px-3 py-2.5 transition-colors sm:flex-nowrap sm:gap-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand';
 
       const grip = document.createElement('span');
       grip.setAttribute('aria-hidden', 'true');
       grip.className = 'shrink-0 cursor-grab text-muted';
       grip.appendChild(createGripIcon({ size: 20, className: 'h-4 w-4' }));
 
-      const kindIcon = document.createElement('span');
-      kindIcon.className = item.kind === 'pdf' ? 'shrink-0 text-pdf' : 'shrink-0 text-image';
-      kindIcon.appendChild(
-        item.kind === 'pdf'
-          ? createFilePdfIcon({ size: 20 })
-          : createFileImageIcon({ size: 20 })
-      );
+      let visualEl: HTMLElement;
+      if (item.thumbnailUrl) {
+        const thumbFrame = document.createElement('span');
+        thumbFrame.className =
+          'flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[6px] border border-solid border-borderSubtle bg-recessed';
+
+        const img = document.createElement('img');
+        img.setAttribute('data-file-thumbnail', '');
+        img.alt = '';
+        img.width = 44;
+        img.height = 44;
+        img.decoding = 'async';
+        img.draggable = false;
+        img.className = 'block h-full w-full object-cover';
+        img.addEventListener(
+          'error',
+          () => {
+            const fallback = document.createElement('span');
+            fallback.className =
+              item.kind === 'pdf'
+                ? 'inline-flex shrink-0 items-center justify-center text-pdf'
+                : 'inline-flex shrink-0 items-center justify-center text-image';
+            fallback.appendChild(
+              item.kind === 'pdf'
+                ? createFilePdfIcon({ size: 20 })
+                : createFileImageIcon({ size: 20 })
+            );
+            thumbFrame.replaceChildren(fallback);
+          },
+          { once: true }
+        );
+        img.src = item.thumbnailUrl;
+        thumbFrame.appendChild(img);
+        visualEl = thumbFrame;
+      } else {
+        const kindIcon = document.createElement('span');
+        kindIcon.className = item.kind === 'pdf' ? 'shrink-0 text-pdf' : 'shrink-0 text-image';
+        kindIcon.appendChild(
+          item.kind === 'pdf'
+            ? createFilePdfIcon({ size: 20 })
+            : createFileImageIcon({ size: 20 })
+        );
+        visualEl = kindIcon;
+      }
 
       const metaCol = document.createElement('div');
       metaCol.className = 'min-w-0 flex-1';
@@ -111,7 +149,7 @@ export function mountFileList(
       metaCol.append(nameEl, subRow);
 
       const actions = document.createElement('div');
-      actions.className = 'flex shrink-0 items-center gap-1';
+      actions.className = 'flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto sm:justify-start';
 
       const iconBtnClass =
         'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-recessed hover:text-ink disabled:cursor-not-allowed disabled:opacity-40';
@@ -154,7 +192,7 @@ export function mountFileList(
       });
 
       actions.append(upBtn, downBtn, removeBtn);
-      li.append(grip, kindIcon, metaCol, actions);
+      li.append(grip, visualEl, metaCol, actions);
 
       li.addEventListener('keydown', (event) => {
         if (event.target !== li || !event.altKey) return;
