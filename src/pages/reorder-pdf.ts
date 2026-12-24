@@ -199,7 +199,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
     const selectionToolbar = document.createElement('div');
     selectionToolbar.setAttribute('data-reorder-toolbar', '');
     selectionToolbar.className =
-      'sticky top-14 z-10 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-borderSubtle bg-surface p-2.5';
+      'sticky top-14 z-10 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-solid border-borderSubtle bg-surface p-2.5';
     selectionToolbar.style.boxShadow = 'var(--shadow-float)';
     selectionToolbar.hidden = true;
 
@@ -212,7 +212,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
     toolbarBtns.className = 'flex flex-wrap items-center gap-1.5';
 
     const compactBtnClass =
-      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-borderStrong bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-recessed';
+      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-solid border-borderStrong bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-recessed';
 
     const rotLeftBtn = document.createElement('button');
     rotLeftBtn.type = 'button';
@@ -245,7 +245,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
     deleteBtn.type = 'button';
     deleteBtn.setAttribute('data-reorder-op', 'delete');
     deleteBtn.className =
-      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-error bg-surface px-3 text-xs font-semibold text-error transition-colors hover:bg-errorBg';
+      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-solid border-error bg-surface px-3 text-xs font-semibold text-error transition-colors hover:bg-errorBg';
     deleteBtn.append(
       createTrashIcon({ size: 20, className: 'h-4 w-4' }),
       document.createTextNode('Delete')
@@ -255,7 +255,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
     clearSelBtn.type = 'button';
     clearSelBtn.setAttribute('data-reorder-op', 'clear');
     clearSelBtn.className =
-      'inline-flex h-8 cursor-pointer items-center rounded-[6px] px-2.5 text-xs font-medium text-muted transition-colors hover:bg-recessed hover:text-ink';
+      'inline-flex h-8 cursor-pointer items-center rounded-[6px] border-0 bg-transparent px-2.5 text-xs font-medium text-muted transition-colors hover:bg-recessed hover:text-ink';
     clearSelBtn.textContent = 'Clear';
 
     toolbarBtns.append(rotLeftBtn, rotRightBtn, extractBtn, deleteBtn, clearSelBtn);
@@ -263,7 +263,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
 
     const mat = document.createElement('div');
     mat.className =
-      'flex flex-col gap-3 rounded-[10px] border border-borderSubtle bg-recessed p-4';
+      'flex flex-col gap-3 rounded-[10px] border border-solid border-borderSubtle bg-recessed p-4';
 
     const metaRow = document.createElement('div');
     metaRow.className = 'flex flex-wrap items-center justify-between gap-2 text-sm';
@@ -441,7 +441,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
     const rightCol = document.createElement('aside');
     rightCol.setAttribute('data-reorder-panel', '');
     rightCol.className =
-      'flex flex-col gap-5 rounded-[10px] border border-borderSubtle bg-surface p-5 lg:min-h-[60vh]';
+      'flex flex-col gap-5 rounded-[10px] border border-solid border-borderSubtle bg-surface p-5 lg:min-h-[60vh]';
 
     let syncPanelSummary: () => void = () => {};
 
@@ -470,14 +470,14 @@ function mountReorderPdfApp(root: HTMLElement): void {
       submitBtn.type = 'button';
       submitBtn.setAttribute('data-reorder-submit', '');
       submitBtn.className =
-        'h-10 w-full cursor-pointer rounded-[10px] bg-brand px-4 text-sm font-semibold text-brandInk transition-colors hover:bg-brandHover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50';
+        'h-10 w-full cursor-pointer rounded-[10px] border-0 bg-brand px-4 text-sm font-semibold text-brandInk transition-colors hover:bg-brandHover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50';
       submitBtn.textContent = 'Save PDF';
 
       const changeFileBtn = document.createElement('button');
       changeFileBtn.type = 'button';
       changeFileBtn.setAttribute('data-reorder-change-file', '');
       changeFileBtn.className =
-        'h-10 w-full cursor-pointer rounded-[10px] border border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
+        'h-10 w-full cursor-pointer rounded-[10px] border border-solid border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
       changeFileBtn.textContent = 'Choose a different file';
       changeFileBtn.addEventListener('click', () => renderEmptyState());
 

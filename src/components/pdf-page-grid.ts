@@ -28,6 +28,20 @@ export interface PdfPageGridHandle {
   dispose: () => void;
 }
 
+interface ThumbnailEntry {
+  url: string;
+  width: number;
+  height: number;
+}
+
+interface CardThumbRefs {
+  img: HTMLImageElement;
+  placeholder: HTMLSpanElement;
+}
+
+const getThumbCacheKey = (sourcePageNumber: number, rotationDelta: PdfPageRotation): string =>
+  `${sourcePageNumber}:${rotationDelta}`;
+
 export function mountPdfPageGrid(
   container: HTMLElement,
   options: PdfPageGridOptions
@@ -40,8 +54,14 @@ export function mountPdfPageGrid(
   let disposed = false;
 
   let pdfDoc: PDFDocumentProxy | null = null;
-  const thumbnailUrls = new Map<number, string>();
-  const thumbImages = new Map<number, HTMLImageElement>();
+  let pdfDocPromise: Promise<PDFDocumentProxy | null> | null = null;
+  let docLoadFailed = false;
+  let isDrainingQueue = false;
+  const thumbnailUrls = new Map<string, ThumbnailEntry>();
+  const lastCachedByPage = new Map<number, { rotation: PdfPageRotation; entry: ThumbnailEntry }>();
+  const inFlightKeys = new Set<string>();
+  const failedKeys = new Set<string>();
+  const cardRefsById = new Map<string, CardThumbRefs>();
 
   const wrapper = document.createElement('div');
   wrapper.className = 'flex flex-col gap-3';
@@ -110,14 +130,23 @@ export function mountPdfPageGrid(
   };
 
   const renderCards = (): void => {
+    const restoreFocusId =
+      pendingFocusIndex === null &&
+      document.activeElement instanceof HTMLElement &&
+      grid.contains(document.activeElement)
+        ? document.activeElement.getAttribute('data-page-id')
+        : null;
+
     grid.textContent = '';
-    thumbImages.clear();
+    cardRefsById.clear();
 
     currentItems.forEach((item, index) => {
       const isSelected = currentSelected.has(item.id);
+      const rotText = item.rotationDelta !== 0 ? `, rotated ${item.rotationDelta}°` : '';
 
       const card = document.createElement('div');
       card.setAttribute('data-pdf-page-card', '');
+      card.setAttribute('data-page-id', item.id);
       card.setAttribute('data-page-number', String(item.sourcePageNumber));
       card.setAttribute('data-page-index', String(index));
       card.setAttribute('role', 'button');
@@ -125,45 +154,65 @@ export function mountPdfPageGrid(
       card.setAttribute(
         'aria-label',
         options.reorderable
-          ? `Page ${item.sourcePageNumber}, position ${index + 1} of ${currentItems.length}. Space to select, Alt plus arrow keys to move.`
-          : `Page ${item.sourcePageNumber}. Press Space to select.`
+          ? `Page ${item.sourcePageNumber}, position ${index + 1} of ${currentItems.length}${rotText}. Space to select, Alt plus arrow keys to move.`
+          : `Page ${item.sourcePageNumber}${rotText}. Press Space to select.`
       );
       card.tabIndex = 0;
       card.draggable = options.reorderable;
       card.className = isSelected
-        ? 'group flex cursor-pointer flex-col overflow-hidden rounded-[10px] border-2 border-brand bg-surface transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2'
-        : 'group flex cursor-pointer flex-col overflow-hidden rounded-[10px] border border-borderSubtle bg-surface transition-colors hover:border-borderStrong focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2';
+        ? 'group flex cursor-pointer flex-col overflow-hidden rounded-[10px] border-2 border-solid border-brand bg-surface transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2'
+        : 'group flex cursor-pointer flex-col overflow-hidden rounded-[10px] border border-solid border-borderSubtle bg-surface transition-colors hover:border-borderStrong focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2';
 
       const thumbWell = document.createElement('div');
       thumbWell.className =
-        'flex aspect-[3/4] w-full items-center justify-center overflow-hidden bg-surface p-2';
+        'flex aspect-square w-full items-center justify-center overflow-hidden bg-recessed p-2.5';
 
-      const thumbUrl = thumbnailUrls.get(item.sourcePageNumber);
+      const exact = thumbnailUrls.get(getThumbCacheKey(item.sourcePageNumber, item.rotationDelta));
+      const fallback = exact
+        ? undefined
+        : (lastCachedByPage.get(item.sourcePageNumber) ??
+          (() => {
+            const base = thumbnailUrls.get(getThumbCacheKey(item.sourcePageNumber, 0));
+            return base ? { rotation: 0 as PdfPageRotation, entry: base } : undefined;
+          })());
+
       const img = document.createElement('img');
       img.alt = '';
       img.setAttribute('aria-hidden', 'true');
-      img.className = 'max-h-full max-w-full object-contain transition-transform duration-150';
-      if (item.rotationDelta !== 0) {
-        img.style.transform = `rotate(${item.rotationDelta}deg)`;
-      }
-      if (thumbUrl) {
-        img.src = thumbUrl;
-      } else {
-        img.hidden = true;
-      }
-      thumbImages.set(item.sourcePageNumber, img);
+      img.className =
+        'h-auto w-auto max-h-full max-w-full rounded-[2px] border border-solid border-borderSubtle bg-surface object-contain';
+      img.style.transform = '';
 
       const placeholder = document.createElement('span');
       placeholder.className = 'font-mono text-xs tabular-nums text-muted';
       placeholder.textContent = `Page ${item.sourcePageNumber}`;
-      placeholder.hidden = Boolean(thumbUrl);
 
+      if (exact) {
+        img.src = exact.url;
+        img.width = exact.width;
+        img.height = exact.height;
+        img.setAttribute('data-rendered-rotation', String(item.rotationDelta));
+        img.hidden = false;
+        placeholder.hidden = true;
+      } else if (fallback) {
+        img.src = fallback.entry.url;
+        img.width = fallback.entry.width;
+        img.height = fallback.entry.height;
+        img.setAttribute('data-rendered-rotation', String(fallback.rotation));
+        img.hidden = false;
+        placeholder.hidden = true;
+      } else {
+        img.hidden = true;
+        placeholder.hidden = false;
+      }
+
+      cardRefsById.set(item.id, { img, placeholder });
       thumbWell.append(img, placeholder);
 
       const caption = document.createElement('div');
       caption.className = isSelected
-        ? 'flex items-center justify-between border-t border-borderSubtle bg-brandSoft px-2.5 py-1.5 font-mono text-[0.8125rem] font-semibold tabular-nums text-brand'
-        : 'flex items-center justify-between border-t border-borderSubtle bg-surface px-2.5 py-1.5 font-mono text-[0.8125rem] tabular-nums text-muted';
+        ? 'flex items-center justify-between border-0 border-t border-solid border-borderSubtle bg-brandSoft px-2.5 py-1.5 font-mono text-[0.8125rem] font-semibold tabular-nums text-brand'
+        : 'flex items-center justify-between border-0 border-t border-solid border-borderSubtle bg-surface px-2.5 py-1.5 font-mono text-[0.8125rem] tabular-nums text-muted';
 
       const numSpan = document.createElement('span');
       numSpan.textContent = String(index + 1);
@@ -254,57 +303,138 @@ export function mountPdfPageGrid(
       if (target instanceof HTMLElement) {
         target.focus();
       }
+    } else if (restoreFocusId !== null) {
+      for (const child of Array.from(grid.children)) {
+        if (child instanceof HTMLElement && child.getAttribute('data-page-id') === restoreFocusId) {
+          child.focus();
+          break;
+        }
+      }
     }
   };
 
-  const renderThumbnailsAsync = async (): Promise<void> => {
-    try {
-      const opened = await openPdfJsDocument(options.pdfBytes);
-      if (disposed) {
-        await destroyPdfJsDocument(opened);
-        return;
-      }
-      pdfDoc = opened;
-
-      const uniquePages = Array.from(
-        new Set(currentItems.map((item) => item.sourcePageNumber))
-      ).sort((a, b) => a - b);
-
-      for (const pageNum of uniquePages) {
-        if (disposed) break;
-        if (thumbnailUrls.has(pageNum)) continue;
-
-        const thumb = await renderPdfPageThumbnailUrl(opened, pageNum, 280);
-        if (disposed) {
-          URL.revokeObjectURL(thumb.url);
-          break;
-        }
-
-        thumbnailUrls.set(pageNum, thumb.url);
-        const img = thumbImages.get(pageNum);
-        if (img) {
-          img.src = thumb.url;
-          img.hidden = false;
-          const placeholder = img.nextElementSibling;
-          if (placeholder instanceof HTMLElement) {
-            placeholder.hidden = true;
+  const ensurePdfDoc = (): Promise<PDFDocumentProxy | null> => {
+    if (pdfDoc) return Promise.resolve(pdfDoc);
+    if (disposed || docLoadFailed) return Promise.resolve(null);
+    if (!pdfDocPromise) {
+      pdfDocPromise = openPdfJsDocument(options.pdfBytes)
+        .then(async (opened) => {
+          if (disposed) {
+            await destroyPdfJsDocument(opened);
+            return null;
           }
+          pdfDoc = opened;
+          return opened;
+        })
+        .catch((error: unknown) => {
+          docLoadFailed = true;
+          if (!disposed) {
+            const msg =
+              error instanceof Error && error.message
+                ? error.message
+                : 'Could not render PDF page previews.';
+            options.onLoadError?.(msg);
+          }
+          return null;
+        });
+    }
+    return pdfDocPromise;
+  };
+
+  const findNextMissingRender = (): {
+    key: string;
+    sourcePageNumber: number;
+    rotationDelta: PdfPageRotation;
+  } | null => {
+    for (const item of currentItems) {
+      const key = getThumbCacheKey(item.sourcePageNumber, item.rotationDelta);
+      if (thumbnailUrls.has(key) || inFlightKeys.has(key) || failedKeys.has(key)) {
+        continue;
+      }
+      return {
+        key,
+        sourcePageNumber: item.sourcePageNumber,
+        rotationDelta: item.rotationDelta,
+      };
+    }
+    return null;
+  };
+
+  const drainThumbnailQueue = async (): Promise<void> => {
+    if (disposed || isDrainingQueue) return;
+    isDrainingQueue = true;
+
+    try {
+      const doc = await ensurePdfDoc();
+      if (!doc || disposed) return;
+
+      while (!disposed) {
+        const next = findNextMissingRender();
+        if (!next) break;
+
+        inFlightKeys.add(next.key);
+        try {
+          const thumb = await renderPdfPageThumbnailUrl(
+            doc,
+            next.sourcePageNumber,
+            280,
+            next.rotationDelta
+          );
+          if (disposed) {
+            URL.revokeObjectURL(thumb.url);
+            break;
+          }
+
+          const entry: ThumbnailEntry = {
+            url: thumb.url,
+            width: thumb.width,
+            height: thumb.height,
+          };
+          thumbnailUrls.set(next.key, entry);
+          lastCachedByPage.set(next.sourcePageNumber, {
+            rotation: next.rotationDelta,
+            entry,
+          });
+
+          for (const item of currentItems) {
+            if (
+              item.sourcePageNumber === next.sourcePageNumber &&
+              item.rotationDelta === next.rotationDelta
+            ) {
+              const refs = cardRefsById.get(item.id);
+              if (refs) {
+                refs.img.src = entry.url;
+                refs.img.width = entry.width;
+                refs.img.height = entry.height;
+                refs.img.style.transform = '';
+                refs.img.setAttribute('data-rendered-rotation', String(next.rotationDelta));
+                refs.img.hidden = false;
+                refs.placeholder.hidden = true;
+              }
+            }
+          }
+        } catch (error: unknown) {
+          if (!disposed) {
+            failedKeys.add(next.key);
+            const msg =
+              error instanceof Error && error.message
+                ? error.message
+                : 'Could not render PDF page previews.';
+            options.onLoadError?.(msg);
+          }
+        } finally {
+          inFlightKeys.delete(next.key);
         }
       }
-    } catch (error: unknown) {
-      if (disposed) return;
-      const msg =
-        error instanceof Error && error.message
-          ? error.message
-          : 'Could not render PDF page previews.';
-      options.onLoadError?.(msg);
+    } finally {
+      isDrainingQueue = false;
     }
   };
 
   renderCards();
   wrapper.append(grid, liveRegion);
   container.appendChild(wrapper);
-  void renderThumbnailsAsync();
+  void drainThumbnailQueue();
 
   return {
     element: wrapper,
@@ -312,6 +442,7 @@ export function mountPdfPageGrid(
       currentItems = [...items];
       currentSelected = new Set(selectedIds);
       renderCards();
+      void drainThumbnailQueue();
     },
     dispose(): void {
       if (disposed) return;
@@ -321,11 +452,14 @@ export function mountPdfPageGrid(
         pdfDoc = null;
         void destroyPdfJsDocument(docToDestroy);
       }
-      for (const url of thumbnailUrls.values()) {
-        URL.revokeObjectURL(url);
+      for (const entry of thumbnailUrls.values()) {
+        URL.revokeObjectURL(entry.url);
       }
       thumbnailUrls.clear();
-      thumbImages.clear();
+      lastCachedByPage.clear();
+      inFlightKeys.clear();
+      failedKeys.clear();
+      cardRefsById.clear();
       wrapper.remove();
     },
   };

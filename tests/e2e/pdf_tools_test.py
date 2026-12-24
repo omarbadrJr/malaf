@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 import zipfile
 from pathlib import Path
 from urllib.parse import urlparse
 
-from playwright.sync_api import Browser, ConsoleMessage, Page, Request, expect, sync_playwright
+from playwright.sync_api import Browser, ConsoleMessage, Locator, Page, Request, expect, sync_playwright
 
 BASE_URL = (
     os.environ.get("VITE_FILE_BASE_URL")
@@ -233,6 +235,35 @@ def verify_split_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None
     context.close()
 
 
+def wait_for_rendered_thumb(page: Page, card: Locator, expected_rotation: int) -> dict[str, float]:
+    img = card.locator(f'img[data-rendered-rotation="{expected_rotation}"]')
+    expect(img).to_be_visible()
+    handle = img.element_handle()
+    assert handle is not None, f"Missing rendered img for rotation {expected_rotation}"
+    page.wait_for_function(
+        "(el) => el.complete && el.naturalWidth > 0 && el.naturalHeight > 0",
+        arg=handle,
+    )
+    metrics = img.evaluate(
+        """(el) => ({
+          nw: el.naturalWidth,
+          nh: el.naturalHeight,
+          transform: getComputedStyle(el).transform,
+        })"""
+    )
+    assert metrics["transform"] == "none", (
+        f"Expected no CSS transform on rotation-accurate thumbnail, got {metrics['transform']}"
+    )
+    box = img.bounding_box()
+    assert box is not None, f"Missing bounding box for rotation {expected_rotation}"
+    return {
+        "nw": float(metrics["nw"]),
+        "nh": float(metrics["nh"]),
+        "w": float(box["width"]),
+        "h": float(box["height"]),
+    }
+
+
 def verify_reorder_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None:
     context = browser.new_context(
         viewport={"width": 1280, "height": 800}, accept_downloads=True
@@ -246,15 +277,43 @@ def verify_reorder_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> No
 
     cards = page.locator("[data-pdf-page-card]")
     expect(cards).to_have_count(3)
-    # Wait for PDF.js thumbnails to finish rendering into blob URLs
-    expect(cards.nth(0).locator("img")).to_be_visible()
+    # Wait for PDF.js thumbnails to finish rendering into blob URLs; page 1 starts portrait
+    before = wait_for_rendered_thumb(page, cards.nth(0), 0)
+    assert before["nh"] > before["nw"], f"Expected portrait natural dims at 0°, got {before}"
+    assert before["h"] > before["w"], f"Expected portrait box dims at 0°, got {before}"
 
-    # Select page 1 and rotate right 90°
+    # Select page 1 and rotate right 90° -> landscape bitmap and bounding box
     cards.nth(0).click()
     expect(page.locator("[data-reorder-toolbar]")).to_be_visible()
     expect(page.locator("[data-reorder-selected-count]")).to_have_text("1 selected")
     page.locator('[data-reorder-op="rotate-right"]').click()
     expect(cards.nth(0)).to_contain_text("90°")
+    rot90 = wait_for_rendered_thumb(page, cards.nth(0), 90)
+    assert rot90["nw"] > rot90["nh"], f"Expected landscape natural dims at 90°, got {rot90}"
+    assert rot90["w"] > rot90["h"], f"Expected landscape box dims at 90°, got {rot90}"
+
+    # Rotate right to 180° -> portrait
+    page.locator('[data-reorder-op="rotate-right"]').click()
+    expect(cards.nth(0)).to_contain_text("180°")
+    rot180 = wait_for_rendered_thumb(page, cards.nth(0), 180)
+    assert rot180["nh"] > rot180["nw"], f"Expected portrait natural dims at 180°, got {rot180}"
+    assert rot180["h"] > rot180["w"], f"Expected portrait box dims at 180°, got {rot180}"
+
+    # Rotate right to 270° -> landscape
+    page.locator('[data-reorder-op="rotate-right"]').click()
+    expect(cards.nth(0)).to_contain_text("270°")
+    rot270 = wait_for_rendered_thumb(page, cards.nth(0), 270)
+    assert rot270["nw"] > rot270["nh"], f"Expected landscape natural dims at 270°, got {rot270}"
+    assert rot270["w"] > rot270["h"], f"Expected landscape box dims at 270°, got {rot270}"
+
+    # Rapidly click Rotate left twice (270° -> 180° -> 90°) to exercise cache reuse & queue
+    rot_left = page.locator('[data-reorder-op="rotate-left"]')
+    rot_left.click()
+    rot_left.click()
+    expect(cards.nth(0)).to_contain_text("90°")
+    back90 = wait_for_rendered_thumb(page, cards.nth(0), 90)
+    assert back90["nw"] > back90["nh"], f"Expected landscape natural dims back at 90°, got {back90}"
+    assert back90["w"] > back90["h"], f"Expected landscape box dims back at 90°, got {back90}"
 
     # Clear selection and keyboard-reorder page 1 right with Alt+ArrowRight
     page.locator('[data-reorder-op="clear"]').click()
@@ -287,6 +346,23 @@ def verify_reorder_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> No
     out_path = tmp_dir / dl.suggested_filename
     dl.save_as(str(out_path))
     assert out_path.read_bytes()[:5] == b"%PDF-"
+
+    rotations_out = subprocess.check_output(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            (
+                "import fs from 'node:fs'; import { PDFDocument } from 'pdf-lib'; "
+                "const doc = await PDFDocument.load(fs.readFileSync(process.argv[1])); "
+                "console.log(JSON.stringify(doc.getPages().map((p) => p.getRotation().angle)));"
+            ),
+            str(out_path),
+        ],
+        text=True,
+    )
+    saved_rotations = json.loads(rotations_out)
+    assert saved_rotations == [90, 0], f"Expected saved PDF rotations [90, 0], got {saved_rotations}"
 
     # Start over popup -> "Go to home screen"
     page.locator("[data-result-start-over]").click()

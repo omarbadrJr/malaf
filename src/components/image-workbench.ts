@@ -444,13 +444,14 @@ export interface HistoryToolbarHandle {
 
 export function createHistoryToolbar(options: HistoryToolbarOptions): HistoryToolbarHandle {
   const bar = document.createElement('div');
-  bar.className = 'flex flex-wrap items-center justify-between gap-2 border-t border-borderSubtle pt-2.5';
+  bar.className =
+    'flex flex-wrap items-center justify-between gap-2 border-0 border-t border-solid border-borderSubtle pt-2.5';
 
   const btnGroup = document.createElement('div');
   btnGroup.className = 'flex flex-wrap items-center gap-1.5';
 
   const btnClass =
-    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-solid border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed disabled:cursor-not-allowed disabled:opacity-50';
 
   const undoBtn = document.createElement('button');
   undoBtn.type = 'button';
@@ -470,7 +471,7 @@ export function createHistoryToolbar(options: HistoryToolbarOptions): HistoryToo
   revertBtn.type = 'button';
   revertBtn.setAttribute('data-history-revert', '');
   revertBtn.className =
-    'inline-flex h-8 cursor-pointer items-center rounded-[6px] px-2.5 text-xs font-medium text-muted transition-colors hover:bg-recessed hover:text-ink disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex h-8 cursor-pointer items-center rounded-[6px] border-0 bg-transparent px-2.5 text-xs font-medium text-muted transition-colors hover:bg-recessed hover:text-ink disabled:cursor-not-allowed disabled:opacity-50';
   revertBtn.textContent = 'Revert';
   revertBtn.addEventListener('click', options.onRevert);
 
