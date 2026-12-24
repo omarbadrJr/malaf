@@ -238,22 +238,31 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
     matHeader.className = 'mb-3 flex flex-wrap items-center justify-between gap-3';
 
     const fileMeta = document.createElement('div');
-    fileMeta.className = 'min-w-0';
+    fileMeta.className = 'flex min-w-0 flex-1 basis-[200px] flex-col gap-0.5';
 
     const fileLabel = document.createElement('p');
+    fileLabel.setAttribute('data-md-pdf-source-name', '');
     fileLabel.className = 'm-0 truncate text-sm font-semibold text-ink';
+
+    const outputLabel = document.createElement('p');
+    outputLabel.setAttribute('data-md-pdf-output-name', '');
+    outputLabel.className = 'm-0 truncate text-xs text-muted';
 
     const statsLine = document.createElement('p');
     statsLine.className = 'm-0 font-mono text-[0.8125rem] tabular-nums text-muted';
 
     const updateHeaderMeta = (): void => {
+      const resolvedSourceName = sourceName ?? 'document.md';
+      fileLabel.textContent = resolvedSourceName;
+      fileLabel.title = resolvedSourceName;
+
       const resolvedPdfName = buildMarkdownOutputFilename(
         outputStem.trim() || sourceName,
         'document',
         'pdf'
       );
-      fileLabel.textContent = resolvedPdfName;
-      fileLabel.title = resolvedPdfName;
+      outputLabel.textContent = `Output: ${resolvedPdfName}`;
+      outputLabel.title = resolvedPdfName;
 
       const stats = computeTextStats(markdownText);
       const parts = [
@@ -267,7 +276,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
     };
     updateHeaderMeta();
 
-    fileMeta.append(fileLabel, statsLine);
+    fileMeta.append(fileLabel, outputLabel, statsLine);
 
     const headerRight = document.createElement('div');
     headerRight.className = 'flex flex-wrap items-center gap-2';
