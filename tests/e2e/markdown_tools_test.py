@@ -280,6 +280,8 @@ def verify_markdown_to_pdf(browser: Browser, base_url: str, errors: list[str]) -
     expect(page.locator("[data-tool-dropzone]")).to_be_visible()
 
     page.locator("[data-tool-file-input]").set_input_files(str(MD_NOTES))
+    expect(page.locator("[data-md-pdf-source-name]")).to_have_text("sample-notes.md")
+    expect(page.locator("[data-md-pdf-output-name]")).to_have_text("Output: sample-notes.pdf")
     expect(page.locator('[data-pdf-preview-page="1"]')).to_contain_text("A4 (595 × 842 pt)")
     a4_ratio = page.evaluate(
         """() => {
@@ -336,6 +338,8 @@ def verify_markdown_to_pdf(browser: Browser, base_url: str, errors: list[str]) -
     filename_input = page.locator("[data-md-pdf-filename-input]")
     expect(filename_input).to_have_value("sample-notes")
     filename_input.fill("Quarterly Summary")
+    expect(page.locator("[data-md-pdf-output-name]")).to_have_text("Output: Quarterly Summary.pdf")
+    expect(page.locator("[data-md-pdf-source-name]")).to_have_text("sample-notes.md")
     page.locator("[data-md-pdf-submit]").click()
     expect(page.locator("[data-md-pdf-result]")).to_be_visible()
 
