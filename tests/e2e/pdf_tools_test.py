@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import zipfile
 from pathlib import Path
@@ -23,6 +24,7 @@ PDF_20 = FIXTURES / "sample-20page.pdf"
 PDF_ACADEMIC = FIXTURES / "sample-academic-nonlatin.pdf"
 PDF_ENCRYPTED = FIXTURES / "sample-encrypted.pdf"
 PDF_CORRUPT = FIXTURES / "corrupt-document.pdf"
+PDF_TEXTLESS = FIXTURES / "sample-textless.pdf"
 
 IMG_LANDSCAPE = FIXTURES / "sample-landscape.png"
 IMG_TRANSPARENT = FIXTURES / "sample-transparent.png"
@@ -75,6 +77,7 @@ def verify_homepage_and_pdf_handoff(browser: Browser, errors: list[str]) -> None
         "/split-pdf",
         "/reorder-pdf",
         "/pdf-to-images",
+        "/pdf-to-markdown",
         "/images-to-pdf",
     ):
         expect(page.locator(f'#pdf-tools a[href="{href}"]')).to_be_visible()
@@ -656,6 +659,94 @@ def assert_valid_file_thumbnails(page: Page, expected_count: int) -> None:
     )
 
 
+def verify_pdf_to_markdown(browser: Browser, errors: list[str], tmp_dir: Path) -> None:
+    context = browser.new_context(
+        viewport={"width": 1280, "height": 800}, accept_downloads=True
+    )
+    page = context.new_page()
+    attach_guards(page, errors)
+
+    page.goto(f"{BASE_URL}/pdf-to-markdown", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(PDF_3))
+    output = page.locator("[data-pdf-to-markdown-output-text]")
+    expect(output).to_be_visible()
+    expect(output).to_contain_text("## Page 1")
+    expect(output).to_contain_text("## Page 2")
+    expect(output).to_contain_text("## Page 3")
+    expect(page.locator("[data-result-summary]")).to_contain_text("3 pages")
+    expect(page.locator("[data-result-copy]")).to_be_visible()
+    assert_no_3d_stage(page)
+
+    # Clipboard failure is a persistent inline alert with a manual-copy hint.
+    page.evaluate(
+        """() => {
+          Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: () => Promise.reject(new Error('blocked')) }
+          });
+          document.execCommand = () => false;
+        }"""
+    )
+    page.locator("[data-result-copy]").click()
+    copy_error = page.locator("[data-result-copy-error]")
+    expect(copy_error).to_be_visible()
+    expect(copy_error).to_have_attribute("role", "alert")
+    expect(copy_error).to_contain_text("Select the output text and copy it manually")
+
+    with page.expect_download() as dl_info:
+        page.locator("[data-result-download]").click()
+    download = dl_info.value
+    assert download.suggested_filename == "sample-3page.md", download.suggested_filename
+    output_path = tmp_dir / download.suggested_filename
+    download.save_as(str(output_path))
+    markdown = output_path.read_text(encoding="utf-8")
+    assert "## Page 1" in markdown and "## Page 3" in markdown
+    assert len(markdown.strip()) > 0
+
+    # Editing again hands the generated Markdown to the existing Markdown Editor.
+    page.locator("[data-result-edit-again]").click()
+    page.wait_for_url("**/markdown-editor")
+    expect(page.locator("[data-md-editor-input]")).to_have_value(re.compile(r"## Page 1"))
+
+    # Long mobile output is internally scrollable so result actions stay close.
+    page.goto(f"{BASE_URL}/pdf-to-markdown", wait_until="networkidle")
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.locator("[data-tool-file-input]").set_input_files(str(PDF_20))
+    mobile_output = page.locator("[data-pdf-to-markdown-output-text]")
+    expect(mobile_output).to_be_visible()
+    dimensions = mobile_output.evaluate(
+        "el => ({ height: el.getBoundingClientRect().height, clientHeight: el.clientHeight, scrollHeight: el.scrollHeight })"
+    )
+    assert dimensions["height"] < 0.47 * 812, dimensions
+    assert dimensions["scrollHeight"] > dimensions["clientHeight"], dimensions
+
+    page.goto(f"{BASE_URL}/pdf-to-markdown", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(PDF_ENCRYPTED))
+    expect(page.locator('[data-inline-alert="error"]')).to_contain_text("password-protected")
+    expect(page.locator("[data-pdf-dropzone-selected-file]")).to_have_text(
+        "Selected file: sample-encrypted.pdf"
+    )
+    retry_button = page.locator("[data-pdf-dropzone-retry]")
+    expect(retry_button).to_have_text("Try this PDF again")
+    retry_button.click()
+    expect(page.locator('[data-inline-alert="error"]')).to_contain_text("password-protected")
+
+    page.goto(f"{BASE_URL}/pdf-to-markdown", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(PDF_CORRUPT))
+    expect(page.locator('[data-inline-alert="error"]')).to_contain_text("couldn't be read")
+
+    page.goto(f"{BASE_URL}/pdf-to-markdown", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(PDF_TEXTLESS))
+    expect(page.locator('[data-inline-alert="error"]')).to_contain_text(
+        "no selectable text"
+    )
+    expect(page.locator('[data-inline-alert="error"]')).to_contain_text(
+        "text recognition (OCR)"
+    )
+
+    context.close()
+
+
 def verify_images_to_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None:
     context = browser.new_context(
         viewport={"width": 1280, "height": 800}, accept_downloads=True
@@ -725,6 +816,7 @@ def verify_responsive_and_themes(browser: Browser, errors: list[str]) -> None:
         "/split-pdf",
         "/reorder-pdf",
         "/pdf-to-images",
+        "/pdf-to-markdown",
         "/images-to-pdf",
     )
     for width, height in ((375, 812), (768, 1024), (1280, 800)):
@@ -794,6 +886,7 @@ def main() -> None:
                 verify_split_pdf(browser, errors, tmp_dir)
                 verify_reorder_pdf(browser, errors, tmp_dir)
                 verify_pdf_to_images(browser, errors, tmp_dir)
+                verify_pdf_to_markdown(browser, errors, tmp_dir)
                 verify_images_to_pdf(browser, errors, tmp_dir)
                 verify_responsive_and_themes(browser, errors)
             finally:

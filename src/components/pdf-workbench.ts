@@ -11,13 +11,42 @@ export interface PdfDropzoneOptions {
   accept: string;
   multiple?: boolean;
   errorMessage?: string;
+  selectedFileName?: string;
+  retryLabel?: string;
+  onRetry?: () => void;
   onFiles: (files: File[]) => void;
 }
 
 export type PdfDropzoneHandle = ToolDropzoneHandle;
 
 export function createPdfDropzone(options: PdfDropzoneOptions): PdfDropzoneHandle {
-  return createToolDropzone(options);
+  const { selectedFileName, retryLabel, onRetry, ...toolOptions } = options;
+  const handle = createToolDropzone(toolOptions);
+  if (selectedFileName) {
+    const recovery = document.createElement('div');
+    recovery.className = 'mt-3 flex flex-col gap-2 sm:flex-row sm:items-center';
+
+    const selectedFile = document.createElement('p');
+    selectedFile.setAttribute('data-pdf-dropzone-selected-file', '');
+    selectedFile.className = 'm-0 min-w-0 break-words text-sm text-muted';
+    selectedFile.textContent = `Selected file: ${selectedFileName}`;
+    selectedFile.title = selectedFileName;
+    recovery.appendChild(selectedFile);
+
+    if (retryLabel && onRetry) {
+      const retryButton = document.createElement('button');
+      retryButton.type = 'button';
+      retryButton.setAttribute('data-pdf-dropzone-retry', '');
+      retryButton.className =
+        'inline-flex h-10 shrink-0 cursor-pointer items-center rounded-[10px] border border-solid border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
+      retryButton.textContent = retryLabel;
+      retryButton.addEventListener('click', onRetry);
+      recovery.appendChild(retryButton);
+    }
+
+    handle.element.appendChild(recovery);
+  }
+  return handle;
 }
 
 export interface PdfResultCardOptions {

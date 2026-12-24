@@ -23,6 +23,7 @@ const INDEXABLE_PAGES: readonly PageRouteSpec[] = [
   { file: 'split-pdf.html', route: '/split-pdf', isTool: true },
   { file: 'reorder-pdf.html', route: '/reorder-pdf', isTool: true },
   { file: 'pdf-to-images.html', route: '/pdf-to-images', isTool: true },
+  { file: 'pdf-to-markdown.html', route: '/pdf-to-markdown', isTool: true },
   { file: 'images-to-pdf.html', route: '/images-to-pdf', isTool: true },
   { file: 'markdown-to-pdf.html', route: '/markdown-to-pdf', isTool: true },
   { file: 'markdown-to-html.html', route: '/markdown-to-html', isTool: true },
@@ -94,7 +95,7 @@ test('robots.txt allows standard and AI search crawlers and declares canonical s
   assert.ok(robots.includes(`Sitemap: ${ORIGIN}/sitemap.xml`));
 });
 
-test('sitemap.xml contains exactly all 17 canonical URLs and excludes 404.html', () => {
+test('sitemap.xml contains exactly all 18 canonical URLs and excludes 404.html', () => {
   const sitemap = fs.readFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), 'utf8');
   const locs = Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g)).map((m) => m[1]?.trim());
   const expected = INDEXABLE_PAGES.map((p) => `${ORIGIN}${p.route}`);
@@ -151,7 +152,7 @@ test('404.html uses noindex, has a single h1, and is registered in vite.config.t
   assert.ok(viteConfig.includes("notFound: '404.html'"));
 });
 
-test('all 17 indexable HTML pages have unique titles, valid canonicals, OG/Twitter tags, JSON-LD graphs, and verbatim FAQ parity', () => {
+test('all 18 indexable HTML pages have unique titles, valid canonicals, OG/Twitter tags, JSON-LD graphs, and verbatim FAQ parity', () => {
   const seenTitles = new Set<string>();
   const seenDescriptions = new Set<string>();
 
@@ -226,11 +227,11 @@ test('all 17 indexable HTML pages have unique titles, valid canonicals, OG/Twitt
   }
 });
 
-test('index.html pre-renders all 13 tool links statically for non-JS search and AI crawlers', () => {
+test('index.html pre-renders all 14 tool links statically for non-JS search and AI crawlers', () => {
   const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
   const toolRoutes = INDEXABLE_PAGES.filter((p) => p.isTool).map((p) => p.route);
 
-  assert.equal(toolRoutes.length, 13);
+  assert.equal(toolRoutes.length, 14);
   for (const route of toolRoutes) {
     assert.ok(
       indexHtml.includes(`href="${route}"`),

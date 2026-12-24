@@ -85,7 +85,7 @@ function getAcceptForKind(kind: DroppedFileKind): string {
 
 function getMultiFileHelperText(kind: DroppedFileKind): string {
   if (kind === 'pdf') {
-    return 'Split, reorder, and PDF to Images work on one PDF at a time. Remove extra files to open them.';
+    return 'Split, reorder, PDF to Images, and PDF to Markdown work on one PDF at a time. Remove extra files to open them.';
   }
   if (kind === 'image') {
     return 'Crop, resize, convert, and compress edit one image at a time. Remove extra files to open them.';

@@ -162,6 +162,10 @@ software or creating an account.
 
   Images to PDF                                  Yes pdf-lib
 
+  PDF text to Markdown                           Yes PDF.js text-layer
+                                                     extraction; scanned
+                                                     pages need OCR
+
   PDF compression            Deferred / experimental Must be validated as
                                                      a separate
                                                      optimization pipeline
@@ -214,6 +218,10 @@ software or creating an account.
 
   HTML to Markdown                               Yes Convert `.html` files
                                                      into clean `.md`
+
+  PDF to Markdown                                Yes Export selectable PDF
+                                                     text as `.md` with
+                                                     page boundaries
   ------------------------------------------------------------------------
 
 **Markdown security & behavior requirements**
@@ -481,7 +489,7 @@ browser-specific behavior and should not block launch.
   Images --- deferred     AVIF, animated GIF,     Not promised in initial
                           SVG, TIFF               release
 
-  PDF                     PDF                     PDF, PNG, JPEG
+  PDF                     PDF                     PDF, PNG, JPEG, Markdown
   -----------------------------------------------------------------------
 
 Use file extension and MIME type as hints, not as proof. Validate that
