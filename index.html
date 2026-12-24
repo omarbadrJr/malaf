@@ -60,7 +60,6 @@
             "@type": "WebSite",
             "@id": "https://malaf.omarbadr.tech/#website",
             "name": "Malaf",
-            "alternateName": "ملف",
             "url": "https://malaf.omarbadr.tech/",
             "description": "Free, 100% client-side tools to crop, compress, resize, merge, split, and convert images, PDFs, and Markdown right in your browser.",
             "inLanguage": "en",
@@ -80,7 +79,6 @@
             "@type": "WebApplication",
             "@id": "https://malaf.omarbadr.tech/#app",
             "name": "Malaf",
-            "alternateName": "ملف",
             "url": "https://malaf.omarbadr.tech/",
             "description": "Free, 100% client-side browser utility for image editing, PDF manipulation, and Markdown/HTML conversion with zero file uploads and zero accounts.",
             "applicationCategory": "UtilitiesApplication",
@@ -293,7 +291,7 @@
 
         <h1
           data-anim="hero-title"
-          class="relative z-10 mx-auto max-w-[900px] font-display text-[clamp(2.8rem,7vw,5.25rem)] font-bold leading-[0.96] tracking-[-0.04em] text-ink text-balance"
+          class="relative z-10 mx-auto max-w-[16ch] font-display text-[clamp(2.8rem,7vw,5.25rem)] font-bold leading-[0.96] tracking-[-0.04em] text-ink text-balance"
         >
           <span data-anim="hero-line" data-anim-line="0" class="block">Edit images, PDFs,</span>
           <span data-anim="hero-line" data-anim-line="1" class="block">and Markdown</span>
@@ -323,11 +321,35 @@
           — no uploads, no accounts, no watermarks.
         </p>
 
-        <div
-          data-anim="hero-dropzone"
-          class="relative z-10 mx-auto mt-8 min-h-[328px] max-w-[780px] px-2 sm:mt-10 sm:min-h-[336px] sm:px-0"
-          data-homepage-dropzone
-        ></div>
+        <div class="relative mx-auto mt-8 max-w-[780px] sm:mt-10">
+          <!-- t3-style floating icon tiles framing the dropzone: absolute, pointer-events-none,
+               transform/opacity only on scroll, so no layout shift and the dropzone stays usable -->
+          <div aria-hidden="true" class="pointer-events-none absolute inset-0 z-0 select-none">
+            <div data-anim="dropzone-tile" data-tile="0" class="absolute -left-2 -top-7 flex h-11 w-11 -rotate-6 items-center justify-center rounded-[13px] border border-borderSubtle bg-imageBg text-image shadow-sm sm:-left-8 sm:h-14 sm:w-14 lg:-left-16 lg:h-16 lg:w-16 lg:rounded-[16px]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5 lg:h-7 lg:w-7"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4 3 2.5L16 12l3 3"/></svg>
+            </div>
+            <div data-anim="dropzone-tile" data-tile="1" class="absolute -left-3 top-[calc(50%-1.5rem)] hidden h-12 w-12 lg:top-[calc(50%-2.25rem)] rotate-3 items-center justify-center rounded-[14px] border border-borderSubtle bg-brandSoft text-brand shadow-sm sm:flex lg:-left-20 lg:h-[4.5rem] lg:w-[4.5rem] lg:rounded-[18px]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6 lg:h-8 lg:w-8"><path d="M7 3v13a2 2 0 0 0 2 2h12"/><path d="M3 7h13a2 2 0 0 1 2 2v12"/></svg>
+            </div>
+            <div data-anim="dropzone-tile" data-tile="2" class="absolute -bottom-6 -left-1 flex h-11 w-11 rotate-6 items-center justify-center rounded-[13px] border border-borderSubtle bg-markdownBg text-markdown shadow-sm sm:-left-7 sm:h-14 sm:w-14 lg:-left-14 lg:h-16 lg:w-16 lg:rounded-[16px]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5 lg:h-7 lg:w-7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15V9l3 3 3-3v6M16 9v6m0 0-2-2m2 2 2-2"/></svg>
+            </div>
+            <div data-anim="dropzone-tile" data-tile="3" class="absolute -right-2 -top-7 flex h-11 w-11 rotate-6 items-center justify-center rounded-[13px] border border-borderSubtle bg-pdfBg text-pdf shadow-sm sm:-right-8 sm:h-14 sm:w-14 lg:-right-16 lg:h-16 lg:w-16 lg:rounded-[16px]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5 lg:h-7 lg:w-7"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 17v-6h2.2a2 2 0 0 1 0 4H10"/></svg>
+            </div>
+            <div data-anim="dropzone-tile" data-tile="4" class="absolute -right-3 top-[calc(50%-1.5rem)] hidden h-12 w-12 lg:top-[calc(50%-2.25rem)] -rotate-3 items-center justify-center rounded-[14px] border border-borderSubtle bg-surface text-brand shadow-sm sm:flex lg:-right-20 lg:h-[4.5rem] lg:w-[4.5rem] lg:rounded-[18px]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6 lg:h-8 lg:w-8"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            </div>
+            <div data-anim="dropzone-tile" data-tile="5" class="absolute -bottom-6 -right-1 flex h-11 w-11 -rotate-6 items-center justify-center rounded-[13px] border border-borderSubtle bg-imageBg text-image shadow-sm sm:-right-7 sm:h-14 sm:w-14 lg:-right-14 lg:h-16 lg:w-16 lg:rounded-[16px]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5 lg:h-7 lg:w-7"><path d="M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5"/></svg>
+            </div>
+          </div>
+          <div
+            data-anim="hero-dropzone"
+            class="relative z-10 px-2 sm:px-0"
+            data-homepage-dropzone
+          ></div>
+        </div>
       </section>
 
       <!-- Pinned Scroll-Driven Workflow Storytelling Stage -->
@@ -347,7 +369,7 @@
           >
             <div
               data-anim="workflow-marquee"
-              class="absolute inset-x-0 top-1/2 h-[clamp(4rem,11vw,9rem)] -translate-y-1/2 overflow-hidden whitespace-nowrap font-display text-[clamp(4rem,11vw,9rem)] font-bold leading-none tracking-[-0.04em] text-ink opacity-[0.04]"
+              class="absolute inset-x-0 top-1/2 -translate-y-1/2 whitespace-nowrap font-display text-[clamp(4rem,11vw,9rem)] font-bold tracking-[-0.04em] text-ink opacity-[0.04]"
             >
               LOCAL · PRIVATE · INSTANT · ZERO UPLOADS · LOCAL · PRIVATE ·
             </div>

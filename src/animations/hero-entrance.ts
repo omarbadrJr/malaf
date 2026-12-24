@@ -54,6 +54,9 @@ export function initHeroEntrance(): () => void {
   const floatParallaxWrappers = Array.from(
     document.querySelectorAll<HTMLElement>('[data-anim="float-parallax"]'),
   );
+  const dropzoneTiles = Array.from(
+    document.querySelectorAll<HTMLElement>('[data-anim="dropzone-tile"]'),
+  );
 
   // Decorative-only cards (aria-hidden="true", pointer-events-none) may fade in
   if (floatAccents.length) utils.set(floatAccents, { opacity: 0, scale: 0.72, rotate: -8 });
@@ -300,6 +303,37 @@ export function initHeroEntrance(): () => void {
         }),
       );
     }
+
+    // t3-style zoom-through: tiles framing the dropzone scale up and drift
+    // outward past the edges, scrubbed to scroll (reverses on scroll up).
+    // Transform/opacity only, absolutely positioned: no layout shift.
+    const tileDrift = [
+      { x: -190, y: -150, from: -6, rotate: -22 },
+      { x: -260, y: -30, from: 3, rotate: 13 },
+      { x: -180, y: 130, from: 6, rotate: 24 },
+      { x: 190, y: -150, from: 6, rotate: 22 },
+      { x: 260, y: -30, from: -3, rotate: -13 },
+      { x: 180, y: 130, from: -6, rotate: -24 },
+    ];
+    dropzoneTiles.forEach((tile, idx) => {
+      const drift = tileDrift[idx % tileDrift.length] ?? { x: 0, y: -120, from: 0, rotate: 0 };
+      scrollAnims.push(
+        animate(tile, {
+          translateX: [0, drift.x * amp],
+          translateY: [0, drift.y * amp],
+          scale: [1, 1 + 1.35 * amp],
+          rotate: [drift.from, drift.rotate],
+          opacity: [1, 0.12],
+          ease: 'linear',
+          autoplay: onScroll({
+            target: heroSection,
+            enter: 'top top',
+            leave: 'bottom top',
+            sync: 0.45,
+          }),
+        }),
+      );
+    });
 
     const depths = [-85 * amp, 65 * amp, -105 * amp, 75 * amp];
     floatParallaxWrappers.forEach((wrapper, idx) => {
