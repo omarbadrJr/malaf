@@ -7,6 +7,7 @@ import re
 import socketserver
 import tempfile
 import threading
+import zlib
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -364,6 +365,101 @@ def verify_markdown_to_pdf(browser: Browser, base_url: str, errors: list[str]) -
     context.close()
 
 
+def _inflate_pdf_streams(raw: bytes) -> bytes:
+    parts = [raw]
+    for match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw, re.DOTALL):
+        chunk = match.group(1)
+        try:
+            parts.append(zlib.decompress(chunk))
+        except zlib.error:
+            continue
+    return b"\n".join(parts)
+
+
+def verify_markdown_to_pdf_issue71_features(
+    browser: Browser, base_url: str, errors: list[str]
+) -> None:
+    context = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
+    page = context.new_page()
+    attach_security_and_error_guards(page, errors)
+
+    page.goto(f"{base_url}/markdown-to-pdf", wait_until="networkidle")
+    page.locator("[data-markdown-paste-trigger]").click()
+
+    md_content = "\n\n".join(
+        [
+            "# Table of Contents",
+            "Jump to [Target Section](#target-section) or visit [Vite-File](https://vite-file.omarbadr.tech).",
+            "```\nproject/\n├── report.pdf\n└── code/\n```",
+            "![Diagram](./sample-landscape.png)",
+            "```mermaid\nflowchart LR\n  A[Start] --> B[End]\n```",
+            "## Target Section",
+            "End of document.",
+        ]
+    )
+
+    page.locator("[data-md-pdf-source]").fill(md_content)
+    page.locator("[data-md-pdf-local-images-input]").set_input_files(str(LANDSCAPE_PNG))
+    expect(page.locator("[data-md-pdf-local-image-chip]")).to_have_count(1)
+    expect(page.locator("[data-md-pdf-local-image-chip]")).to_contain_text("sample-landscape.png")
+
+    # Switch to Preview tab and wait for live preview to finish rendering Mermaid + local PNG
+    page.locator('[data-segment-value="preview"]').click()
+    expect(page.locator('[data-pdf-preview-page="1"] canvas')).to_be_visible(timeout=20000)
+    expect(page.locator("[data-md-pdf-preview-updating]")).to_be_hidden(timeout=20000)
+    preview_warn = page.locator('[data-md-pdf-preview] [data-inline-alert="warning"]')
+    if preview_warn.count() > 0:
+        warn_text = preview_warn.inner_text()
+        assert "External or unattached" not in warn_text, warn_text
+        assert "Mermaid" not in warn_text, warn_text
+
+    page.locator("[data-md-pdf-submit]").click()
+    expect(page.locator("[data-md-pdf-result]")).to_be_visible(timeout=20000)
+    result_warn = page.locator('[data-md-pdf-result] [data-inline-alert="warning"]')
+    if result_warn.count() > 0:
+        warn_text = result_warn.inner_text()
+        assert "External or unattached" not in warn_text, warn_text
+        assert "Mermaid" not in warn_text, warn_text
+
+    with page.expect_download() as dl_info:
+        page.locator("[data-result-download]").click()
+    dl = dl_info.value
+    with tempfile.TemporaryDirectory() as tmpdir:
+        out_path = Path(tmpdir) / dl.suggested_filename
+        dl.save_as(str(out_path))
+        raw = out_path.read_bytes()
+        assert raw.startswith(b"%PDF-"), "Expected valid PDF header"
+        searchable = _inflate_pdf_streams(raw)
+        assert b"/URI" in searchable, "Expected /URI link annotation in PDF"
+        assert b"https://vite-file.omarbadr.tech" in searchable, "Expected external URL in PDF"
+        assert b"/Dest" in searchable and b"/XYZ" in searchable, "Expected /Dest /XYZ anchor in PDF"
+        image_xobjects = len(re.findall(rb"/Subtype\s*/Image\b", searchable))
+        assert image_xobjects >= 2, f"Expected >= 2 embedded PDF images (local + Mermaid), got {image_xobjects}"
+
+    # Verify removing chip works cleanly and Start over resets attached images
+    page.locator("[data-result-edit-again]").click()
+    page.locator('[data-md-pdf-local-image-remove="sample-landscape.png"]').click()
+    expect(page.locator("[data-md-pdf-local-image-chip]")).to_have_count(0)
+    expect(page.locator("[data-md-pdf-preview-updating]")).to_be_hidden(timeout=20000)
+
+    # Re-attach then Start over -> clears attached images
+    page.locator("[data-md-pdf-local-images-input]").set_input_files(str(LANDSCAPE_PNG))
+    expect(page.locator("[data-md-pdf-local-image-chip]")).to_have_count(1)
+    page.locator("[data-md-pdf-submit]").click()
+    expect(page.locator("[data-md-pdf-result]")).to_be_visible(timeout=20000)
+    page.locator("[data-result-start-over]").click()
+    page.locator("[data-start-over-new-file]").click()
+    page.locator("[data-markdown-paste-trigger]").click()
+    expect(page.locator("[data-md-pdf-local-image-chip]")).to_have_count(0)
+
+    page.wait_for_timeout(1200)
+    blob_stats = page.evaluate("() => window.__blobStats")
+    assert blob_stats["created"] >= 1 and blob_stats["revoked"] >= blob_stats["created"], blob_stats
+    assert_clean_security_state(page, errors)
+
+    context.close()
+
+
 def verify_markdown_to_html(browser: Browser, base_url: str, errors: list[str]) -> None:
     context = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
     context.grant_permissions(["clipboard-read", "clipboard-write"])
@@ -457,6 +553,16 @@ def verify_markdown_editor(browser: Browser, base_url: str, errors: list[str]) -
     textarea.focus()
     page.locator('[data-md-fmt="heading"]').click()
     assert textarea.input_value().startswith("## ")
+
+    # Live Mermaid preview renders as PNG <img> with zero inline <svg>
+    textarea.fill("```mermaid\nflowchart LR\n  A[Start] --> B[End]\n```")
+    expect(preview.locator("img.md-mermaid-img")).to_be_visible(timeout=20000)
+    mermaid_src = preview.locator("img.md-mermaid-img").get_attribute("src") or ""
+    assert mermaid_src.startswith("data:image/png;base64,"), mermaid_src[:48]
+    assert preview.locator("svg").count() == 0, "Expected zero inline <svg> in sanitized preview"
+    assert_clean_security_state(page, errors)
+
+    textarea.fill("## Hello")
 
     with page.expect_download() as dl_info:
         page.locator("[data-md-editor-download]").click()
@@ -697,6 +803,7 @@ def main() -> None:
             try:
                 verify_homepage_handoff(browser, base_url, errors)
                 verify_markdown_to_pdf(browser, base_url, errors)
+                verify_markdown_to_pdf_issue71_features(browser, base_url, errors)
                 verify_markdown_to_html(browser, base_url, errors)
                 verify_markdown_editor(browser, base_url, errors)
                 verify_html_to_markdown(browser, base_url, errors)

@@ -300,10 +300,51 @@ export async function parseMarkdownToSanitizedHtml(
   return sanitizeHtmlToString(rawHtml, mode);
 }
 
+function isCurrentDocumentDark(): boolean {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return false;
+  }
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'dark') return true;
+  if (attr === 'light') return false;
+  return Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+}
+
 export async function renderMarkdownPreview(
   markdown: string,
   container: HTMLElement
 ): Promise<void> {
   const fragment = await parseMarkdownToSanitizedFragment(markdown, 'preview');
   container.replaceChildren(fragment);
+
+  const mermaidCodeNodes = Array.from(
+    container.querySelectorAll<HTMLElement>('pre > code.language-mermaid')
+  );
+  if (mermaidCodeNodes.length === 0) return;
+
+  const { renderMermaidToPng } = await import('./mermaid-renderer.ts');
+  const dark = isCurrentDocumentDark();
+
+  for (const codeEl of mermaidCodeNodes) {
+    if (!codeEl.isConnected) continue;
+    const source = codeEl.textContent ?? '';
+    const rendered = await renderMermaidToPng(source, dark);
+    if (!rendered || !codeEl.isConnected) continue;
+
+    const preEl = codeEl.parentElement;
+    if (!preEl || preEl.tagName.toLowerCase() !== 'pre' || !preEl.isConnected) continue;
+
+    const figure = document.createElement('figure');
+    figure.className = 'md-mermaid-figure';
+
+    const img = document.createElement('img');
+    img.className = 'md-mermaid-img';
+    img.src = rendered.dataUrl;
+    img.alt = 'Mermaid diagram';
+    img.width = Math.max(1, Math.round(rendered.width));
+    img.height = Math.max(1, Math.round(rendered.height));
+
+    figure.appendChild(img);
+    preEl.replaceWith(figure);
+  }
 }

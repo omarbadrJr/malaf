@@ -21,7 +21,7 @@
 | **Image Processing** | HTML5 Canvas API + `createImageBitmap` | Crop, resize, rotate, flip, JPEG/PNG/WebP conversion, and lossy quality control |
 | **PDF Editing** | `pdf-lib` *(fallback: `@cantoo/pdf-lib`)* | Merge, split, reorder, rotate, delete pages, and images-to-PDF |
 | **PDF Rendering** | `pdfjs-dist` (PDF.js) + self-hosted assets | Page previews, thumbnails, PDF-to-image export, with local worker, `cmaps/`, and `standard_fonts/` |
-| **Markdown Processing** | Client-side Markdown parser + HTML sanitizer *(lazy-loaded on Markdown routes)* | Markdown to PDF, Markdown to HTML, live Markdown editor/preview, and HTML to Markdown (strictly sanitized against XSS) |
+| **Markdown Processing** | Client-side Markdown parser + HTML sanitizer + optional lazy-loaded Mermaid renderer *(lazy-loaded on Markdown routes)* | Markdown to PDF, Markdown to HTML, live Markdown editor/preview, HTML to Markdown, and Mermaid diagram rendering (strictly sanitized against XSS) |
 | **ZIP Packaging** | `fflate` (~8 KB gzipped, zero deps) | Client-side ZIP bundling for multi-file PDF/image exports |
 | **Hosting & CDN** | Cloudflare Pages | Static hosting, GitHub auto-deployments, preview branches, custom domain (`vite-file.omarbadr.tech`) |
 
@@ -79,3 +79,8 @@ Before introducing **any** new library, build tool, framework, or infrastructure
   1. **Why necessary:** Spec-compliant CommonMark/GFM parsing (`marked`), strict XSS-safe HTML sanitization (`dompurify`) before DOM preview mounting or export, and structured HTML-to-Markdown conversion (`turndown`) across `/markdown-to-pdf`, `/markdown-to-html`, `/markdown-editor`, and `/html-to-markdown`.
   2. **Why Vanilla TS + Browser APIs cannot solve it cleanly:** Hand-rolling CommonMark/GFM block/inline parsing, mutation-XSS-resistant HTML sanitization, and nested HTML-to-Markdown serialization in regex/DOM helpers is fragile and creates XSS risk on untrusted inputs.
   3. **Impact:** Strictly lazy-loaded via dynamic `import(...)` on Markdown tool routes only (`src/operations/markdown/markdown-engine.ts`), adding `0` bytes to the homepage, image, and PDF initial shells (`≤ 500 KB` gzipped). `turndown` excludes `@mixmark-io/domino` in browser builds via its `package.json` `browser` map, keeping Vite browser bundles minimal and CSP-compliant with zero network requests.
+
+- **`mermaid`:**
+  1. **Why necessary:** Renders fenced ```` ```mermaid ```` diagram blocks locally in `/markdown-to-pdf` (and sanitized live previews) instead of printing raw Mermaid syntax as plain code text.
+  2. **Why Vanilla TS + Browser APIs cannot solve it cleanly:** Parsing Mermaid's multi-diagram grammar and performing automatic graph layout (node measurement, rank assignment, edge routing) is disproportionate and error-prone to hand-roll in Vanilla TS.
+  3. **Impact:** Strictly lazy-loaded via dynamic `import('mermaid')` inside `src/operations/markdown/mermaid-renderer.ts` only when a `mermaid` block is encountered — adding `0` bytes to the homepage initial shell (`≤ 500 KB` gzipped) and `0` bytes to Markdown files without Mermaid blocks. Runs with `securityLevel: 'strict'` and `suppressErrorRendering: true` (Mermaid 13 core renders pure SVG text labels only with zero `<foreignObject>`, and the removed `htmlLabels` key is omitted), rasterizing SVG locally to 2× PNG via `Blob` → `<img>` → `<canvas>` while keeping `DOMPurify` `FORBID_TAGS: ['svg']` and `public/_headers` strict zero-network CSP untouched.

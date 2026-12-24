@@ -6,6 +6,7 @@ import {
   buildMarkdownOutputFilename,
   buildStandaloneHtmlDocument,
   computeTextStats,
+  createHeadingSlugger,
   escapeHtml,
   extractDocumentTitle,
   isDarkHexColor,
@@ -16,7 +17,9 @@ import {
   normalizeHexColor,
   parseHexColorToRgb,
   readTextFileSafely,
+  resolveLocalImageDataUrl,
   sanitizeTextForWinAnsi,
+  slugifyHeading,
   validateHtmlFile,
   validateMarkdownFile,
 } from '../../src/operations/markdown/markdown-utils.ts';
@@ -128,4 +131,71 @@ test('normalizeHexColor, parseHexColorToRgb, isDarkHexColor, and filename saniti
     buildMarkdownOutputFilename('Quarterly/Report:2026?.md', 'document', 'pdf'),
     'Quarterly_Report_2026_.pdf'
   );
+});
+
+test('sanitizeTextForWinAnsi maps box-drawing tree glyphs 1:1 and preserves WinAnsi middle dot', () => {
+  assert.equal(isWinAnsiCodePoint(0x00b7), true);
+  assert.equal(sanitizeTextForWinAnsi('a · b').substitutedCount, 0);
+
+  const treeLines = [
+    'project/',
+    '├── report.pdf',
+    '│   ├── summary.md',
+    '│   └── notes.txt',
+    '└── code/',
+  ];
+  const converted = treeLines.map((line) => sanitizeTextForWinAnsi(line));
+  assert.deepEqual(
+    converted.map((r) => r.text),
+    [
+      'project/',
+      '|-- report.pdf',
+      '|   |-- summary.md',
+      '|   +-- notes.txt',
+      '+-- code/',
+    ]
+  );
+  for (let i = 0; i < treeLines.length; i += 1) {
+    assert.equal(converted[i]?.text.length, treeLines[i]?.length);
+  }
+  assert.equal(
+    sanitizeTextForWinAnsi('━═┃║┣╠┼╋╬┗╚┌┏╔┐┓╗┘┛╝┬┳╦┴┻╩┤┫╣').text,
+    '--|||||||++++++++++++++++++++'
+  );
+});
+
+test('slugifyHeading and createHeadingSlugger match GitHub-style anchors and deduplicate', () => {
+  assert.equal(slugifyHeading('Key Features & API!'), 'key-features-api');
+  assert.equal(slugifyHeading('  Hello   World -- 2026  '), 'hello-world----2026');
+  assert.equal(slugifyHeading('***'), '');
+
+  const slug = createHeadingSlugger();
+  assert.equal(slug('Setup'), 'setup');
+  assert.equal(slug('Setup'), 'setup-1');
+  assert.equal(slug('Setup'), 'setup-2');
+  assert.equal(slug('***'), 'section');
+  assert.equal(slug('***'), 'section-1');
+});
+
+test('resolveLocalImageDataUrl matches relative paths and basenames while rejecting external URLs', () => {
+  const pngA =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const pngB =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  const localImages = {
+    'assets/diagram.png': pngA,
+    'photo.jpg': pngB,
+    'unsafe.png': 'https://example.com/nope.png',
+  };
+
+  assert.equal(resolveLocalImageDataUrl('./assets/diagram.png', localImages), pngA);
+  assert.equal(resolveLocalImageDataUrl('/assets/diagram.png?v=1#top', localImages), pngA);
+  assert.equal(resolveLocalImageDataUrl('./diagram.png', localImages), pngA);
+  assert.equal(resolveLocalImageDataUrl('nested/dir/photo.jpg', localImages), pngB);
+  assert.equal(resolveLocalImageDataUrl('https://example.com/diagram.png', localImages), null);
+  assert.equal(resolveLocalImageDataUrl('//example.com/diagram.png', localImages), null);
+  assert.equal(resolveLocalImageDataUrl('data:image/png;base64,AAAA', localImages), null);
+  assert.equal(resolveLocalImageDataUrl('./unsafe.png', localImages), null);
+  assert.equal(resolveLocalImageDataUrl('./missing.png', localImages), null);
 });

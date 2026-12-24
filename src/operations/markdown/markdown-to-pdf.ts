@@ -1,5 +1,5 @@
 import type { Token, Tokens } from 'marked';
-import type { PDFFont, PDFImage, PDFPage } from 'pdf-lib';
+import type { PDFDict, PDFFont, PDFImage, PDFPage } from 'pdf-lib';
 import { assertNotAborted } from '../image/shared.ts';
 import {
   createEmptyPdfDocument,
@@ -21,11 +21,16 @@ import type {
 import {
   buildMarkdownOutputFilename,
   computeTextStats,
+  createHeadingSlugger,
   extractDocumentTitle,
   isDarkHexColor,
+  isSafeLinkUrl,
+  isSafePreviewImageUrl,
   normalizeHexColor,
   parseHexColorToRgb,
+  resolveLocalImageDataUrl,
   sanitizeTextForWinAnsi,
+  slugifyHeading,
 } from './markdown-utils.ts';
 
 interface InlineStyle {
@@ -34,6 +39,7 @@ interface InlineStyle {
   code?: boolean;
   strike?: boolean;
   link?: boolean;
+  href?: string;
 }
 
 const PAGE_DIMENSIONS: Readonly<
@@ -66,7 +72,8 @@ function mergeSpans(spans: PdfInlineSpan[]): PdfInlineSpan[] {
       Boolean(prev.italic) === Boolean(span.italic) &&
       Boolean(prev.code) === Boolean(span.code) &&
       Boolean(prev.strike) === Boolean(span.strike) &&
-      Boolean(prev.link) === Boolean(span.link)
+      Boolean(prev.link) === Boolean(span.link) &&
+      prev.href === span.href
     ) {
       prev.text += span.text;
     } else {
@@ -120,7 +127,13 @@ function collectDomInlineSpans(
   if (tag === 'em' || tag === 'i') nextStyle.italic = true;
   if (tag === 'code') nextStyle.code = true;
   if (tag === 'del' || tag === 's') nextStyle.strike = true;
-  if (tag === 'a') nextStyle.link = true;
+  if (tag === 'a') {
+    const rawHref = (node.getAttribute('href') ?? '').trim();
+    if (rawHref && isSafeLinkUrl(rawHref)) {
+      nextStyle.link = true;
+      nextStyle.href = rawHref;
+    }
+  }
 
   for (const child of Array.from(node.childNodes)) {
     collectDomInlineSpans(child, nextStyle, out);
@@ -211,8 +224,50 @@ function extractTableFromDom(tableEl: Element): PdfBlock {
   return { kind: 'table', headers, rows };
 }
 
+function isEmbeddableLocalImageSrc(
+  src: string,
+  localImages?: Readonly<Record<string, string>>
+): boolean {
+  return isSafePreviewImageUrl(src) || resolveLocalImageDataUrl(src, localImages) !== null;
+}
+
+function extractStandaloneDomImage(
+  el: Element
+): { alt: string; src: string; href?: string } | null {
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'img') {
+    return {
+      alt: (el.getAttribute('alt') ?? '').trim(),
+      src: (el.getAttribute('src') ?? '').trim(),
+    };
+  }
+  if (tag === 'a') {
+    const meaningfulChildren = Array.from(el.childNodes).filter((node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        return Boolean((node.textContent ?? '').trim());
+      }
+      return node instanceof Element;
+    });
+    if (
+      meaningfulChildren.length === 1 &&
+      meaningfulChildren[0] instanceof Element &&
+      meaningfulChildren[0].tagName.toLowerCase() === 'img'
+    ) {
+      const img = meaningfulChildren[0];
+      const rawHref = (el.getAttribute('href') ?? '').trim();
+      return {
+        alt: (img.getAttribute('alt') ?? '').trim(),
+        src: (img.getAttribute('src') ?? '').trim(),
+        ...(rawHref && isSafeLinkUrl(rawHref) ? { href: rawHref } : {}),
+      };
+    }
+  }
+  return null;
+}
+
 export function sanitizedFragmentToPdfBlocks(
-  fragment: DocumentFragment
+  fragment: DocumentFragment,
+  localImages?: Readonly<Record<string, string>>
 ): PdfBlock[] {
   const blocks: PdfBlock[] = [];
 
@@ -254,23 +309,40 @@ export function sanitizedFragmentToPdfBlocks(
 
       if (tag === 'p') {
         flushInline();
-        const childEls = Array.from(child.children);
-        if (childEls.length === 1 && childEls[0]?.tagName.toLowerCase() === 'img') {
-          const img = childEls[0];
-          blocks.push({
-            kind: 'image',
-            alt: (img.getAttribute('alt') ?? '').trim(),
-            src: (img.getAttribute('src') ?? '').trim(),
-          });
-          continue;
+        const meaningful = Array.from(child.childNodes).filter((node) => {
+          if (node.nodeType === Node.TEXT_NODE) {
+            return Boolean((node.textContent ?? '').trim());
+          }
+          return node instanceof Element;
+        });
+        if (meaningful.length === 1 && meaningful[0] instanceof Element) {
+          const singleImg = extractStandaloneDomImage(meaningful[0]);
+          if (singleImg) {
+            blocks.push({ kind: 'image', ...singleImg });
+            continue;
+          }
         }
-        const spans: PdfInlineSpan[] = [];
-        collectDomInlineSpans(child, {}, spans);
-        const merged = mergeSpans(spans);
-        if (merged[0]) merged[0].text = merged[0].text.trimStart();
-        if (merged.length > 0) {
-          blocks.push({ kind: 'paragraph', spans: merged });
+        const pendingSpans: PdfInlineSpan[] = [];
+        const flushParagraphSpans = (): void => {
+          const merged = mergeSpans(pendingSpans);
+          if (merged.some((s) => s.text.trim().length > 0)) {
+            if (merged[0]) merged[0].text = merged[0].text.trimStart();
+            blocks.push({ kind: 'paragraph', spans: merged });
+          }
+          pendingSpans.length = 0;
+        };
+        for (const pChild of Array.from(child.childNodes)) {
+          if (pChild instanceof Element) {
+            const candidate = extractStandaloneDomImage(pChild);
+            if (candidate && isEmbeddableLocalImageSrc(candidate.src, localImages)) {
+              flushParagraphSpans();
+              blocks.push({ kind: 'image', ...candidate });
+              continue;
+            }
+          }
+          collectDomInlineSpans(pChild, {}, pendingSpans);
         }
+        flushParagraphSpans();
         continue;
       }
 
@@ -398,13 +470,16 @@ function collectTokenInlineSpans(
           out
         );
         break;
-      case 'link':
-        collectTokenInlineSpans(
-          (token as Tokens.Link).tokens,
-          { ...style, link: true },
-          out
-        );
+      case 'link': {
+        const linkTok = token as Tokens.Link;
+        const rawHref = (linkTok.href ?? '').trim();
+        const linkStyle: InlineStyle =
+          rawHref && isSafeLinkUrl(rawHref)
+            ? { ...style, link: true, href: rawHref }
+            : style;
+        collectTokenInlineSpans(linkTok.tokens, linkStyle, out);
         break;
+      }
       case 'image': {
         const imgTok = token as Tokens.Image;
         out.push({
@@ -458,7 +533,35 @@ function tokenListToItems(listTok: Tokens.List): PdfListItemBlock[] {
   });
 }
 
-export function markdownTokensToPdfBlocks(tokens: readonly Token[]): PdfBlock[] {
+function extractStandaloneTokenImage(
+  token: Token
+): { alt: string; src: string; href?: string } | null {
+  if (token.type === 'image') {
+    const img = token as Tokens.Image;
+    return { alt: img.text, src: img.href };
+  }
+  if (token.type === 'link') {
+    const linkTok = token as Tokens.Link;
+    const meaningful = linkTok.tokens.filter(
+      (t) => !(t.type === 'text' && !(t as Tokens.Text).text.trim())
+    );
+    if (meaningful.length === 1 && meaningful[0]?.type === 'image') {
+      const img = meaningful[0] as Tokens.Image;
+      const rawHref = (linkTok.href ?? '').trim();
+      return {
+        alt: img.text,
+        src: img.href,
+        ...(rawHref && isSafeLinkUrl(rawHref) ? { href: rawHref } : {}),
+      };
+    }
+  }
+  return null;
+}
+
+export function markdownTokensToPdfBlocks(
+  tokens: readonly Token[],
+  localImages?: Readonly<Record<string, string>>
+): PdfBlock[] {
   const blocks: PdfBlock[] = [];
 
   for (const token of tokens) {
@@ -473,17 +576,35 @@ export function markdownTokensToPdfBlocks(tokens: readonly Token[]): PdfBlock[] 
       }
       case 'paragraph': {
         const p = token as Tokens.Paragraph;
-        if (p.tokens.length === 1 && p.tokens[0]?.type === 'image') {
-          const img = p.tokens[0] as Tokens.Image;
-          blocks.push({ kind: 'image', alt: img.text, src: img.href });
-          break;
+        const meaningful = p.tokens.filter(
+          (t) => !(t.type === 'text' && !(t as Tokens.Text).text.trim())
+        );
+        if (meaningful.length === 1 && meaningful[0]) {
+          const singleImg = extractStandaloneTokenImage(meaningful[0]);
+          if (singleImg) {
+            blocks.push({ kind: 'image', ...singleImg });
+            break;
+          }
         }
-        const spans: PdfInlineSpan[] = [];
-        collectTokenInlineSpans(p.tokens, {}, spans);
-        const merged = mergeSpans(spans);
-        if (merged.length > 0) {
-          blocks.push({ kind: 'paragraph', spans: merged });
+        const pendingSpans: PdfInlineSpan[] = [];
+        const flushParagraphSpans = (): void => {
+          const merged = mergeSpans(pendingSpans);
+          if (merged.some((s) => s.text.trim().length > 0)) {
+            if (merged[0]) merged[0].text = merged[0].text.trimStart();
+            blocks.push({ kind: 'paragraph', spans: merged });
+          }
+          pendingSpans.length = 0;
+        };
+        for (const pTok of p.tokens) {
+          const candidate = extractStandaloneTokenImage(pTok);
+          if (candidate && isEmbeddableLocalImageSrc(candidate.src, localImages)) {
+            flushParagraphSpans();
+            blocks.push({ kind: 'image', ...candidate });
+            continue;
+          }
+          collectTokenInlineSpans([pTok], {}, pendingSpans);
         }
+        flushParagraphSpans();
         break;
       }
       case 'code': {
@@ -567,6 +688,7 @@ interface PositionedPiece {
   width: number;
   code: boolean;
   link: boolean;
+  href?: string;
   strike: boolean;
 }
 
@@ -613,17 +735,64 @@ function decodeBase64Bytes(base64: string): Uint8Array {
   return Uint8Array.from(out);
 }
 
+async function convertImageDataUrlToPngBytes(
+  dataUrl: string
+): Promise<Uint8Array | null> {
+  if (
+    typeof document === 'undefined' ||
+    typeof Image === 'undefined'
+  ) {
+    return null;
+  }
+
+  return new Promise<Uint8Array | null>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      try {
+        const rawW = Math.max(1, img.naturalWidth || img.width || 1);
+        const rawH = Math.max(1, img.naturalHeight || img.height || 1);
+        const maxArea = 16_000_000;
+        const areaScale = rawW * rawH > maxArea ? Math.sqrt(maxArea / (rawW * rawH)) : 1;
+        canvas.width = Math.max(1, Math.round(rawW * areaScale));
+        canvas.height = Math.max(1, Math.round(rawH * areaScale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const pngDataUrl = canvas.toDataURL('image/png');
+        const prefix = 'data:image/png;base64,';
+        if (!pngDataUrl.startsWith(prefix)) {
+          resolve(null);
+          return;
+        }
+        resolve(decodeBase64Bytes(pngDataUrl.slice(prefix.length)));
+      } catch {
+        resolve(null);
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
 export async function renderPdfBlocksToPdf(
   blocks: readonly PdfBlock[],
   options: MarkdownToPdfOptions,
   ctx: OperationContext,
   resolvedTitle: string,
   sourceName?: string,
-  inputBytes = 0
+  inputBytes = 0,
+  localImages?: Readonly<Record<string, string>>
 ): Promise<MarkdownToPdfResult> {
   assertNotAborted(ctx.signal);
 
-  const { StandardFonts, rgb } = await import('pdf-lib');
+  const { PDFArray, PDFName, PDFString, StandardFonts, rgb } = await import('pdf-lib');
   const bgHex = normalizeHexColor(options.backgroundColor);
   const bgCoords = parseHexColorToRgb(bgHex);
   const isDarkBg = isDarkHexColor(bgHex);
@@ -682,6 +851,36 @@ export async function renderPdfBlocksToPdf(
 
   let substitutedGlyphCount = 0;
   let skippedExternalImageCount = 0;
+  let mermaidFallbackCount = 0;
+
+  const headingDestinations = new Map<string, { page: PDFPage; y: number }>();
+  const nextHeadingSlug = createHeadingSlugger();
+  const recordedLinks: Array<{
+    page: PDFPage;
+    rect: [number, number, number, number];
+    href: string;
+  }> = [];
+
+  const recordLinkBox = (
+    page: PDFPage,
+    rect: [number, number, number, number],
+    href: string
+  ): void => {
+    const [x1, y1, x2, y2] = rect;
+    if (!(x2 > x1) || !(y2 > y1)) return;
+    const prev = recordedLinks[recordedLinks.length - 1];
+    if (
+      prev &&
+      prev.page === page &&
+      prev.href === href &&
+      Math.abs(prev.rect[1] - y1) < 2 &&
+      Math.abs(prev.rect[2] - x1) < 1.5
+    ) {
+      prev.rect = [prev.rect[0], Math.min(prev.rect[1], y1), Math.max(prev.rect[2], x2), Math.max(prev.rect[3], y2)];
+      return;
+    }
+    recordedLinks.push({ page, rect: [x1, y1, x2, y2], href });
+  };
 
   const cleanWinAnsi = (raw: string): string => {
     const res = sanitizeTextForWinAnsi(raw);
@@ -752,6 +951,7 @@ export async function renderPdfBlocksToPdf(
         last.size === piece.size &&
         last.code === piece.code &&
         last.link === piece.link &&
+        last.href === piece.href &&
         last.strike === piece.strike
       ) {
         last.text += piece.text;
@@ -790,6 +990,7 @@ export async function renderPdfBlocksToPdf(
                 width: chW,
                 code: Boolean(span.code),
                 link: Boolean(span.link),
+                href: span.href,
                 strike: Boolean(span.strike),
               });
             }
@@ -801,6 +1002,7 @@ export async function renderPdfBlocksToPdf(
               width: tokWidth,
               code: Boolean(span.code),
               link: Boolean(span.link),
+              href: span.href,
               strike: Boolean(span.strike),
             });
           }
@@ -846,6 +1048,18 @@ export async function renderPdfBlocksToPdf(
           thickness: 0.6,
           color: INK_BRAND,
         });
+      }
+      if (piece.href && piece.text.trim()) {
+        recordLinkBox(
+          currentPage,
+          [
+            x,
+            baselineY - piece.size * 0.25,
+            x + piece.width,
+            baselineY + piece.size * 0.95,
+          ],
+          piece.href
+        );
       }
       if (piece.strike && piece.text.trim()) {
         currentPage.drawLine({
@@ -922,6 +1136,15 @@ export async function renderPdfBlocksToPdf(
         ensureHeight(topSpace + lines.length * lineHeight + 24);
         cursorY -= topSpace;
 
+        const headingText = block.spans.map((s) => s.text).join('');
+        const slug = nextHeadingSlug(headingText);
+        const destY = Math.min(pageDims.height, cursorY + 8);
+        headingDestinations.set(slug, { page: currentPage, y: destY });
+        const collapsedSlug = slug.replace(/-+/g, '-');
+        if (!headingDestinations.has(collapsedSlug)) {
+          headingDestinations.set(collapsedSlug, { page: currentPage, y: destY });
+        }
+
         for (const line of lines) {
           const baselineY = cursorY - size;
           drawWrappedLine(line, margin, baselineY);
@@ -974,6 +1197,41 @@ export async function renderPdfBlocksToPdf(
       }
 
       case 'code': {
+        if (block.language.trim().toLowerCase() === 'mermaid') {
+          const { renderMermaidToPng } = await import('./mermaid-renderer.ts');
+          const rendered = await renderMermaidToPng(block.text, isDarkBg);
+          if (rendered) {
+            const prefix = 'data:image/png;base64,';
+            if (rendered.dataUrl.startsWith(prefix)) {
+              try {
+                const embedded = await doc.embedPng(
+                  decodeBase64Bytes(rendered.dataUrl.slice(prefix.length))
+                );
+                const maxImgH = pageDims.height - margin * 2 - 40;
+                const scale = Math.min(
+                  1,
+                  contentWidth / Math.max(1, rendered.width),
+                  maxImgH / Math.max(1, rendered.height)
+                );
+                const drawW = rendered.width * scale;
+                const drawH = rendered.height * scale;
+                ensureHeight(drawH + 8);
+                currentPage.drawImage(embedded, {
+                  x: margin + Math.max(0, (contentWidth - drawW) / 2),
+                  y: cursorY - drawH,
+                  width: drawW,
+                  height: drawH,
+                });
+                cursorY -= drawH + baseFontSize * 0.7;
+                break;
+              } catch {
+                // Fall through to code block rendering if PNG embedding fails
+              }
+            }
+          }
+          mermaidFallbackCount += 1;
+        }
+
         const codeSize = Math.max(8, baseFontSize * 0.86);
         const lineHeight = codeSize * 1.42;
         const padding = 8;
@@ -1114,8 +1372,12 @@ export async function renderPdfBlocksToPdf(
       }
 
       case 'image': {
-        const pngMatch = block.src.match(/^data:image\/png;base64,([a-z0-9+/=\s]+)$/i);
-        const jpgMatch = block.src.match(/^data:image\/(?:jpeg|jpg);base64,([a-z0-9+/=\s]+)$/i);
+        const resolvedSrc = isSafePreviewImageUrl(block.src)
+          ? block.src.trim()
+          : (resolveLocalImageDataUrl(block.src, localImages) ?? '');
+        const pngMatch = resolvedSrc.match(/^data:image\/png;base64,([a-z0-9+/=\s]+)$/i);
+        const jpgMatch = resolvedSrc.match(/^data:image\/(?:jpeg|jpg);base64,([a-z0-9+/=\s]+)$/i);
+        const webpOrGifMatch = resolvedSrc.match(/^data:image\/(?:webp|gif);base64,([a-z0-9+/=\s]+)$/i);
         let embedded: PDFImage | null = null;
 
         try {
@@ -1123,6 +1385,11 @@ export async function renderPdfBlocksToPdf(
             embedded = await doc.embedPng(decodeBase64Bytes(pngMatch[1]));
           } else if (jpgMatch?.[1]) {
             embedded = await doc.embedJpg(decodeBase64Bytes(jpgMatch[1]));
+          } else if (webpOrGifMatch) {
+            const pngBytes = await convertImageDataUrlToPngBytes(resolvedSrc);
+            if (pngBytes) {
+              embedded = await doc.embedPng(pngBytes);
+            }
           }
         } catch {
           embedded = null;
@@ -1138,12 +1405,17 @@ export async function renderPdfBlocksToPdf(
           const drawW = embedded.width * scale;
           const drawH = embedded.height * scale;
           ensureHeight(drawH + 8);
+          const imgX = margin;
+          const imgY = cursorY - drawH;
           currentPage.drawImage(embedded, {
-            x: margin,
-            y: cursorY - drawH,
+            x: imgX,
+            y: imgY,
             width: drawW,
             height: drawH,
           });
+          if (block.href && isSafeLinkUrl(block.href)) {
+            recordLinkBox(currentPage, [imgX, imgY, imgX + drawW, imgY + drawH], block.href);
+          }
           cursorY -= drawH + baseFontSize * 0.7;
         } else {
           skippedExternalImageCount += 1;
@@ -1151,7 +1423,11 @@ export async function renderPdfBlocksToPdf(
             block.alt ? `[External image skipped in offline PDF export: ${block.alt}]` : '[External image skipped in offline PDF export]'
           );
           const lineHeight = baseFontSize * 1.4;
-          const lines = wrapSpans([{ text: placeholder, italic: true }], baseFontSize * 0.92, contentWidth - 16);
+          const placeholderSpan: PdfInlineSpan =
+            block.href && isSafeLinkUrl(block.href)
+              ? { text: placeholder, italic: true, link: true, href: block.href }
+              : { text: placeholder, italic: true };
+          const lines = wrapSpans([placeholderSpan], baseFontSize * 0.92, contentWidth - 16);
           const boxHeight = lines.length * lineHeight + 12;
           ensureHeight(boxHeight);
           currentPage.drawRectangle({
@@ -1188,6 +1464,76 @@ export async function renderPdfBlocksToPdf(
     }
   }
 
+  const attachAnnot = (page: PDFPage, annotDict: PDFDict): void => {
+    const annotRef = doc.context.register(annotDict);
+    const annotsKey = PDFName.of('Annots');
+    const existing = page.node.lookupMaybe(annotsKey, PDFArray);
+    if (existing) {
+      existing.push(annotRef);
+    } else {
+      page.node.set(annotsKey, doc.context.obj([annotRef]));
+    }
+  };
+
+  for (const link of recordedLinks) {
+    const rectRounded = link.rect.map((v) => Math.round(v * 100) / 100);
+    if (/^(?:https?:|mailto:|tel:)/i.test(link.href)) {
+      const actionDict = doc.context.obj({
+        Type: PDFName.of('Action'),
+        S: PDFName.of('URI'),
+        URI: PDFString.of(link.href),
+      });
+      const annotDict = doc.context.obj({
+        Type: PDFName.of('Annot'),
+        Subtype: PDFName.of('Link'),
+        Rect: rectRounded,
+        Border: [0, 0, 0],
+        A: actionDict,
+      });
+      attachAnnot(link.page, annotDict);
+      continue;
+    }
+
+    if (link.href.startsWith('#')) {
+      const rawFragment = link.href.slice(1).trim();
+      let decoded = rawFragment;
+      try {
+        decoded = decodeURIComponent(rawFragment);
+      } catch {
+        decoded = rawFragment;
+      }
+      const candidates = [
+        decoded.toLowerCase(),
+        rawFragment.toLowerCase(),
+        slugifyHeading(decoded),
+        slugifyHeading(decoded).replace(/-+/g, '-'),
+      ];
+      let target: { page: PDFPage; y: number } | undefined;
+      for (const key of candidates) {
+        if (!key) continue;
+        target = headingDestinations.get(key);
+        if (target) break;
+      }
+      if (!target) continue;
+
+      const destArray = doc.context.obj([
+        target.page.ref,
+        PDFName.of('XYZ'),
+        null,
+        Math.round(target.y * 100) / 100,
+        null,
+      ]);
+      const annotDict = doc.context.obj({
+        Type: PDFName.of('Annot'),
+        Subtype: PDFName.of('Link'),
+        Rect: rectRounded,
+        Border: [0, 0, 0],
+        Dest: destArray,
+      });
+      attachAnnot(link.page, annotDict);
+    }
+  }
+
   if (options.includePageNumbers) {
     const totalPages = pages.length;
     for (let i = 0; i < totalPages; i += 1) {
@@ -1221,6 +1567,7 @@ export async function renderPdfBlocksToPdf(
     outputBytes: blob.size,
     substitutedGlyphCount,
     skippedExternalImageCount,
+    mermaidFallbackCount,
   };
 }
 
@@ -1246,10 +1593,10 @@ export async function convertMarkdownToPdf(
       input.markdown,
       'export'
     );
-    blocks = sanitizedFragmentToPdfBlocks(fragment);
+    blocks = sanitizedFragmentToPdfBlocks(fragment, input.localImages);
   } else {
     const tokens = await lexMarkdownTokens(input.markdown);
-    blocks = markdownTokensToPdfBlocks(tokens);
+    blocks = markdownTokensToPdfBlocks(tokens, input.localImages);
   }
 
   return renderPdfBlocksToPdf(
@@ -1258,6 +1605,7 @@ export async function convertMarkdownToPdf(
     ctx,
     resolvedTitle,
     input.sourceName,
-    stats.bytes
+    stats.bytes,
+    input.localImages
   );
 }

@@ -65,6 +65,7 @@ export interface MarkdownToPdfInput {
   markdown: string;
   sourceName?: string;
   options: MarkdownToPdfOptions;
+  localImages?: Readonly<Record<string, string>>;
 }
 
 export interface MarkdownToPdfResult {
@@ -75,6 +76,7 @@ export interface MarkdownToPdfResult {
   outputBytes: number;
   substitutedGlyphCount: number;
   skippedExternalImageCount: number;
+  mermaidFallbackCount: number;
 }
 
 export interface TextStats {
@@ -91,6 +93,7 @@ export interface PdfInlineSpan {
   code?: boolean;
   strike?: boolean;
   link?: boolean;
+  href?: string;
 }
 
 export interface PdfListItemBlock {
@@ -106,5 +109,5 @@ export type PdfBlock =
   | { kind: 'blockquote'; spans: PdfInlineSpan[] }
   | { kind: 'list'; ordered: boolean; items: PdfListItemBlock[] }
   | { kind: 'table'; headers: PdfInlineSpan[][]; rows: PdfInlineSpan[][][] }
-  | { kind: 'image'; alt: string; src: string }
+  | { kind: 'image'; alt: string; src: string; href?: string }
   | { kind: 'hr' };

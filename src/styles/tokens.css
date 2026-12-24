@@ -509,6 +509,23 @@ dialog::backdrop {
   border-radius: 8px;
 }
 
+.md-prose .md-mermaid-figure {
+  margin: 0 0 1em;
+  padding: 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-recessed);
+  overflow-x: auto;
+}
+
+.md-prose .md-mermaid-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 6px;
+}
+
 .md-blocked-img {
   display: inline-flex;
   align-items: center;

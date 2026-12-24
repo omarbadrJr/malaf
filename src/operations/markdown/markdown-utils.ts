@@ -37,6 +37,40 @@ const UNICODE_ASCII_FALLBACKS: Readonly<Record<string, string>> = {
   '\u2264': '<=',
   '\u2265': '>=',
   '\u2212': '-',
+  // Box-drawing glyphs (1:1 single-width ASCII fallbacks for Courier alignment)
+  '\u2500': '-',
+  '\u2501': '-',
+  '\u2550': '-',
+  '\u2502': '|',
+  '\u2503': '|',
+  '\u2551': '|',
+  '\u251C': '|',
+  '\u2523': '|',
+  '\u2560': '|',
+  '\u253C': '|',
+  '\u254B': '|',
+  '\u256C': '|',
+  '\u2514': '+',
+  '\u2517': '+',
+  '\u255A': '+',
+  '\u250C': '+',
+  '\u250F': '+',
+  '\u2554': '+',
+  '\u2510': '+',
+  '\u2513': '+',
+  '\u2557': '+',
+  '\u2518': '+',
+  '\u251B': '+',
+  '\u255D': '+',
+  '\u252C': '+',
+  '\u2533': '+',
+  '\u2566': '+',
+  '\u2534': '+',
+  '\u253B': '+',
+  '\u2569': '+',
+  '\u2524': '+',
+  '\u252B': '+',
+  '\u2563': '+',
 };
 
 export function validateMarkdownFile(file: File): FileValidationResult {
@@ -272,6 +306,87 @@ ${sanitizedBodyHtml}
   </body>
 </html>
 `;
+}
+
+export function slugifyHeading(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .replace(/\s+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function createHeadingSlugger(): (text: string) => string {
+  const counts = new Map<string, number>();
+  return (text: string): string => {
+    const base = slugifyHeading(text) || 'section';
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    return seen === 0 ? base : `${base}-${seen}`;
+  };
+}
+
+function normalizeRelativeImagePath(rawPath: string): string {
+  const withoutHashOrQuery = rawPath.split('#')[0]?.split('?')[0] ?? '';
+  let decoded = withoutHashOrQuery;
+  try {
+    decoded = decodeURIComponent(withoutHashOrQuery);
+  } catch {
+    decoded = withoutHashOrQuery;
+  }
+  return decoded
+    .replace(/\\/g, '/')
+    .replace(/^(?:\.\/)+/, '')
+    .replace(/^\/+/, '')
+    .trim();
+}
+
+export function resolveLocalImageDataUrl(
+  src: string,
+  localImages?: Readonly<Record<string, string>>
+): string | null {
+  if (!localImages) return null;
+  const trimmed = src.trim();
+  if (!trimmed) return null;
+  const compact = stripUrlControlAndWhitespace(trimmed);
+  if (!compact || compact.startsWith('//')) return null;
+  if (extractScheme(compact) !== null) return null;
+
+  const targetPath = normalizeRelativeImagePath(trimmed);
+  if (!targetPath) return null;
+  const targetLower = targetPath.toLowerCase();
+  const targetBase = targetPath.split('/').pop() ?? targetPath;
+  const targetBaseLower = targetBase.toLowerCase();
+
+  const entries: Array<{ path: string; lower: string; base: string; baseLower: string; dataUrl: string }> = [];
+  for (const [key, val] of Object.entries(localImages)) {
+    if (!isSafePreviewImageUrl(val)) continue;
+    const normKey = normalizeRelativeImagePath(key);
+    if (!normKey) continue;
+    const base = normKey.split('/').pop() ?? normKey;
+    entries.push({
+      path: normKey,
+      lower: normKey.toLowerCase(),
+      base,
+      baseLower: base.toLowerCase(),
+      dataUrl: val,
+    });
+  }
+
+  for (const entry of entries) {
+    if (entry.path === targetPath) return entry.dataUrl;
+  }
+  for (const entry of entries) {
+    if (entry.lower === targetLower) return entry.dataUrl;
+  }
+  for (const entry of entries) {
+    if (entry.base === targetBase) return entry.dataUrl;
+  }
+  for (const entry of entries) {
+    if (entry.baseLower === targetBaseLower) return entry.dataUrl;
+  }
+  return null;
 }
 
 export function isWinAnsiCodePoint(code: number): boolean {
