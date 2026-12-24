@@ -1,43 +1,43 @@
-# Vite-File
+# Malaf
 
-> Vite-File is a free, 100% client-side browser utility for image editing, PDF manipulation, and Markdown/HTML conversion created by Omar Hany Badr. Every operation executes locally inside the user's browser with zero file uploads, zero accounts, zero watermarks, and zero analytics or ad trackers.
+> Malaf is a free, 100% client-side browser utility for image editing, PDF manipulation, and Markdown/HTML conversion created by Omar Hany Badr. Every operation executes locally inside the user's browser with zero file uploads, zero accounts, zero watermarks, and zero analytics or ad trackers.
 
-- Canonical URL: https://vite-file.omarbadr.tech/
+- Canonical URL: https://malaf.omarbadr.tech/
 - Processing architecture: Static multi-page web application (Vanilla TypeScript, Vite 6, UnoCSS) hosted on Cloudflare Pages. All user files stay in browser tab memory and temporary object URLs are revoked after use.
 - Core local engines: HTML5 Canvas API + `createImageBitmap` (images), `pdf-lib` + self-hosted `pdfjs-dist` worker/`cmaps`/`standard_fonts` (PDFs), `marked` + `DOMPurify` + `turndown` (Markdown/HTML), and `fflate` (client-side ZIP packaging).
 - Explicit technical limits: Image Canvas exports guard against mobile Safari's ~16.7 MP pixel-area ceiling; Markdown and HTML file inputs cap at 5 MB; password-protected PDFs are rejected with instructions to unlock them first (no password bypass); `pdf-lib` alone does not perform lossy PDF re-compression; Markdown-to-PDF uses built-in Helvetica and Courier Latin-1 fonts.
 
 ## Image Tools
 
-- [Crop Image](https://vite-file.omarbadr.tech/crop-image): Crop JPG, PNG, and WebP images to Free, 1:1, 4:3, 16:9, or 3:2 aspect ratios, rotate 90°, or flip horizontally/vertically in the browser.
-- [Resize Image](https://vite-file.omarbadr.tech/resize-image): Resize JPG, PNG, and WebP images by exact pixel dimensions or percentage with aspect ratio lock and proportional preview.
-- [Convert Image](https://vite-file.omarbadr.tech/convert-image): Convert between JPEG, PNG, and WebP locally with quality control and custom background fill for transparent images exported to JPEG.
-- [Compress Image](https://vite-file.omarbadr.tech/compress-image): Reduce JPEG and WebP file size with adjustable encoder quality and live original-vs-compressed byte comparison.
+- [Crop Image](https://malaf.omarbadr.tech/crop-image): Crop JPG, PNG, and WebP images to Free, 1:1, 4:3, 16:9, or 3:2 aspect ratios, rotate 90°, or flip horizontally/vertically in the browser.
+- [Resize Image](https://malaf.omarbadr.tech/resize-image): Resize JPG, PNG, and WebP images by exact pixel dimensions or percentage with aspect ratio lock and proportional preview.
+- [Convert Image](https://malaf.omarbadr.tech/convert-image): Convert between JPEG, PNG, and WebP locally with quality control and custom background fill for transparent images exported to JPEG.
+- [Compress Image](https://malaf.omarbadr.tech/compress-image): Reduce JPEG and WebP file size with adjustable encoder quality and live original-vs-compressed byte comparison.
 
 ## PDF Tools
 
-- [Merge PDF](https://vite-file.omarbadr.tech/merge-pdf): Combine multiple unencrypted PDF files into one ordered PDF in the browser with keyboard and pointer reordering.
-- [Split PDF](https://vite-file.omarbadr.tech/split-pdf): Extract selected page ranges into a single PDF or split individual pages into a client-side ZIP archive.
-- [Reorder & Rotate PDF](https://vite-file.omarbadr.tech/reorder-pdf): Rearrange, rotate 90°, extract, or delete PDF pages with pointer drag and keyboard navigation.
-- [PDF to Images](https://vite-file.omarbadr.tech/pdf-to-images): Render PDF pages locally to PNG or JPEG images at configurable scale and bundle multi-page exports into a ZIP.
-- [PDF to Markdown](https://vite-file.omarbadr.tech/pdf-to-markdown): Extract selectable PDF text locally into one Markdown file with page headings; scanned pages are images and need text recognition (OCR) in a PDF app.
-- [Images to PDF](https://vite-file.omarbadr.tech/images-to-pdf): Combine JPG, PNG, and WebP images into a single ordered PDF with page size and margin options.
+- [Merge PDF](https://malaf.omarbadr.tech/merge-pdf): Combine multiple unencrypted PDF files into one ordered PDF in the browser with keyboard and pointer reordering.
+- [Split PDF](https://malaf.omarbadr.tech/split-pdf): Extract selected page ranges into a single PDF or split individual pages into a client-side ZIP archive.
+- [Reorder & Rotate PDF](https://malaf.omarbadr.tech/reorder-pdf): Rearrange, rotate 90°, extract, or delete PDF pages with pointer drag and keyboard navigation.
+- [PDF to Images](https://malaf.omarbadr.tech/pdf-to-images): Render PDF pages locally to PNG or JPEG images at configurable scale and bundle multi-page exports into a ZIP.
+- [PDF to Markdown](https://malaf.omarbadr.tech/pdf-to-markdown): Extract selectable PDF text locally into one Markdown file with page headings; scanned pages are images and need text recognition (OCR) in a PDF app.
+- [Images to PDF](https://malaf.omarbadr.tech/images-to-pdf): Combine JPG, PNG, and WebP images into a single ordered PDF with page size and margin options.
 
 ## Markdown & HTML Tools
 
-- [Markdown to PDF](https://vite-file.omarbadr.tech/markdown-to-pdf): Convert `.md`/`.markdown` files or pasted text into a selectable PDF with clickable links and heading jumps, local/data images, on-demand Mermaid diagrams, aligned box-drawing trees, live PDF.js preview, and customizable paper size, margins, and background colors.
-- [Markdown to HTML](https://vite-file.omarbadr.tech/markdown-to-html): Export CommonMark/GFM Markdown to DOMPurify-sanitized standalone HTML pages or embeddable HTML fragments.
-- [Markdown Editor](https://vite-file.omarbadr.tech/markdown-editor): Write and preview Markdown side-by-side locally with formatting toolbar actions and `.md`, PDF, or HTML export.
-- [HTML to Markdown](https://vite-file.omarbadr.tech/html-to-markdown): Safely convert untrusted HTML files or snippets into clean GitHub-flavored Markdown after stripping scripts and unsafe handlers.
+- [Markdown to PDF](https://malaf.omarbadr.tech/markdown-to-pdf): Convert `.md`/`.markdown` files or pasted text into a selectable PDF with clickable links and heading jumps, local/data images, on-demand Mermaid diagrams, aligned box-drawing trees, live PDF.js preview, and customizable paper size, margins, and background colors.
+- [Markdown to HTML](https://malaf.omarbadr.tech/markdown-to-html): Export CommonMark/GFM Markdown to DOMPurify-sanitized standalone HTML pages or embeddable HTML fragments.
+- [Markdown Editor](https://malaf.omarbadr.tech/markdown-editor): Write and preview Markdown side-by-side locally with formatting toolbar actions and `.md`, PDF, or HTML export.
+- [HTML to Markdown](https://malaf.omarbadr.tech/html-to-markdown): Safely convert untrusted HTML files or snippets into clean GitHub-flavored Markdown after stripping scripts and unsafe handlers.
 
 ## Documentation & Policies
 
-- [Supported Formats & Limitations](https://vite-file.omarbadr.tech/supported-formats): Full matrix of supported formats, byte/pixel limits, and browser support details.
-- [Help & Contact](https://vite-file.omarbadr.tech/help): Troubleshooting guide, keyboard shortcuts across all workbenches, and bug report links.
-- [Privacy Policy](https://vite-file.omarbadr.tech/privacy): Technical breakdown of browser-only file processing, Content Security Policy, ephemeral IndexedDB cross-tool handoff, and theme storage (`vite-file-theme`).
+- [Supported Formats & Limitations](https://malaf.omarbadr.tech/supported-formats): Full matrix of supported formats, byte/pixel limits, and browser support details.
+- [Help & Contact](https://malaf.omarbadr.tech/help): Troubleshooting guide, keyboard shortcuts across all workbenches, and bug report links.
+- [Privacy Policy](https://malaf.omarbadr.tech/privacy): Technical breakdown of browser-only file processing, Content Security Policy, ephemeral IndexedDB cross-tool handoff, and theme storage (`vite-file-theme`).
 
 ## Optional
 
-- [Full Product & Tool Reference (llms-full.txt)](https://vite-file.omarbadr.tech/llms-full.txt): Detailed per-tool capabilities, technical constraints, and factual Q&A reference.
+- [Full Product & Tool Reference (llms-full.txt)](https://malaf.omarbadr.tech/llms-full.txt): Detailed per-tool capabilities, technical constraints, and factual Q&A reference.
 - [Source Repository](https://github.com/omarbadrJr/vite-file): Open-source repository (MIT licensed) and issue tracker.
 - [Creator Portfolio](https://omarbadr.tech): Omar Hany Badr's site and contact page.
