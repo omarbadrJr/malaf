@@ -15,6 +15,7 @@ This file documents the third-party dependencies, self-hosted fonts, and bundled
 | `dompurify` | `3.5.1` | `(MPL-2.0 OR Apache-2.0)` | Lazy-loaded strict HTML sanitizer on Markdown routes |
 | `fflate` | `0.8.3` | `MIT` | Client-side ZIP archive packaging |
 | `lenis` | `1.3.30` | `MIT` | Smooth scroll runtime |
+| `matter-js` | `0.20.0` | `MIT` | Lazy-loaded 2D rigid-body physics for homepage hero tiles |
 | `marked` | `18.4.0` | `MIT` | Lazy-loaded CommonMark/GFM parser on Markdown routes |
 | `mermaid` | `13.0.0` | `MIT` | Lazy-loaded diagram renderer for `mermaid` code blocks on `/markdown-to-pdf` |
 | `@mermaid-js/*` (`core`, `mermaid-base`, `shared`, `diagram-*`) | `13.0.0` | `MIT` | First-party Mermaid parser/layout/diagram packages installed with `mermaid` |
@@ -39,6 +40,7 @@ This file documents the third-party dependencies, self-hosted fonts, and bundled
 | `unocss` | `66.13.1` | `MIT` | Atomic CSS compiler |
 | `vite` | `6.4.6` | `MIT` | Multi-page bundler and dev/preview server |
 | `@types/three` | `0.187.0` | `MIT` | TypeScript declarations for `three` |
+| `@types/matter-js` | `0.20.2` | `MIT` | TypeScript declarations for `matter-js` |
 | `@types/turndown` | `5.0.6` | `MIT` | TypeScript declarations for `turndown` |
 
 ---
@@ -62,7 +64,7 @@ This file documents the third-party dependencies, self-hosted fonts, and bundled
 
 ## 4. License Summaries & Attribution Notices
 
-- **MIT / Zlib / BSD-2-Clause / 0BSD packages** (`animejs`, `fflate`, `lenis`, `marked`, `pdf-lib`, `@pdf-lib/standard-fonts`, `@pdf-lib/upng`, `pako`, `three`, `turndown`, `tslib`, `@types/*`): Permissive licenses permitting static web distribution when preserving copyright and permission notices in distributed license files.
+- **MIT / Zlib / BSD-2-Clause / 0BSD packages** (`animejs`, `fflate`, `lenis`, `matter-js`, `marked`, `pdf-lib`, `@pdf-lib/standard-fonts`, `@pdf-lib/upng`, `pako`, `three`, `turndown`, `tslib`, `@types/*`): Permissive licenses permitting static web distribution when preserving copyright and permission notices in distributed license files.
 - **Apache License 2.0** (`pdfjs-dist`, including `public/assets/pdfjs/` worker, `cmaps/`, and `standard_fonts/`): Permits redistribution and static hosting provided copyright notices, Apache-2.0 license terms, and any upstream NOTICE entries are preserved.
 - **Dual `(MPL-2.0 OR Apache-2.0)` (`dompurify`):** Distributed under Apache-2.0 terms alongside the rest of Malaf's client-side bundle.
 - **SIL Open Font License 1.1 (`OFL-1.1`)** (`Bricolage Grotesque Variable`, `Figtree Variable`, `JetBrains Mono Variable`): Permits self-hosting and embedding WOFF2 font files inside web applications with no font-CDN calls; standalone font files may not be sold by themselves.

@@ -79,6 +79,7 @@ All text and icon tokens are mathematically verified to pass **WCAG 2.1 AA (≥ 
 | **Error Soft Bg** | `--status-error-bg` | `#FDECEC` | `6.11:1` w/ `#B01A1A` | Error banners |
 | **Decorative Mint** | `--sticker-mint` | `#4AD4A3` | `9.49:1` w/ `#151821` | Logo back-sheet, dark-ink pill stickers only |
 | **Decorative Marigold** | `--sticker-marigold` | `#F7B93E` | `10.10:1` w/ `#151821` | Highlight stickers with `#151821` ink only |
+| **Decorative Sticker Ink** | `--sticker-ink` | `#151821` | `9.49:1` on Mint · `10.10:1` on Marigold | High-contrast icon/ink paired with `--sticker-mint` and `--sticker-marigold` fills |
 
 ### Dark Mode Tokens (`[data-theme="dark"]` / `prefers-color-scheme: dark`) — Warm Inkstone Studio
 
@@ -109,6 +110,7 @@ All text and icon tokens are mathematically verified to pass **WCAG 2.1 AA (≥ 
 | **Error Soft Bg** | `--status-error-bg` | `#341816` | — | Error banners |
 | **Decorative Mint** | `--sticker-mint` | `#38B289` | `7.20:1` w/ `#100F0D` | Calibrated solid studio-board mint for dark dropzone back sheet |
 | **Decorative Marigold** | `--sticker-marigold` | `#DBA032` | `8.29:1` w/ `#100F0D` | Calibrated solid studio-board ochre for dark dropzone back sheet and hero swoosh |
+| **Decorative Sticker Ink** | `--sticker-ink` | `#100F0D` | `7.20:1` on Mint · `8.29:1` on Marigold | High-contrast icon/ink paired with `--sticker-mint` and `--sticker-marigold` fills |
 
 ---
 
