@@ -167,10 +167,12 @@ function createSplitModeCards(options: {
   };
 }
 
+const numberFormatter = new Intl.NumberFormat('en-US');
+
 function createMonoCount(count: number): HTMLSpanElement {
   const span = document.createElement('span');
   span.className = 'font-mono text-[0.8125rem] font-medium tabular-nums text-ink';
-  span.textContent = String(count);
+  span.textContent = numberFormatter.format(count);
   return span;
 }
 
@@ -474,7 +476,9 @@ function mountSplitPdfApp(root: HTMLElement): void {
           submitBtn.disabled = false;
           submitBtn.removeAttribute('aria-busy');
           submitBtn.textContent =
-            totalPages > 1 ? `Split into ${totalPages} PDFs (ZIP)` : 'Extract 1 page';
+            totalPages > 1
+              ? `Split into ${numberFormatter.format(totalPages)} PDFs (ZIP)`
+              : 'Extract 1 page';
           disabledHint.hidden = true;
           return;
         }
@@ -486,6 +490,10 @@ function mountSplitPdfApp(root: HTMLElement): void {
           submitBtn.disabled = true;
           disabledHint.textContent = 'Enter a valid page range to continue.';
           disabledHint.hidden = false;
+          if (syncGridSelection && selectedIds.size > 0) {
+            selectedIds = new Set();
+            gridHandle?.update(pageItems, selectedIds);
+          }
         } else {
           const count = parsed.flatPages.length;
           if (mode === 'single') {
@@ -498,7 +506,7 @@ function mountSplitPdfApp(root: HTMLElement): void {
               createMonoCount(count),
               document.createTextNode(` ${count === 1 ? 'page' : 'pages'}`)
             );
-            submitBtn.textContent = `Extract ${count} ${count === 1 ? 'page' : 'pages'} (1 PDF)`;
+            submitBtn.textContent = `Extract ${numberFormatter.format(count)} ${count === 1 ? 'page' : 'pages'} (1 PDF)`;
           } else if (parsed.groups.length > 1) {
             outputPreview.className = 'rounded-[6px] bg-recessed px-3 py-2 text-sm text-muted';
             outputPreview.hidden = false;
@@ -507,7 +515,7 @@ function mountSplitPdfApp(root: HTMLElement): void {
               createMonoCount(parsed.groups.length),
               document.createTextNode(' separate PDFs in a ZIP')
             );
-            submitBtn.textContent = `Split into ${parsed.groups.length} PDFs (ZIP)`;
+            submitBtn.textContent = `Split into ${numberFormatter.format(parsed.groups.length)} PDFs (ZIP)`;
           } else {
             outputPreview.className =
               'flex items-start gap-2 rounded-[10px] bg-warningBg p-3 text-sm text-warning';
@@ -519,7 +527,7 @@ function mountSplitPdfApp(root: HTMLElement): void {
               createAlertIcon({ size: 20, className: 'mt-0.5 shrink-0' }),
               noticeText
             );
-            submitBtn.textContent = `Extract ${count} ${count === 1 ? 'page' : 'pages'} (1 PDF)`;
+            submitBtn.textContent = `Extract ${numberFormatter.format(count)} ${count === 1 ? 'page' : 'pages'} (1 PDF)`;
           }
 
           submitBtn.disabled = false;
