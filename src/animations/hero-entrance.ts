@@ -14,15 +14,6 @@ import {
 let initialized = false;
 const KINETIC_EASE = cubicBezier(0.16, 1, 0.3, 1);
 
-const TILE_CONFIGS = [
-  { x: -290, y: -210, rotate: -11, maxScale: 2.55 }, // 0: image (left-top, Mint)
-  { x: -380, y: -30, rotate: 6, maxScale: 3.0 }, // 1: crop (left-mid, Cobalt, foreground)
-  { x: -240, y: 195, rotate: 10, maxScale: 2.35 }, // 2: markdown (left-bottom, Marigold)
-  { x: 300, y: -215, rotate: 9, maxScale: 2.65 }, // 3: pdf (right-top, PDF tint)
-  { x: 370, y: -20, rotate: -8, maxScale: 2.9 }, // 4: compress (right-mid, Image tint, foreground)
-  { x: 245, y: 200, rotate: -12, maxScale: 2.4 }, // 5: merge (right-bottom, Surface + PDF)
-] as const;
-
 export function initHeroEntrance(): () => void {
   if (initialized || prefersReducedMotion()) {
     return () => {};
@@ -33,9 +24,6 @@ export function initHeroEntrance(): () => void {
   const landedAtAnchor = hash.length > 1 && hash !== '#main';
   const heroSection = document.querySelector<HTMLElement>('[data-anim="hero-section"]');
   const dropzoneStage = heroSection?.querySelector<HTMLElement>('.dropzone-stage') ?? null;
-  const dropzoneTiles = Array.from(
-    document.querySelectorAll<HTMLElement>('[data-anim="dropzone-tile"]'),
-  );
 
   let timeline: Timeline | null = null;
 
@@ -186,8 +174,8 @@ export function initHeroEntrance(): () => void {
     }
   }
 
-  // Scroll-scrubbed zoom-through over ~80vh with self-stopping weighted lerp.
-  // Zero idle loops and zero mouse parallax; every target derives purely from scrollY.
+  // Subtle scroll-scrubbed sheet fan on .dropzone-stage only (never transform it,
+  // so the visible border stays aligned with its Matter.js physics collider).
   const getTargetProgress = (): number =>
     Math.max(0, Math.min(1, window.scrollY / Math.max(1, window.innerHeight * 0.8)));
 
@@ -196,31 +184,9 @@ export function initHeroEntrance(): () => void {
   let rafId = 0;
 
   const applyHeroProgress = (p: number): void => {
-    const amp = isDesktopViewport() ? 1 : 0.55;
-
     if (dropzoneStage) {
       dropzoneStage.style.setProperty('--fan', p.toFixed(4));
-      if (p <= 0.0005) {
-        dropzoneStage.style.transform = '';
-      } else {
-        const dzScale = 1 + 0.04 * p;
-        const dzY = -16 * amp * p;
-        dropzoneStage.style.transform = `translate3d(0, ${dzY.toFixed(1)}px, 0) scale(${dzScale.toFixed(4)})`;
-      }
     }
-
-    // Hold solid opacity while growing so tiles exit by cropping past viewport edges.
-    const opacity = p <= 0.75 ? 1 : Math.max(0, 1 - (p - 0.75) / 0.25);
-
-    dropzoneTiles.forEach((tile, idx) => {
-      const cfg = TILE_CONFIGS[idx % TILE_CONFIGS.length];
-      if (!cfg) return;
-      const tx = cfg.x * amp * p;
-      const ty = cfg.y * amp * p;
-      const sc = 1 + (cfg.maxScale - 1) * amp * p;
-      tile.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${cfg.rotate}deg)`;
-      tile.style.opacity = opacity.toFixed(3);
-    });
   };
 
   const tick = (): void => {
@@ -243,35 +209,10 @@ export function initHeroEntrance(): () => void {
     }
   };
 
-  const setWillChange = (inView: boolean): void => {
-    const value = inView ? 'transform' : '';
-    for (const tile of dropzoneTiles) {
-      tile.style.willChange = value;
-    }
-    if (dropzoneStage) {
-      dropzoneStage.style.willChange = value;
-    }
-  };
-
-  let heroObserver: IntersectionObserver | null = null;
-
-  if (heroSection && (dropzoneStage || dropzoneTiles.length > 0)) {
+  if (heroSection && dropzoneStage) {
     applyHeroProgress(currentProgress);
     window.addEventListener('scroll', onScrollOrResize, { passive: true });
     window.addEventListener('resize', onScrollOrResize, { passive: true });
-
-    if (typeof IntersectionObserver !== 'undefined') {
-      heroObserver = new IntersectionObserver(
-        (entries) => {
-          const entry = entries[0];
-          if (entry) {
-            setWillChange(entry.isIntersecting);
-          }
-        },
-        { threshold: 0, rootMargin: '80px 0px' },
-      );
-      heroObserver.observe(heroSection);
-    }
   }
 
   return () => {
@@ -283,7 +224,5 @@ export function initHeroEntrance(): () => void {
     }
     window.removeEventListener('scroll', onScrollOrResize);
     window.removeEventListener('resize', onScrollOrResize);
-    heroObserver?.disconnect();
-    setWillChange(false);
   };
 }

@@ -138,7 +138,7 @@
       Skip to content
     </a>
 
-    <header class="sticky top-0 z-20 h-14 border-b border-borderSubtle bg-ground">
+    <header class="sticky top-0 z-40 h-14 border-b border-borderSubtle bg-ground">
       <div class="mx-auto flex h-full max-w-[1120px] items-center justify-between gap-4 px-4 sm:px-6">
         <a
           href="/"
@@ -252,44 +252,26 @@
 
         <div class="relative mx-auto mt-14 max-w-[780px] sm:mt-10">
           <div aria-hidden="true" class="pointer-events-none absolute inset-0 z-20 select-none">
-            <!-- Left column: Image (88px Mint -11°), Crop (120px Cobalt +6° sm+), Markdown (76px Marigold +10°) -->
-            <div
-              data-anim="dropzone-tile"
-              data-tile="0"
-              data-tile-icon="image"
-              class="absolute -top-12 left-1 flex h-10 w-10 -rotate-[11deg] items-center justify-center rounded-[12px] bg-stickerMint text-stickerInk shadow-[var(--shadow-float)] sm:-left-10 sm:-top-9 sm:h-16 sm:w-16 sm:rounded-[18px] lg:-left-20 lg:-top-10 lg:h-[88px] lg:w-[88px] lg:rounded-[22px]"
-            ></div>
-            <div
-              data-anim="dropzone-tile"
-              data-tile="1"
-              data-tile-icon="crop"
-              class="absolute top-[calc(50%-2.375rem)] -left-12 hidden rotate-[6deg] items-center justify-center rounded-[20px] bg-brand text-brandInk shadow-[var(--shadow-float)] sm:flex sm:h-[76px] sm:w-[76px] md:-left-16 lg:-left-24 lg:top-[calc(50%-3.75rem)] lg:h-[120px] lg:w-[120px] lg:rounded-[28px] xl:-left-32"
-            ></div>
-            <div
-              data-anim="dropzone-tile"
-              data-tile="2"
-              data-tile-icon="markdown"
-              class="absolute -bottom-11 left-2 flex h-10 w-10 rotate-[10deg] items-center justify-center rounded-[12px] bg-stickerMarigold text-stickerInk shadow-[var(--shadow-float)] sm:-bottom-7 sm:-left-8 sm:h-14 sm:w-14 sm:rounded-[16px] lg:-bottom-7 lg:-left-16 lg:h-[76px] lg:w-[76px] lg:rounded-[20px]"
-            ></div>
-            <!-- Right column: PDF (96px PDF tint +9°), Compress (112px Image tint -8° sm+), Merge (80px Surface -12°) -->
-            <div
-              data-anim="dropzone-tile"
-              data-tile="3"
-              data-tile-icon="pdf"
-              class="absolute -top-12 right-1 flex h-10 w-10 rotate-[9deg] items-center justify-center rounded-[12px] bg-pdfBg text-pdf shadow-[var(--shadow-float)] sm:-right-10 sm:-top-9 sm:h-16 sm:w-16 sm:rounded-[18px] lg:-right-22 lg:-top-11 lg:h-[96px] lg:w-[96px] lg:rounded-[24px]"
-            ></div>
-            <div
-              data-anim="dropzone-tile"
-              data-tile="4"
-              data-tile-icon="compress"
-              class="absolute top-[calc(50%-2.25rem)] -right-12 hidden -rotate-[8deg] items-center justify-center rounded-[20px] bg-imageBg text-image shadow-[var(--shadow-float)] sm:flex sm:h-[72px] sm:w-[72px] md:-right-16 lg:-right-24 lg:top-[calc(50%-3.5rem)] lg:h-[112px] lg:w-[112px] lg:rounded-[26px] xl:-right-30"
-            ></div>
-            <div
-              data-anim="dropzone-tile"
-              data-tile="5"
-              data-tile-icon="merge"
-              class="absolute -bottom-11 right-2 flex h-10 w-10 -rotate-[12deg] items-center justify-center rounded-[12px] bg-surface text-pdf shadow-[var(--shadow-float)] sm:-bottom-7 sm:-right-8 sm:h-14 sm:w-14 sm:rounded-[16px] lg:-bottom-8 lg:-right-18 lg:h-[80px] lg:w-[80px] lg:rounded-[20px]"
-            ></div>
+            <!-- Left column: Image (Mint -11°), Crop (Cobalt +6° sm+), Markdown (Marigold +10°) -->
+            <div class="hero-tile-mark" data-anim="dropzone-tile" data-tile="0">
+              <div class="hero-tile-card bg-stickerMint text-stickerInk" data-tile-icon="image"></div>
+            </div>
+            <div class="hero-tile-mark" data-anim="dropzone-tile" data-tile="1">
+              <div class="hero-tile-card bg-brand text-brandInk" data-tile-icon="crop"></div>
+            </div>
+            <div class="hero-tile-mark" data-anim="dropzone-tile" data-tile="2">
+              <div class="hero-tile-card bg-stickerMarigold text-stickerInk" data-tile-icon="markdown"></div>
+            </div>
+            <!-- Right column: PDF (PDF tint +9°), Compress (Image tint -8° sm+), Merge (Surface -12°) -->
+            <div class="hero-tile-mark" data-anim="dropzone-tile" data-tile="3">
+              <div class="hero-tile-card bg-pdfBg text-pdf" data-tile-icon="pdf"></div>
+            </div>
+            <div class="hero-tile-mark" data-anim="dropzone-tile" data-tile="4">
+              <div class="hero-tile-card bg-imageBg text-image" data-tile-icon="compress"></div>
+            </div>
+            <div class="hero-tile-mark" data-anim="dropzone-tile" data-tile="5">
+              <div class="hero-tile-card bg-surface text-pdf" data-tile-icon="merge"></div>
+            </div>
           </div>
           <div
             data-anim="hero-dropzone"
@@ -307,6 +289,7 @@
         aria-labelledby="workflow-heading"
       >
         <div
+          data-physics-sticky
           class="relative py-8 lg:sticky lg:top-14 lg:flex lg:h-[calc(100dvh-3.5rem)] lg:items-center lg:py-0"
         >
           <!-- Oversized kinetic background watermark (clipped inside its own layer) -->
@@ -339,7 +322,7 @@
             </div>
 
             <div class="lg:col-span-7">
-              <div class="rounded-[18px] border border-borderSubtle bg-surface p-6 sm:p-8">
+              <div data-physics-collider="workflow-card" class="rounded-[18px] border border-borderSubtle bg-surface p-6 sm:p-8">
                 <svg
                   viewBox="0 0 640 260"
                   fill="none"
