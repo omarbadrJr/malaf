@@ -48,6 +48,7 @@ import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 function pagesEqual(a: readonly PdfPageItem[], b: readonly PdfPageItem[]): boolean {
   if (a.length !== b.length) return false;
@@ -269,7 +270,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
 
     const mat = document.createElement('div');
     mat.className =
-      'flex flex-col gap-3 rounded-[10px] border border-borderSubtle bg-recessed p-4';
+      'flex flex-col gap-3 rounded-[10px] border border-solid border-borderSubtle bg-recessed p-4';
 
     const metaRow = document.createElement('div');
     metaRow.className = 'flex flex-wrap items-center justify-between gap-2 text-sm';
@@ -295,11 +296,14 @@ function mountReorderPdfApp(root: HTMLElement): void {
     if (originalPageCount > 100) {
       alertSlot.appendChild(
         createInlineAlert(
-          `This PDF has ${originalPageCount} pages. Processing runs in your browser and may take a moment.`,
+          `This PDF has ${formatCount(originalPageCount, 'page')}. Processing runs in your browser and may take a moment.`,
           'warning'
         )
       );
     }
+
+    const thumbErrorSlot = document.createElement('div');
+    thumbErrorSlot.setAttribute('data-reorder-thumb-error', '');
 
     let syncAllUI: () => void = () => {};
 
@@ -346,18 +350,13 @@ function mountReorderPdfApp(root: HTMLElement): void {
       onRedo: () => applyHistoryAction('redo'),
       onRevert: () => applyHistoryAction('revert'),
     });
-    historyToolbar.element.classList.remove('border-t', 'border-borderSubtle', 'pt-2.5');
-    for (const btn of historyToolbar.element.querySelectorAll<HTMLButtonElement>(
-      '[data-history-undo], [data-history-redo]'
-    )) {
-      btn.classList.add('border-solid');
-    }
-    const revertBtn = historyToolbar.element.querySelector<HTMLButtonElement>(
-      '[data-history-revert]'
+    historyToolbar.element.classList.remove(
+      'border-0',
+      'border-t',
+      'border-solid',
+      'border-borderSubtle',
+      'pt-2.5'
     );
-    if (revertBtn) {
-      revertBtn.classList.add('border-0', 'bg-transparent');
-    }
 
     unbindShortcuts = bindHistoryShortcuts({
       onUndo: () => applyHistoryAction('undo'),
@@ -380,8 +379,11 @@ function mountReorderPdfApp(root: HTMLElement): void {
         commitPages(reorderItems(currentPages, fromIndex, toIndex));
       },
       onLoadError(message) {
-        alertSlot.textContent = '';
-        alertSlot.appendChild(createInlineAlert(message, 'error'));
+        thumbErrorSlot.textContent = '';
+        thumbErrorSlot.appendChild(createInlineAlert(message, 'error'));
+      },
+      onLoadErrorClear() {
+        thumbErrorSlot.textContent = '';
       },
     });
 
@@ -395,7 +397,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
       );
       commitPages(
         next,
-        `Rotated ${selectedIds.size} ${selectedIds.size === 1 ? 'page' : 'pages'}.`
+        `Rotated ${formatCount(selectedIds.size, 'page')}.`
       );
     };
 
@@ -441,7 +443,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
       const count = selectedIds.size;
       void openConfirmDialog({
         title: 'Delete selected pages?',
-        message: `Delete ${count} ${count === 1 ? 'page' : 'pages'}? This can't be undone.`,
+        message: `Delete ${formatCount(count, 'page')}? This can't be undone.`,
         confirmLabel: 'Delete pages',
         cancelLabel: 'Cancel',
         destructive: true,
@@ -449,18 +451,18 @@ function mountReorderPdfApp(root: HTMLElement): void {
         if (!confirmed) return;
         const next = currentPages.filter((item) => !selectedIds.has(item.id));
         selectedIds = new Set();
-        commitPages(next, `Deleted ${count} ${count === 1 ? 'page' : 'pages'}.`);
+        commitPages(next, `Deleted ${formatCount(count, 'page')}.`);
       });
     });
 
     stickyBar.append(historyToolbar.element, selectionToolbar);
-    mat.append(metaRow, alertSlot, pageGridHost);
+    mat.append(metaRow, alertSlot, thumbErrorSlot, pageGridHost);
     leftCol.append(stageHost, stickyBar, mat);
 
     const rightCol = document.createElement('aside');
     rightCol.setAttribute('data-reorder-panel', '');
     rightCol.className =
-      'flex flex-col gap-5 rounded-[10px] border border-borderSubtle bg-surface p-5 lg:min-h-[60vh]';
+      'flex flex-col gap-5 rounded-[10px] border border-solid border-borderSubtle bg-surface p-5 lg:min-h-[60vh]';
 
     let syncPanelSummary: () => void = () => {};
 
@@ -490,14 +492,14 @@ function mountReorderPdfApp(root: HTMLElement): void {
       submitBtn.type = 'button';
       submitBtn.setAttribute('data-reorder-submit', '');
       submitBtn.className =
-        'h-10 w-full cursor-pointer rounded-[10px] bg-brand px-4 text-sm font-semibold text-brandInk transition-colors hover:bg-brandHover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50';
+        'h-10 w-full cursor-pointer rounded-[10px] border-0 bg-brand px-4 text-sm font-semibold text-brandInk transition-colors hover:bg-brandHover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50';
       submitBtn.textContent = 'Save PDF';
 
       const changeFileBtn = document.createElement('button');
       changeFileBtn.type = 'button';
       changeFileBtn.setAttribute('data-reorder-change-file', '');
       changeFileBtn.className =
-        'h-10 w-full cursor-pointer rounded-[10px] border border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
+        'h-10 w-full cursor-pointer rounded-[10px] border border-solid border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
       changeFileBtn.textContent = 'Choose a different file';
       changeFileBtn.addEventListener('click', () => renderEmptyState());
 
@@ -536,7 +538,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
       syncPanelSummary = (): void => {
         const rotatedCount = currentPages.filter((p) => p.rotationDelta !== 0).length;
         const deletedCount = Math.max(0, originalPageCount - currentPages.length);
-        changeSummary.textContent = `${currentPages.length} pages kept (${rotatedCount} rotated, ${deletedCount} deleted)`;
+        changeSummary.textContent = `${formatCount(currentPages.length, 'page')} kept (${rotatedCount} rotated, ${deletedCount} deleted)`;
       };
 
       syncPanelSummary();
@@ -558,7 +560,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
       rightCol.appendChild(
         createPdfResultCard({
           title: 'Updated PDF',
-          summaryText: `${result.originalPageCount} → ${result.outputPageCount} pages`,
+          summaryText: `${result.originalPageCount} → ${formatCount(result.outputPageCount, 'page')}`,
           sizeComparison: `${formatFileSize(result.originalBytes)} → ${formatFileSize(result.outputBytes)}`,
           downloadLabel: 'Download PDF',
           outputFile,
@@ -579,8 +581,8 @@ function mountReorderPdfApp(root: HTMLElement): void {
     syncAllUI = (): void => {
       pagesEl.textContent =
         currentPages.length === originalPageCount
-          ? `${currentPages.length} ${currentPages.length === 1 ? 'page' : 'pages'}`
-          : `${originalPageCount} → ${currentPages.length} pages`;
+          ? formatCount(currentPages.length, 'page')
+          : `${originalPageCount} → ${formatCount(currentPages.length, 'page')}`;
 
       historyToolbar.update({
         canUndo: historyStack.canUndo,
