@@ -220,7 +220,8 @@ function mountCompressApp(root: HTMLElement): void {
     root.textContent = '';
 
     const grid = document.createElement('div');
-    grid.className = 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]';
+    grid.className =
+      'grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_320px]';
 
     const leftCol = document.createElement('div');
     leftCol.className = 'flex min-w-0 flex-col gap-4';
@@ -289,13 +290,13 @@ function mountCompressApp(root: HTMLElement): void {
 
     const imgWrap = document.createElement('div');
     imgWrap.className =
-      'flex min-h-[220px] max-h-[420px] items-center justify-center overflow-hidden rounded-[6px] bg-surface p-2';
+      'flex min-h-[180px] max-h-[320px] xl:max-h-[400px] items-center justify-center overflow-hidden rounded-[6px] bg-surface p-2';
 
     const previewImg = document.createElement('img');
     previewImg.setAttribute('data-compress-preview-img', '');
     previewImg.src = outputPreviewUrl ?? sourcePreviewUrl;
     previewImg.alt = `Preview of ${file.name}`;
-    previewImg.className = 'max-h-[400px] max-w-full object-contain';
+    previewImg.className = 'max-h-[300px] xl:max-h-[380px] max-w-full object-contain';
     imgWrap.appendChild(previewImg);
 
     previewMat.append(fileMetaRow, historyToolbar.element, imgWrap);
@@ -304,11 +305,12 @@ function mountCompressApp(root: HTMLElement): void {
     const rightCol = document.createElement('aside');
     rightCol.setAttribute('data-compress-panel', '');
     rightCol.className =
-      'flex flex-col gap-5 rounded-[10px] border border-borderSubtle bg-surface p-5 lg:min-h-[60vh]';
+      'flex scroll-mt-20 flex-col gap-5 rounded-[10px] border border-borderSubtle bg-surface p-5 lg:min-h-[60vh]';
 
     const renderSettingsPanel = (): void => {
       rightCol.textContent = '';
       rightCol.removeAttribute('data-compress-result');
+      rightCol.classList.remove('order-first', 'md:order-none');
       historyToolbar.element.hidden = false;
       if (!draftState) return;
 
@@ -400,7 +402,7 @@ function mountCompressApp(root: HTMLElement): void {
             revokeOutputUrl();
             outputPreviewUrl = URL.createObjectURL(result.blob);
             previewImg.src = outputPreviewUrl;
-            renderResultPanel(result);
+            renderResultPanel(result, true);
           });
       });
 
@@ -429,9 +431,10 @@ function mountCompressApp(root: HTMLElement): void {
       syncControlsFromDraft();
     };
 
-    const renderResultPanel = (result: CompressImageResult): void => {
+    const renderResultPanel = (result: CompressImageResult, focusDownload = false): void => {
       rightCol.textContent = '';
       rightCol.setAttribute('data-compress-result', '');
+      rightCol.classList.add('order-first', 'md:order-none');
       historyToolbar.element.hidden = true;
 
       const outputFile = new File([result.blob], result.filename, {
@@ -466,6 +469,19 @@ function mountCompressApp(root: HTMLElement): void {
           onStartOver: () => renderEmptyState(),
         })
       );
+
+      if (focusDownload) {
+        const downloadBtn = rightCol.querySelector<HTMLButtonElement>('[data-result-download]');
+        if (downloadBtn) {
+          downloadBtn.focus({ preventScroll: true });
+          const rect = downloadBtn.getBoundingClientRect();
+          if (rect.top < 64) {
+            rightCol.scrollIntoView({ block: 'start' });
+          } else if (rect.bottom > window.innerHeight) {
+            downloadBtn.scrollIntoView({ block: 'nearest' });
+          }
+        }
+      }
     };
 
     if (latestResult) {
@@ -481,6 +497,7 @@ function mountCompressApp(root: HTMLElement): void {
       controller,
       scene: 'compression',
       persistentStage: true,
+      compactOnSuccess: true,
     });
   };
 

@@ -1,5 +1,5 @@
 {
-  "name": "vite-file",
+  "name": "malaf",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -13,7 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/image/*.test.ts tests/pdf/*.test.ts tests/markdown/*.test.ts tests/seo/*.test.ts"
+    "test": "node --test tests/animations/*.test.ts tests/image/*.test.ts tests/pdf/*.test.ts tests/markdown/*.test.ts tests/seo/*.test.ts tests/utils/*.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.2.0",
@@ -24,6 +24,7 @@
     "fflate": "^0.8.3",
     "lenis": "^1.3.30",
     "marked": "^18.4.0",
+    "mermaid": "^13.0.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "three": "^0.187.0",

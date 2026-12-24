@@ -162,6 +162,10 @@ software or creating an account.
 
   Images to PDF                                  Yes pdf-lib
 
+  PDF text to Markdown                           Yes PDF.js text-layer
+                                                     extraction; scanned
+                                                     pages need OCR
+
   PDF compression            Deferred / experimental Must be validated as
                                                      a separate
                                                      optimization pipeline
@@ -214,6 +218,10 @@ software or creating an account.
 
   HTML to Markdown                               Yes Convert `.html` files
                                                      into clean `.md`
+
+  PDF to Markdown                                Yes Export selectable PDF
+                                                     text as `.md` with
+                                                     page boundaries
   ------------------------------------------------------------------------
 
 **Markdown security & behavior requirements**
@@ -223,6 +231,10 @@ software or creating an account.
     embedded `<script>` tags, inline event handlers, and unsafe URLs
     cannot execute.
 -   Keep Markdown libraries lazy-loaded on Markdown tool routes only.
+-   Markdown to PDF never fetches external image URLs or remote resources;
+    it embeds local/data images already in browser memory, adds clickable PDF
+    link annotations only for safe link targets, and lazy-loads Mermaid only
+    when a document contains a `mermaid` code block.
 
 ------------------------------------------------------------------------
 
@@ -481,7 +493,7 @@ browser-specific behavior and should not block launch.
   Images --- deferred     AVIF, animated GIF,     Not promised in initial
                           SVG, TIFF               release
 
-  PDF                     PDF                     PDF, PNG, JPEG
+  PDF                     PDF                     PDF, PNG, JPEG, Markdown
   -----------------------------------------------------------------------
 
 Use file extension and MIME type as hints, not as proof. Validate that

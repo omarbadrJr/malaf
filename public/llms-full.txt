@@ -1,13 +1,13 @@
-# Vite-File — Full Product & Technical Reference
+# Malaf — Full Product & Technical Reference
 
-> Vite-File (https://vite-file.omarbadr.tech/) is a free, open-source, 100% client-side browser utility created by Omar Hany Badr for editing images, manipulating PDF documents, and converting Markdown and HTML. Every tool runs locally in browser memory using Web APIs and self-hosted JavaScript/WebAssembly-free libraries with zero server uploads, zero accounts, zero watermarks, and zero analytics scripts.
+> Malaf (https://malaf.omarbadr.tech/) is a free, open-source, 100% client-side browser utility created by Omar Hany Badr for editing images, manipulating PDF documents, and converting Markdown and HTML. Every tool runs locally in browser memory using Web APIs and self-hosted JavaScript/WebAssembly-free libraries with zero server uploads, zero accounts, zero watermarks, and zero analytics scripts.
 
 ## Overview & Privacy Architecture
 
-- **Canonical URL:** https://vite-file.omarbadr.tech/
+- **Canonical URL:** https://malaf.omarbadr.tech/
 - **Hosting & Security Policy:** Static multi-page app hosted on Cloudflare Pages with strict Content Security Policy headers (`default-src 'self'`, `script-src 'self'`, `font-src 'self'`, `connect-src 'self'`, `img-src 'self' blob: data:`, `worker-src 'self' blob:`, `object-src 'none'`, `frame-ancestors 'none'`).
 - **On-Device Execution:** Files selected via drag-and-drop or file picker stay inside browser tab memory. Temporary object URLs (`URL.createObjectURL`) are revoked (`URL.revokeObjectURL`) and temporary canvases/PDF.js proxies are cleaned up when tasks reset or finish.
-- **Cross-Tool Handoff ("Use in another tool"):** Output Blobs passed between Vite-File tools use a single-slot ephemeral IndexedDB database (`vite-file-ephemeral-handoff`) plus a `sessionStorage` flag (`vite-file-handoff-ready`) deleted immediately on read or after 60 seconds.
+- **Cross-Tool Handoff ("Use in another tool"):** Output Blobs passed between Malaf tools use a single-slot ephemeral IndexedDB database (`vite-file-ephemeral-handoff`) plus a `sessionStorage` flag (`vite-file-handoff-ready`) deleted immediately on read or after 60 seconds.
 - **UI Theme Persistence:** Light, Dark, and System theme preference is stored solely in `localStorage['vite-file-theme']` (no cookies or cross-site tracking identifiers).
 - **EXIF Metadata:** Canvas image re-encoding applies EXIF orientation so portrait phone photos remain upright while stripping EXIF metadata such as camera details and GPS coordinates by default.
 
@@ -16,61 +16,61 @@
 ## Image Tools (HTML5 Canvas API + `createImageBitmap`)
 
 ### 1. Crop Image
-- **URL:** https://vite-file.omarbadr.tech/crop-image
+- **URL:** https://malaf.omarbadr.tech/crop-image
 - **Inputs:** JPG, PNG, WebP (up to 50 MB).
 - **Capabilities:** Freeform crop and preset aspect ratios (`Free`, `1:1`, `4:3`, `16:9`, `3:2`), exact `X`, `Y`, `Width`, and `Height` pixel inputs, 90° left/right rotation, horizontal/vertical flip, rule-of-thirds overlay guides, and keyboard arrow-key crop nudging (`Shift+Arrow` for larger steps), plus session Undo/Redo/Revert (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`).
 - **Limits:** Enforces mobile Safari's ~16.7 MP Canvas pixel-area limit before drawing and warns rather than exporting a blank canvas.
 
 ### 2. Resize Image
-- **URL:** https://vite-file.omarbadr.tech/resize-image
+- **URL:** https://malaf.omarbadr.tech/resize-image
 - **Inputs:** JPG, PNG, WebP (up to 50 MB).
 - **Capabilities:** Resize by exact pixel dimensions or percentage (`25%`, `50%`, `75%`, `150%`, or custom slider/numeric value) with `Keep aspect ratio` lock toggle, proportional live size comparison preview against the original bounds, explicit warning when upscaling above original dimensions, and session Undo/Redo/Revert.
 - **Limits:** Blocks target dimensions exceeding the safe ~16.7 MP Canvas pixel-area ceiling.
 
 ### 3. Convert Image
-- **URL:** https://vite-file.omarbadr.tech/convert-image
+- **URL:** https://malaf.omarbadr.tech/convert-image
 - **Inputs:** JPG, PNG, WebP (up to 50 MB).
 - **Outputs:** Verified JPEG, PNG, or WebP (`canvas.toBlob` runtime MIME verification).
 - **Capabilities:** Lossy encoder quality control for JPEG and WebP, transparency-aware background color picker (default `#FFFFFF`) when exporting transparent PNG/WebP sources to JPEG, and lossless export size notice when converting JPEG to PNG.
 
 ### 4. Compress Image
-- **URL:** https://vite-file.omarbadr.tech/compress-image
+- **URL:** https://malaf.omarbadr.tech/compress-image
 - **Inputs:** JPG, PNG, WebP (up to 50 MB).
 - **Outputs:** Verified JPEG or WebP with original vs. compressed size and percentage savings readout.
 - **Capabilities:** Adjustable quality slider with instant size comparison, JPEG/WebP target selector, and optional lazy-loaded Three.js 3D compression stage (with automatic 2D fallback when WebGL is unavailable or `prefers-reduced-motion` is enabled).
-- **Honest Output Policy:** If compressed bytes exceed the original file size, Vite-File reports the exact larger size and suggests a lower quality setting or alternate format rather than hiding the increase.
+- **Honest Output Policy:** If compressed bytes exceed the original file size, Malaf reports the exact larger size and suggests a lower quality setting or alternate format rather than hiding the increase.
 
 ---
 
 ## PDF Tools (`pdf-lib`, self-hosted `pdfjs-dist`, and `fflate`)
 
 ### 5. Merge PDF
-- **URL:** https://vite-file.omarbadr.tech/merge-pdf
+- **URL:** https://malaf.omarbadr.tech/merge-pdf
 - **Inputs:** Multiple standard unencrypted PDF files.
 - **Capabilities:** Combines multiple PDFs into one ordered PDF in the browser with drag-and-drop and keyboard (`Alt+Up` / `Alt+Down`, plus `Move up` / `Move down` buttons) reordering, page counts per file, and determinate page progress.
 
 ### 6. Split PDF
-- **URL:** https://vite-file.omarbadr.tech/split-pdf
+- **URL:** https://malaf.omarbadr.tech/split-pdf
 - **Inputs:** Standard unencrypted PDF file.
 - **Capabilities:** Extract selected page ranges (e.g., `1-3, 5, 8-10`) into a single PDF, split into custom multi-range files, or split every page into separate PDFs automatically bundled into one client-side ZIP archive via `fflate`.
 
 ### 7. Reorder & Rotate PDF
-- **URL:** https://vite-file.omarbadr.tech/reorder-pdf
+- **URL:** https://malaf.omarbadr.tech/reorder-pdf
 - **Inputs:** Standard unencrypted PDF file.
 - **Capabilities:** Local thumbnail grid rendered with self-hosted PDF.js (`cmaps/` and `standard_fonts/` included for math/academic/non-Latin PDFs), multi-select (`Click` or `Space`, `Shift+Click` range selection), pointer drag reordering, keyboard grid reordering (`Alt+Arrow` keys), 90° left/right page rotation, page deletion (with confirmation dialog and minimum 1-page guard), and direct selected-page extraction.
 
 ### 8. PDF to Images
-- **URL:** https://vite-file.omarbadr.tech/pdf-to-images
+- **URL:** https://malaf.omarbadr.tech/pdf-to-images
 - **Inputs:** Standard unencrypted PDF file.
 - **Capabilities:** Renders PDF pages onto Canvas at user-selected resolution scales and exports single pages directly or multi-page exports as a PNG or JPEG `.zip` archive via `fflate`.
 
 ### 9. Images to PDF
-- **URL:** https://vite-file.omarbadr.tech/images-to-pdf
+- **URL:** https://malaf.omarbadr.tech/images-to-pdf
 - **Inputs:** One or more JPG, PNG, or WebP files (supports pointer/keyboard reordering).
 - **Capabilities:** Combines ordered images into a single PDF with EXIF orientation normalization, configurable page sizing (`Auto` or `A4` / `Letter`), and page margin presets.
 
 ### PDF Limitations
-- Password-protected/encrypted PDFs cannot be opened; Vite-File never attempts password bypass.
+- Password-protected/encrypted PDFs cannot be opened; Malaf never attempts password bypass.
 - `pdf-lib` performs structural page editing cleanly without claiming lossy PDF compression.
 
 ---
@@ -78,42 +78,49 @@
 ## Markdown & HTML Tools (`marked`, `DOMPurify`, `turndown`)
 
 ### 10. Markdown to PDF
-- **URL:** https://vite-file.omarbadr.tech/markdown-to-pdf
+- **URL:** https://malaf.omarbadr.tech/markdown-to-pdf
 - **Inputs:** `.md` / `.markdown` files (up to 5 MB) or pasted Markdown text.
-- **Capabilities:** Renders CommonMark/GFM (headings, lists, blockquotes, tables, fenced code blocks) into selectable vector PDF text using `pdf-lib` with live paginated PDF.js sheet preview, configurable Page size (`A4`, `Letter`), Margins, Text size, Show page numbers, editable Output filename/title metadata, and Paper background presets (`White`, `Warm`, `Cream`, `Dark`, or custom hex color with automatic ink contrast).
-- **Limits:** Built-in standard PDF fonts (`Helvetica` and `Courier`) encode Latin-1 / Windows-1252 characters cleanly; characters outside WinAnsi are replaced with ASCII equivalents or placeholders rather than failing export. External image URLs are not fetched during PDF generation.
+- **Capabilities:** Renders CommonMark/GFM (headings, lists, blockquotes, tables, fenced code blocks) into selectable vector PDF text using `pdf-lib` with live paginated PDF.js sheet preview, configurable Page size (`A4`, `Letter`), Margins, Text size, Show page numbers, editable Output filename/title metadata, and Paper background presets (`White`, `Warm`, `Cream`, `Dark`, or custom hex color with automatic ink contrast). Adds clickable PDF link annotations for `http`, `https`, `mailto`, `tel`, and internal `#heading` anchors; embeds local PNG/JPEG/WebP/GIF files added under Local images plus PNG/JPEG/WebP/GIF data URLs; aligns box-drawing directory-tree characters to ASCII fallbacks; and renders fenced `mermaid` blocks to inline diagrams with a lazy-loaded Mermaid renderer.
+- **Limits:** Built-in standard PDF fonts (`Helvetica` and `Courier`) encode Latin-1 / Windows-1252 characters cleanly; characters outside WinAnsi are replaced with ASCII equivalents or placeholders rather than failing export. External image URLs are skipped rather than fetched during PDF generation, and Mermaid diagrams that fail to render stay as code blocks.
 
 ### 11. Markdown to HTML
-- **URL:** https://vite-file.omarbadr.tech/markdown-to-html
+- **URL:** https://malaf.omarbadr.tech/markdown-to-html
 - **Inputs:** `.md` / `.markdown` files (up to 5 MB) or pasted Markdown text.
 - **Outputs:** Complete standalone HTML document (`<!doctype html>` with optional readable styles) or clean HTML fragment, with one-click copy or `.html` download.
 - **Security:** Strictly sanitized via `DOMPurify` before DOM mounting or HTML export; `javascript:`, `vbscript:`, and `data:text/html` links are stripped, and live preview hides external remote images (`External image hidden for privacy`).
 
 ### 12. Markdown Editor
-- **URL:** https://vite-file.omarbadr.tech/markdown-editor
+- **URL:** https://malaf.omarbadr.tech/markdown-editor
 - **Capabilities:** Side-by-side Split / Write / Preview workspace with accessible formatting toolbar (`Bold`, `Italic`, `Heading`, `Link`, `Code`, `List`, `Table`), live `tabular-nums` word/character/line counters, local `.md` loading with overwrite confirmation, copy/download `.md`, and direct handoff to `Markdown to PDF` or `Markdown to HTML`. Preserves normal `Tab` focus movement.
 
 ### 13. HTML to Markdown
-- **URL:** https://vite-file.omarbadr.tech/html-to-markdown
+- **URL:** https://malaf.omarbadr.tech/html-to-markdown
 - **Inputs:** `.html` / `.htm` files (up to 5 MB) or pasted HTML markup.
 - **Capabilities:** Live Split input/output view alongside Markdown and sanitized HTML Preview tabs, configurable ATX/Setext heading style, `-` / `*` / `+` bullet marker, fenced/indented code blocks, and safe-link preservation after stripping `<script>`, `<iframe>`, forms, and inline `on*` handlers via `DOMPurify`.
+
+### 14. PDF to Markdown
+- **URL:** https://malaf.omarbadr.tech/pdf-to-markdown
+- **Inputs:** One standard, unencrypted PDF file.
+- **Output:** One UTF-8 `.md` file with selectable text grouped by PDF page headings (`## Page N`); the Markdown can also be copied or opened in Markdown Editor.
+- **Processing:** Extracts PDF.js text locally, in page order where the PDF text layer provides it. No upload, OCR, semantic heading detection, or visual layout preservation.
+- **Limits:** Scanned/image-only pages without selectable text cannot be converted. OCR means text recognition from page images and must happen in another PDF app. Text reading order can differ for columns or complex layouts.
 
 ---
 
 ## Frequently Asked Questions (Factual Summary)
 
-- **Does Vite-File upload files to a server?** No. Every image, PDF, Markdown, and HTML operation runs locally in your browser using the Web File API, Canvas API, `pdf-lib`, `pdfjs-dist`, `marked`, `DOMPurify`, `turndown`, and `fflate`. You can verify this in Browser DevTools → Network tab (zero upload requests occur when opening or exporting files).
-- **Is Vite-File free and does it add watermarks or require an account?** Yes, Vite-File is completely free for all tools, requires no account or login, and adds zero watermarks to exported files.
-- **Why do multi-page PDF splits or PDF-to-image exports download as a `.zip` file?** Modern browsers often block multiple simultaneous automatic file downloads from one click, so Vite-File packages multi-file outputs locally into a single `.zip` archive using `fflate`.
-- **Does Vite-File work offline or behind strict CSP?** Vite-File enforces a strict self-hosted Content Security Policy (`default-src 'self'`, `connect-src 'self'`, zero third-party CDNs or analytics beacons). Once loaded, file operations run strictly on-device without sending file data over the network.
+- **Does Malaf upload files to a server?** No. Every image, PDF, Markdown, and HTML operation runs locally in your browser using the Web File API, Canvas API, `pdf-lib`, `pdfjs-dist`, `marked`, `DOMPurify`, `turndown`, and `fflate`. You can verify this in Browser DevTools → Network tab (zero upload requests occur when opening or exporting files).
+- **Is Malaf free and does it add watermarks or require an account?** Yes, Malaf is completely free for all tools, requires no account or login, and adds zero watermarks to exported files.
+- **Why do multi-page PDF splits or PDF-to-image exports download as a `.zip` file?** Modern browsers often block multiple simultaneous automatic file downloads from one click, so Malaf packages multi-file outputs locally into a single `.zip` archive using `fflate`.
+- **Does Malaf work offline or behind strict CSP?** Malaf enforces a strict self-hosted Content Security Policy (`default-src 'self'`, `connect-src 'self'`, zero third-party CDNs or analytics beacons). Once loaded, file operations run strictly on-device without sending file data over the network.
 
 ---
 
 ## Documentation, Policies & Repository
 
-- **Supported Formats & Browser Limits:** https://vite-file.omarbadr.tech/supported-formats
-- **Help, Keyboard Shortcuts & Contact:** https://vite-file.omarbadr.tech/help
-- **Privacy Policy:** https://vite-file.omarbadr.tech/privacy
-- **Concise Index (`llms.txt`):** https://vite-file.omarbadr.tech/llms.txt
+- **Supported Formats & Browser Limits:** https://malaf.omarbadr.tech/supported-formats
+- **Help, Keyboard Shortcuts & Contact:** https://malaf.omarbadr.tech/help
+- **Privacy Policy:** https://malaf.omarbadr.tech/privacy
+- **Concise Index (`llms.txt`):** https://malaf.omarbadr.tech/llms.txt
 - **Source Repository:** https://github.com/omarbadrJr/vite-file
 - **Creator:** https://omarbadr.tech

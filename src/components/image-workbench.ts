@@ -1,13 +1,12 @@
-import { prefersReducedMotion } from '../animations/animation-config.ts';
 import { clearFileHandoff, stageFileForToolHandoff } from '../utils/file-handoff.ts';
 import { openStartOverDialog } from './dialog.ts';
 import {
   createAlertIcon,
-  createDropzoneIcon,
   createRedoIcon,
   createUndoIcon,
 } from './icons.ts';
 import { showToast } from './toast.ts';
+import { createToolDropzone, type ToolDropzoneHandle } from './tool-dropzone.ts';
 import { TOOLS, getStartOverNewFileLabel, renderToolRow } from './tools.ts';
 
 export type InlineAlertVariant = 'error' | 'warning' | 'info' | 'success';
@@ -44,110 +43,24 @@ export interface ImageDropzoneOptions {
   onFile: (file: File) => void;
 }
 
-export interface ImageDropzoneHandle {
-  element: HTMLDivElement;
-  dropLabel: HTMLLabelElement;
-  setDragActive: (active: boolean) => void;
-}
+export type ImageDropzoneHandle = ToolDropzoneHandle;
 
 export function createImageDropzone(options: ImageDropzoneOptions): ImageDropzoneHandle {
   const { heading, ctaLabel, formatsText, errorMessage, onFile } = options;
-  const reduceMotion = prefersReducedMotion();
-  const hasError = Boolean(errorMessage);
-
-  const wrap = document.createElement('div');
-  wrap.className = 'max-w-[720px]';
-
-  const stage = document.createElement('div');
-  stage.className = 'relative isolate';
-
-  const backSheet = document.createElement('div');
-  backSheet.setAttribute('aria-hidden', 'true');
-  backSheet.className = reduceMotion
-    ? 'pointer-events-none absolute inset-0 -z-10 rounded-[14px] bg-recessed'
-    : 'pointer-events-none absolute inset-0 -z-10 rounded-[14px] bg-recessed transition-transform duration-[180ms] -rotate-1 translate-x-1.5 translate-y-1.5';
-
-  const dropLabel = document.createElement('label');
-  dropLabel.setAttribute('data-tool-dropzone', '');
-  dropLabel.className = [
-    'dropzone-surface flex min-h-[180px] sm:min-h-[240px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[14px] border-2 border-dashed bg-surface p-8 text-center transition-colors hover:border-brand focus-within:border-brand focus-within:bg-brandSoft',
-    hasError ? 'border-error' : 'border-borderStrong',
-  ].join(' ');
-
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
-  input.setAttribute('data-tool-file-input', '');
-  input.className = 'sr-only';
-
-  const iconWrap = document.createElement('span');
-  iconWrap.className = 'text-brand';
-  iconWrap.appendChild(createDropzoneIcon({ size: 24 }));
-
-  const titleEl = document.createElement('p');
-  titleEl.className = 'font-display text-lg font-semibold text-ink';
-  titleEl.textContent = heading;
-
-  const cta = document.createElement('span');
-  cta.className =
-    'inline-flex h-10 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brandInk transition-colors hover:bg-brandHover';
-  cta.textContent = ctaLabel;
-
-  const formats = document.createElement('p');
-  formats.className = 'text-sm text-muted';
-  formats.textContent = formatsText;
-
-  dropLabel.append(input, iconWrap, titleEl, cta, formats);
-  stage.append(backSheet, dropLabel);
-
-  const privacy = document.createElement('p');
-  privacy.className = 'mt-3 text-sm text-muted';
-  privacy.textContent = 'Processed on your device. Never uploaded.';
-
-  wrap.append(stage, privacy);
-
-  if (errorMessage) {
-    const alert = createInlineAlert(errorMessage, 'error');
-    alert.classList.add('mt-3');
-    wrap.appendChild(alert);
-  }
-
-  input.addEventListener('change', () => {
-    const selected = input.files?.[0];
-    if (selected) {
-      onFile(selected);
-    }
-    input.value = '';
+  return createToolDropzone({
+    heading,
+    ctaLabel,
+    formatsText,
+    accept: '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp',
+    multiple: false,
+    errorMessage,
+    onFiles(files) {
+      const selected = files[0];
+      if (selected) {
+        onFile(selected);
+      }
+    },
   });
-
-  const setDragActive = (active: boolean): void => {
-    if (active) {
-      dropLabel.classList.remove(
-        'border-dashed',
-        'border-borderStrong',
-        'border-error',
-        'bg-surface'
-      );
-      dropLabel.classList.add('border-solid', 'border-brand', 'bg-brandSoft');
-      if (!reduceMotion) {
-        backSheet.classList.remove('-rotate-1', 'translate-x-1.5', 'translate-y-1.5');
-        backSheet.classList.add('-rotate-[4deg]', 'translate-x-2', 'translate-y-2');
-      }
-    } else {
-      dropLabel.classList.remove('border-solid', 'border-brand', 'bg-brandSoft');
-      dropLabel.classList.add(
-        'border-dashed',
-        hasError ? 'border-error' : 'border-borderStrong',
-        'bg-surface'
-      );
-      if (!reduceMotion) {
-        backSheet.classList.remove('-rotate-[4deg]', 'translate-x-2', 'translate-y-2');
-        backSheet.classList.add('-rotate-1', 'translate-x-1.5', 'translate-y-1.5');
-      }
-    }
-  };
-
-  return { element: wrap, dropLabel, setDragActive };
 }
 
 export interface SegmentedOption<T extends string> {
@@ -200,8 +113,8 @@ export function createSegmentedControl<T extends string>(
       const isSelected = radio.value === currentValue;
       radio.checked = isSelected;
       label.className = isSelected
-        ? 'cursor-pointer rounded-[6px] bg-surface py-1.5 text-center text-sm font-semibold text-ink focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-1'
-        : 'cursor-pointer rounded-[6px] py-1.5 text-center text-sm font-medium text-muted transition-colors hover:text-ink focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-1';
+        ? 'flex min-h-[32px] cursor-pointer items-center justify-center rounded-[6px] bg-surface px-1 py-1.5 text-center text-sm font-semibold leading-tight text-ink focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-1'
+        : 'flex min-h-[32px] cursor-pointer items-center justify-center rounded-[6px] px-1 py-1.5 text-center text-sm font-medium leading-tight text-muted transition-colors hover:text-ink focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-1';
     }
   };
 
@@ -444,13 +357,14 @@ export interface HistoryToolbarHandle {
 
 export function createHistoryToolbar(options: HistoryToolbarOptions): HistoryToolbarHandle {
   const bar = document.createElement('div');
-  bar.className = 'flex flex-wrap items-center justify-between gap-2 border-t border-borderSubtle pt-2.5';
+  bar.className =
+    'flex flex-wrap items-center justify-between gap-2 border-0 border-t border-solid border-borderSubtle pt-2.5';
 
   const btnGroup = document.createElement('div');
   btnGroup.className = 'flex flex-wrap items-center gap-1.5';
 
   const btnClass =
-    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-solid border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed disabled:cursor-not-allowed disabled:opacity-50';
 
   const undoBtn = document.createElement('button');
   undoBtn.type = 'button';
@@ -470,7 +384,7 @@ export function createHistoryToolbar(options: HistoryToolbarOptions): HistoryToo
   revertBtn.type = 'button';
   revertBtn.setAttribute('data-history-revert', '');
   revertBtn.className =
-    'inline-flex h-8 cursor-pointer items-center rounded-[6px] px-2.5 text-xs font-medium text-muted transition-colors hover:bg-recessed hover:text-ink disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex h-8 cursor-pointer items-center rounded-[6px] border-0 bg-transparent px-2.5 text-xs font-medium text-muted transition-colors hover:bg-recessed hover:text-ink disabled:cursor-not-allowed disabled:opacity-50';
   revertBtn.textContent = 'Revert';
   revertBtn.addEventListener('click', options.onRevert);
 

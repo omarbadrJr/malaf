@@ -1,12 +1,12 @@
-# Vite-File — Brand Identity & Design System (`BRAND.md`)
+# Malaf — Brand Identity & Design System (`BRAND.md`)
 
-> **Status:** Approved direction (`Vite-File`), WCAG AA light/dark tokens verified, synced with official stack (`Vanilla TypeScript + Vite MPA + UnoCSS + Cloudflare Pages`).
+> **Status:** Approved direction (`Malaf`), WCAG AA light/dark tokens verified, synced with official stack (`Vanilla TypeScript + Vite MPA + UnoCSS + Cloudflare Pages`).
 
 ---
 
 ## 1. Brand Core & Positioning
 
-**Vite-File** is a free, instant, 100% client-side browser utility for image editing, PDF manipulation, and Markdown conversion, built for students and everyday users. Every operation runs locally inside the user's browser — zero file uploads, zero accounts, zero watermarks, zero server round-trips.
+**Malaf** is a free, instant, 100% client-side browser utility for image editing, PDF manipulation, and Markdown conversion, built for students and everyday users. Every operation runs locally inside the user's browser — zero file uploads, zero accounts, zero watermarks, zero server round-trips.
 
 - **Audience:** Students racing assignment deadlines, researchers wrangling PDFs, and general users who need quick, trustworthy file fixes without signing up or uploading personal documents to unknown servers.
 - **Personality:** Playful, modern, crisp, and reassuring. Approachable without feeling childish; fast and tactile like a well-organized print-shop desk.
@@ -40,7 +40,7 @@ Lead with the concrete differentiator: **instant, private, local browser process
   - **Primary Mark (Light Mode):** Front sheet in **Cobalt Ink** (`#2248E6`), back sheet in **Mint Sticker** (`#4AD4A3`) or **Marigold Sticker** (`#F7B93E`) with a crisp ground knockout.
   - **Primary Mark (Dark Mode):** Front sheet in **Cobalt Azure** (`#669AFF`), folded corner in `#B8D2FF`, back sheet in **Jade Mint** (`#4FD6A8`).
   - **Monochrome Mark:** Single-color `currentColor` using stroke/knockout overlap for high-contrast contexts and favicons.
-- **Wordmark:** `Vite-File` set in **Bricolage Grotesque** (Weight `700`, tight `-0.025em` tracking), never split into two clashing colors or styled with a gradient text fill.
+- **Wordmark:** `Malaf` set in **Bricolage Grotesque** (Weight `700`, tight `-0.025em` tracking), never split into two clashing colors or styled with a gradient text fill.
 - **Minimum Size & Clearspace:** Never render the mark smaller than `16px × 16px`; maintain clearspace equal to `25%` of the mark's width on all sides.
 
 ---
@@ -114,7 +114,7 @@ All text and icon tokens are mathematically verified to pass **WCAG 2.1 AA (≥ 
 
 ## 4. Typography & Privacy-First Font Loading
 
-All fonts **must be self-hosted as local WOFF2 files** (via `@fontsource-variable/*` packages or static assets in `public/fonts/`). **Zero requests to Google Fonts or any third-party font CDN** — preserving Vite-File's strict privacy promise and clean CSP.
+All fonts **must be self-hosted as local WOFF2 files** (via `@fontsource-variable/*` packages or static assets in `public/fonts/`). **Zero requests to Google Fonts or any third-party font CDN** — preserving Malaf's strict privacy promise and clean CSP.
 
 | Role | Typeface | Package | Weights | Usage |
 |---|---|---|---|---|
@@ -138,7 +138,7 @@ All fonts **must be self-hosted as local WOFF2 files** (via `@fontsource-variabl
 ## 5. Layout, Elevation, Radius & Motion
 
 ### Surface Hierarchy
-Vite-File is an **Operate-first** utility: the tool workspace and dropzone are the hero, never buried below marketing fluff.
+Malaf is an **Operate-first** utility: the tool workspace and dropzone are the hero, never buried below marketing fluff.
 - **Container widths:** `1120px` max-width for landing/directory views; `1280px` max-width for active workbench editors (cropper, PDF page organizer).
 - **Elevation:** Prefer crisp `1px solid var(--border-subtle)` borders over heavy drop shadows. Reserve subtle shadows (`0 8px 24px rgb(21 24 33 / 0.08)` in light mode) strictly for floating dialogs, popovers, and dragged PDF page thumbnails.
 - **Border Radii:**
@@ -157,7 +157,7 @@ Vite-File is an **Operate-first** utility: the tool workspace and dropzone are t
 
 ## 6. Core Component Primitives
 
-1. **Global Navigation:** Single sticky bar (`56px` height) with Concept #2 logo + `Vite-File` wordmark, concise category links (`Image Tools`, `PDF Tools`), and a `Light / Dark / System` theme toggle. No login button, no pricing link.
+1. **Global Navigation:** Single sticky bar (`56px` height) with Concept #2 logo + `Malaf` wordmark, concise category links (`Image Tools`, `PDF Tools`), and a `Light / Dark / System` theme toggle. No login button, no pricing link.
 2. **Local-First Dropzone:** Dashed `2px` border (`--border-strong`) transitioning to solid `--brand-primary` with `--brand-soft` tint on drag-over; keyboard-activatable `<button>` / `<label>` with explicit accepted formats and a quiet privacy line (`"Processed on your device. Never uploaded."`).
 3. **Tool Cards (Directory):** Clean flat cards (`--bg-surface`, `1px solid --border-subtle`) with category-tinted icon badge (`--cat-pdf-bg` or `--cat-image-bg`), direct verb title (`Merge PDF`, `Compress Image`), and a 1-line description.
 4. **Buttons:**

@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import functools
 import http.server
+import json
 import os
 import re
 import socketserver
+import subprocess
 import tempfile
 import threading
 from pathlib import Path
@@ -19,6 +21,8 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 
 MD_NOTES = FIXTURES / "sample-notes.md"
 MD_XSS = FIXTURES / "sample-xss.md"
+MD_FEATURES = FIXTURES / "sample-pdf-features.md"
+MD_MERMAID = FIXTURES / "sample-mermaid.md"
 HTML_SAMPLE = FIXTURES / "sample-page.html"
 LANDSCAPE_PNG = FIXTURES / "sample-landscape.png"
 
@@ -238,6 +242,32 @@ def verify_homepage_handoff(browser: Browser, base_url: str, errors: list[str]) 
 
 
 def verify_markdown_to_pdf(browser: Browser, base_url: str, errors: list[str]) -> None:
+    # Issue 71 regression: Mermaid diagrams must rasterize their colored theme CSS variables (not black boxes)
+    mermaid_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+    mermaid_page = mermaid_ctx.new_page()
+    attach_security_and_error_guards(mermaid_page, errors)
+    mermaid_page.goto(f"{base_url}/markdown-to-pdf", wait_until="networkidle")
+    mermaid_page.locator("[data-tool-file-input]").set_input_files(str(MD_MERMAID))
+    expect(mermaid_page.locator('[data-pdf-preview-page="1"] canvas')).to_be_visible()
+    expect(mermaid_page.locator("[data-md-pdf-preview-updating]")).to_be_hidden()
+    mermaid_colorful = mermaid_page.evaluate(
+        """() => {
+          const c = document.querySelector('[data-pdf-preview-page="1"] canvas');
+          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+          let colored = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 128) continue;
+            const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+            const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+            if (mx - mn > 25) colored += 1;
+          }
+          return colored;
+        }"""
+    )
+    assert mermaid_colorful > 500, f"Expected colored Mermaid diagram pixels in preview, got {mermaid_colorful}"
+    assert_clean_security_state(mermaid_page, errors)
+    mermaid_ctx.close()
+
     context = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
     page = context.new_page()
     allow_csp_attr = attach_security_and_error_guards(page, errors)
@@ -279,7 +309,107 @@ def verify_markdown_to_pdf(browser: Browser, base_url: str, errors: list[str]) -
     page.locator("[data-start-over-new-file]").click()
     expect(page.locator("[data-tool-dropzone]")).to_be_visible()
 
+    # Issue 71: local images, Mermaid rendering, clickable links, and box-drawing trees
+    page.locator("[data-tool-file-input]").set_input_files(str(MD_FEATURES))
+    expect(page.locator('[data-pdf-preview-page="1"] canvas')).to_be_visible()
+    expect(page.locator("[data-md-pdf-preview-updating]")).to_be_hidden()
+    expect(page.locator("[data-md-pdf-local-images-list]")).to_be_empty()
+    expect(page.locator("text=No local images added.")).to_be_visible()
+    expect(page.locator("[data-md-pdf-local-images-clear]")).to_be_hidden()
+    page.locator("[data-md-pdf-local-images-input]").set_input_files(str(LANDSCAPE_PNG))
+    expect(page.locator("[data-md-pdf-local-images-list]")).to_contain_text("sample-landscape.png")
+    expect(page.locator("[data-md-pdf-local-images-clear]")).to_be_visible()
+    expect(page.locator("[data-md-pdf-preview-updating]")).to_be_hidden()
+    preview_alerts = page.locator('[data-md-pdf-preview] [data-inline-alert="warning"]')
+    if preview_alerts.count() > 0:
+        preview_warning_text = preview_alerts.first.inner_text()
+        assert "Mermaid diagrams that couldn't be rendered" not in preview_warning_text, preview_warning_text
+        assert "Local images that couldn't be matched" not in preview_warning_text, preview_warning_text
+        assert "External image links were replaced" not in preview_warning_text, preview_warning_text
+
+    page.locator("[data-md-pdf-submit]").click()
+    expect(page.locator("[data-md-pdf-result]")).to_be_visible()
+    result_alert = page.locator('[data-md-pdf-result] [data-inline-alert="warning"]')
+    if result_alert.count() > 0:
+        result_warning_text = result_alert.inner_text()
+        assert "Mermaid diagrams that couldn't be rendered" not in result_warning_text, result_warning_text
+        assert "Local images that couldn't be matched" not in result_warning_text, result_warning_text
+
+    with page.expect_download() as features_dl_info:
+        page.locator("[data-result-download]").click()
+    features_dl = features_dl_info.value
+    with tempfile.TemporaryDirectory() as tmpdir:
+        feature_pdf = Path(tmpdir) / features_dl.suggested_filename
+        features_dl.save_as(str(feature_pdf))
+        probe_script = """
+import { PDFDocument, PDFArray, PDFDict, PDFName, PDFRef, PDFString } from 'pdf-lib';
+import fs from 'node:fs';
+const bytes = new Uint8Array(fs.readFileSync(process.argv[1]));
+const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+let uriLinks = [];
+let internalLinks = 0;
+let imageObjects = 0;
+for (const page of doc.getPages()) {
+  const annots = page.node.lookup(PDFName.of('Annots'));
+  if (annots instanceof PDFArray) {
+    for (let i = 0; i < annots.size(); i += 1) {
+      const annot = doc.context.lookup(annots.get(i), PDFDict);
+      const actionObj = annot.get(PDFName.of('A'));
+      if (actionObj) {
+        const action = doc.context.lookup(actionObj, PDFDict);
+        const uri = action.get(PDFName.of('URI'));
+        if (uri) uriLinks.push(doc.context.lookup(uri, PDFString).decodeText());
+      } else if (annot.get(PDFName.of('Dest'))) {
+        internalLinks += 1;
+      }
+    }
+  }
+  const resources = page.node.Resources();
+  const xObj = resources?.get(PDFName.of('XObject'));
+  if (xObj) {
+    const dict = doc.context.lookup(xObj, PDFDict);
+    for (const key of dict.keys()) {
+      const obj = doc.context.lookup(dict.get(key));
+      if (obj && obj.constructor.name === 'PDFRawStream') {
+        const subtype = obj.dict?.get(PDFName.of('Subtype'));
+        if (subtype && doc.context.lookup(subtype, PDFName).decodeText() === 'Image') {
+          imageObjects += 1;
+        }
+      }
+    }
+  }
+}
+console.log(JSON.stringify({ uriLinks, internalLinks, imageObjects }));
+"""
+        probe = subprocess.run(
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                probe_script,
+                str(feature_pdf),
+            ],
+            cwd=str(ROOT_DIR),
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        probe_data = json.loads(probe.stdout.strip())
+        assert "https://example.com/docs" in probe_data["uriLinks"], probe_data
+        assert probe_data["internalLinks"] >= 1, probe_data
+        assert probe_data["imageObjects"] >= 3, probe_data
+    page.wait_for_timeout(1200)
+    blob_stats = page.evaluate("() => window.__blobStats")
+    assert blob_stats["created"] >= 1 and blob_stats["revoked"] >= blob_stats["created"], blob_stats
+    assert_clean_security_state(page, errors)
+
+    page.locator("[data-result-start-over]").click()
+    page.locator("[data-start-over-new-file]").click()
+    expect(page.locator("[data-tool-dropzone]")).to_be_visible()
+
     page.locator("[data-tool-file-input]").set_input_files(str(MD_NOTES))
+    expect(page.locator("[data-md-pdf-source-name]")).to_have_text("sample-notes.md")
+    expect(page.locator("[data-md-pdf-output-name]")).to_have_text("Output: sample-notes.pdf")
     expect(page.locator('[data-pdf-preview-page="1"]')).to_contain_text("A4 (595 × 842 pt)")
     a4_ratio = page.evaluate(
         """() => {
@@ -336,6 +466,8 @@ def verify_markdown_to_pdf(browser: Browser, base_url: str, errors: list[str]) -
     filename_input = page.locator("[data-md-pdf-filename-input]")
     expect(filename_input).to_have_value("sample-notes")
     filename_input.fill("Quarterly Summary")
+    expect(page.locator("[data-md-pdf-output-name]")).to_have_text("Output: Quarterly Summary.pdf")
+    expect(page.locator("[data-md-pdf-source-name]")).to_have_text("sample-notes.md")
     page.locator("[data-md-pdf-submit]").click()
     expect(page.locator("[data-md-pdf-result]")).to_be_visible()
 
@@ -452,6 +584,14 @@ def verify_markdown_editor(browser: Browser, base_url: str, errors: list[str]) -
     page.locator("[data-dialog-confirm]").click()
     assert textarea.input_value() == ""
 
+    # Issue 72: un-fenced directory tree indentation stays preformatted instead of collapsing
+    tree_md = "project/\n├── report.pdf\n└── code/\n    ├── index.php\n    └── style.css"
+    textarea.fill(tree_md)
+    expect(preview.locator("pre code")).to_contain_text("├── report.pdf")
+    tree_rendered = preview.locator("pre code").inner_text()
+    assert "└── code/\n    ├── index.php" in tree_rendered, tree_rendered
+    assert preview.locator("p", has_text="├──").count() == 0
+
     # Toolbar inserts formatting cleanly & Export as PDF hands off (clean input)
     textarea.fill("Hello")
     textarea.focus()
@@ -537,6 +677,10 @@ def verify_html_to_markdown(browser: Browser, base_url: str, errors: list[str]) 
 
     page.locator('[data-segment-value="*"]').click()
     expect(live_md).to_contain_text("*   First bullet")
+
+    page.locator('[data-segment-value="+"]').click()
+    expect(live_md).to_contain_text("+   First bullet")
+    expect(live_md).to_contain_text("+   Second bullet")
 
     page.locator('[data-segment-value="indented"]').click()
     expect(live_md).to_contain_text("    const x = 42;")
@@ -673,9 +817,67 @@ def verify_html_to_markdown(browser: Browser, base_url: str, errors: list[str]) 
             vp_w,
             r_pane_scroll,
         )
+        segment_overflow = r_page.evaluate(
+            """() => Array.from(document.querySelectorAll('[data-html-md-panel] [data-segment-value]'))
+              .filter(el => el.scrollWidth > el.clientWidth)
+              .map(el => ({ text: el.textContent, sw: el.scrollWidth, cw: el.clientWidth }))"""
+        )
+        assert not segment_overflow, (vp_w, segment_overflow)
+        r_page.locator("[data-html-md-source]").fill("<ul><li>Item</li></ul>")
+        r_page.locator('[data-segment-value="+"]').click()
+        expect(r_live).to_have_text(re.compile(r"^\+\s+Item\s*$"))
         assert_no_horizontal_overflow(r_page, f"/html-to-markdown split {vp_w}px")
         assert_clean_security_state(r_page, errors)
         r_ctx.close()
+
+
+def verify_singular_pluralization(browser: Browser, base_url: str, errors: list[str]) -> None:
+    context = browser.new_context(viewport={"width": 1280, "height": 800})
+    page = context.new_page()
+    attach_security_and_error_guards(page, errors)
+
+    # /markdown-to-pdf: 1 word, 1 page summary, and "with 1 page." live announcement
+    page.goto(f"{base_url}/markdown-to-pdf", wait_until="networkidle")
+    page.locator("[data-markdown-paste-trigger]").click()
+    page.locator("[data-md-pdf-source]").fill("Hello")
+    expect(page.locator("[data-markdown-to-pdf-app] section p.font-mono")).to_contain_text("1 word,")
+    page.locator("[data-md-pdf-submit]").click()
+    expect(page.locator("[data-md-pdf-result]")).to_be_visible()
+    expect(page.locator("[data-result-summary]")).to_have_text("1 page")
+    expect(page.locator('[data-markdown-to-pdf-app] aside > p[aria-live="polite"]')).to_contain_text(
+        "with 1 page."
+    )
+    assert_clean_security_state(page, errors)
+
+    # /html-to-markdown: live stats line shows "1 line," for single-line HTML
+    page.goto(f"{base_url}/html-to-markdown", wait_until="networkidle")
+    page.locator("[data-markdown-paste-trigger]").click()
+    page.locator("[data-html-md-source]").fill("<p>Hello</p>")
+    expect(page.locator("[data-html-md-mat] p.font-mono")).to_contain_text("1 line,")
+    assert_clean_security_state(page, errors)
+
+    # /markdown-to-html: live stats line shows "1 word," and result summary shows "1 word, sanitized HTML"
+    page.goto(f"{base_url}/markdown-to-html", wait_until="networkidle")
+    page.locator("[data-markdown-paste-trigger]").click()
+    page.locator("[data-md-html-source]").fill("Hello")
+    expect(page.locator("[data-markdown-to-html-app] section p.font-mono")).to_contain_text(
+        "1 word,"
+    )
+    page.locator("[data-md-html-submit]").click()
+    expect(page.locator("[data-md-html-result]")).to_be_visible()
+    expect(page.locator("[data-result-summary]")).to_have_text("1 word, sanitized HTML")
+    assert_clean_security_state(page, errors)
+
+    # /markdown-editor: "1 word, 1 char" and "1 word, 5 chars"
+    page.goto(f"{base_url}/markdown-editor", wait_until="networkidle")
+    editor = page.locator("[data-md-editor-input]")
+    editor.fill("a")
+    expect(page.locator("[data-md-editor-stats]")).to_have_text("1 word, 1 char")
+    editor.fill("Hello")
+    expect(page.locator("[data-md-editor-stats]")).to_have_text("1 word, 5 chars")
+    assert_clean_security_state(page, errors)
+
+    context.close()
 
 
 def main() -> None:
@@ -700,6 +902,7 @@ def main() -> None:
                 verify_markdown_to_html(browser, base_url, errors)
                 verify_markdown_editor(browser, base_url, errors)
                 verify_html_to_markdown(browser, base_url, errors)
+                verify_singular_pluralization(browser, base_url, errors)
             finally:
                 browser.close()
     finally:

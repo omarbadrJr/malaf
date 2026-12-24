@@ -49,7 +49,7 @@ Each tool is served as a dedicated static HTML route built by Vite's multi-page 
 
 - `/` — Directory homepage (browse/search tools, privacy summary, quick actions)
 - `/crop-image`, `/resize-image`, `/convert-image`, `/compress-image` — Image workbench routes
-- `/merge-pdf`, `/split-pdf`, `/reorder-pdf`, `/pdf-to-images`, `/images-to-pdf` — PDF workbench routes
+- `/merge-pdf`, `/split-pdf`, `/reorder-pdf`, `/pdf-to-images`, `/images-to-pdf`, `/pdf-to-markdown` — PDF workbench routes
 - `/markdown-to-pdf`, `/markdown-to-html`, `/markdown-editor`, `/html-to-markdown` — Markdown workbench routes
 - `/privacy`, `/supported-formats` — Static informational pages
 
@@ -75,6 +75,7 @@ Processing logic lives in pure TypeScript modules under `src/operations/` *(plan
 ### 3.2 PDF Processing Engine (`src/features/pdf/`)
 - **Structure (`pdf-lib`, fallback `@cantoo/pdf-lib`):** Merge, split by page range, extract selected pages, reorder, rotate (90° increments), delete pages, and images-to-PDF.
 - **Rendering (`pdfjs-dist`):** Render page previews, thumbnails, and PDF-to-PNG/JPEG exports on Canvas.
+  - **Text extraction:** Use PDF.js `getTextContent()` locally for `/pdf-to-markdown`; preserve page boundaries in Markdown and report when the PDF has no selectable text. Scanned pages require OCR outside this tool.
   - **Self-hosted assets:** Bundle and serve PDF.js Web Worker, `cmaps/`, and `standard_fonts/` from `public/assets/pdfjs/` so academic, LaTeX, math, and non-Latin PDFs render accurately without external CDN fetches.
 - **Multi-file packaging (`fflate`):** Bundle multi-page image exports and multi-PDF extractions into a single client-side `.zip` download by default to avoid browser multi-download blocks.
 - **Error boundaries:** Catch encrypted/password-protected, malformed, or unsupported PDFs cleanly without crashing the page. Never attempt password bypass.
@@ -108,9 +109,8 @@ vite-file/
 ├── 404.html                     # Custom HTTP 404 page (disables Cloudflare Pages SPA fallback)
 ├── public/
 │   ├── _headers                 # Cloudflare Pages CSP, crawler & cache headers
-│   ├── _redirects               # 301 consolidation redirects -> vite-file.omarbadr.tech
 │   ├── robots.txt               # Search & AI search/GEO crawler permissions + sitemap link
-│   ├── sitemap.xml              # Canonical XML sitemap (17 indexable HTML routes)
+│   ├── sitemap.xml              # Canonical XML sitemap (18 indexable HTML routes)
 │   ├── llms.txt                 # Concise llmstxt.org summary for AI assistants & crawlers
 │   ├── llms-full.txt            # Detailed Markdown product & tool reference for GEO
 │   ├── favicon.svg              # Logo Concept #2
@@ -160,7 +160,7 @@ vite-file/
   - Output directory: `dist`
 - **Domain Routing (`omarbadr.tech` coexistence):**
   - Apex `omarbadr.tech` remains served by its existing Cloudflare Worker.
-  - `vite-file.omarbadr.tech` is the canonical **Custom Domain** on the `vitefile` Cloudflare Pages project (proxied `CNAME` → `vitefile.pages.dev`, automatic HTTPS). Legacy `vitefile.omarbadr.tech` and `vitefile.pages.dev` 301-redirect to `https://vite-file.omarbadr.tech/:splat` via `public/_redirects`.
+  - `malaf.omarbadr.tech` is the canonical **Custom Domain** on the `vitefile` Cloudflare Pages project (proxied `CNAME` → `vitefile.pages.dev`, automatic HTTPS). Legacy hosts (`vite-file.omarbadr.tech`, `vitefile.omarbadr.tech`, and `vitefile.pages.dev`) 301-redirect to `https://malaf.omarbadr.tech` via Cloudflare Redirect Rules / Bulk Redirects (Cloudflare Pages `public/_redirects` only supports relative paths).
   - Static `404.html` ensures Cloudflare Pages returns HTTP `404` (`X-Robots-Tag: noindex, follow`) on missing routes/assets rather than falling back to `index.html` with `200 text/html`.
   - Verify the apex Worker does not define a wildcard `*.omarbadr.tech/*` route that would intercept the `vite-file` subdomain.
 - **Caching:**

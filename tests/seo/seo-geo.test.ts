@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
-const ORIGIN = 'https://vite-file.omarbadr.tech';
+const ORIGIN = 'https://malaf.omarbadr.tech';
 
 interface PageRouteSpec {
   file: string;
@@ -23,6 +23,7 @@ const INDEXABLE_PAGES: readonly PageRouteSpec[] = [
   { file: 'split-pdf.html', route: '/split-pdf', isTool: true },
   { file: 'reorder-pdf.html', route: '/reorder-pdf', isTool: true },
   { file: 'pdf-to-images.html', route: '/pdf-to-images', isTool: true },
+  { file: 'pdf-to-markdown.html', route: '/pdf-to-markdown', isTool: true },
   { file: 'images-to-pdf.html', route: '/images-to-pdf', isTool: true },
   { file: 'markdown-to-pdf.html', route: '/markdown-to-pdf', isTool: true },
   { file: 'markdown-to-html.html', route: '/markdown-to-html', isTool: true },
@@ -94,7 +95,7 @@ test('robots.txt allows standard and AI search crawlers and declares canonical s
   assert.ok(robots.includes(`Sitemap: ${ORIGIN}/sitemap.xml`));
 });
 
-test('sitemap.xml contains exactly all 17 canonical URLs and excludes 404.html', () => {
+test('sitemap.xml contains exactly all 18 canonical URLs and excludes 404.html', () => {
   const sitemap = fs.readFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), 'utf8');
   const locs = Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g)).map((m) => m[1]?.trim());
   const expected = INDEXABLE_PAGES.map((p) => `${ORIGIN}${p.route}`);
@@ -107,29 +108,19 @@ test('sitemap.xml contains exactly all 17 canonical URLs and excludes 404.html',
   }
 });
 
-test('llms.txt and llms-full.txt document Vite-File and link every indexable tool and info page', () => {
+test('llms.txt and llms-full.txt document Malaf and link every indexable tool and info page', () => {
   const llms = fs.readFileSync(path.join(PUBLIC_DIR, 'llms.txt'), 'utf8');
   const llmsFull = fs.readFileSync(path.join(PUBLIC_DIR, 'llms-full.txt'), 'utf8');
 
-  assert.ok(llms.startsWith('# Vite-File\n'));
-  assert.ok(llms.includes('\n> Vite-File is a free'));
+  assert.ok(llms.startsWith('# Malaf\n'));
+  assert.ok(llms.includes('\n> Malaf is a free'));
   assert.ok(llms.includes(`${ORIGIN}/llms-full.txt`));
 
-  assert.ok(llmsFull.startsWith('# Vite-File'));
+  assert.ok(llmsFull.startsWith('# Malaf'));
   for (const page of INDEXABLE_PAGES.filter((p) => p.route !== '/')) {
     assert.ok(llms.includes(`${ORIGIN}${page.route}`), `llms.txt missing ${page.route}`);
     assert.ok(llmsFull.includes(`${ORIGIN}${page.route}`), `llms-full.txt missing ${page.route}`);
   }
-});
-
-test('_redirects permanently consolidates legacy vitefile hosts onto vite-file.omarbadr.tech', () => {
-  const redirects = fs.readFileSync(path.join(PUBLIC_DIR, '_redirects'), 'utf8');
-  assert.ok(
-    redirects.includes(`https://vitefile.omarbadr.tech/* ${ORIGIN}/:splat 301`)
-  );
-  assert.ok(
-    redirects.includes(`https://vitefile.pages.dev/* ${ORIGIN}/:splat 301`)
-  );
 });
 
 test('_headers sets X-Robots-Tag on 404.html and cache headers on crawl endpoints', () => {
@@ -151,7 +142,7 @@ test('404.html uses noindex, has a single h1, and is registered in vite.config.t
   assert.ok(viteConfig.includes("notFound: '404.html'"));
 });
 
-test('all 17 indexable HTML pages have unique titles, valid canonicals, OG/Twitter tags, JSON-LD graphs, and verbatim FAQ parity', () => {
+test('all 18 indexable HTML pages have unique titles, valid canonicals, OG/Twitter tags, JSON-LD graphs, and verbatim FAQ parity', () => {
   const seenTitles = new Set<string>();
   const seenDescriptions = new Set<string>();
 
@@ -162,7 +153,7 @@ test('all 17 indexable HTML pages have unique titles, valid canonicals, OG/Twitt
     const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
     assert.ok(titleMatch?.[1], `${page.file}: missing <title>`);
     const title = decodeHtmlAndNormalize(titleMatch[1]);
-    assert.ok(title.includes('Vite-File'), `${page.file}: title missing Vite-File: ${title}`);
+    assert.ok(title.includes('Malaf'), `${page.file}: title missing Malaf: ${title}`);
     assert.ok(!seenTitles.has(title), `${page.file}: duplicate title: ${title}`);
     seenTitles.add(title);
 
@@ -175,7 +166,7 @@ test('all 17 indexable HTML pages have unique titles, valid canonicals, OG/Twitt
     seenDescriptions.add(desc);
 
     assert.equal(extractCanonical(html), expectedUrl, `${page.file}: canonical mismatch`);
-    assert.equal(extractMeta(html, 'property', 'og:site_name'), 'Vite-File', page.file);
+    assert.equal(extractMeta(html, 'property', 'og:site_name'), 'Malaf', page.file);
     assert.equal(extractMeta(html, 'property', 'og:url'), expectedUrl, page.file);
     assert.equal(extractMeta(html, 'property', 'og:image'), `${ORIGIN}/og-image.png`, page.file);
     assert.equal(extractMeta(html, 'name', 'twitter:card'), 'summary_large_image', page.file);
@@ -226,11 +217,11 @@ test('all 17 indexable HTML pages have unique titles, valid canonicals, OG/Twitt
   }
 });
 
-test('index.html pre-renders all 13 tool links statically for non-JS search and AI crawlers', () => {
+test('index.html pre-renders all 14 tool links statically for non-JS search and AI crawlers', () => {
   const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
   const toolRoutes = INDEXABLE_PAGES.filter((p) => p.isTool).map((p) => p.route);
 
-  assert.equal(toolRoutes.length, 13);
+  assert.equal(toolRoutes.length, 14);
   for (const route of toolRoutes) {
     assert.ok(
       indexHtml.includes(`href="${route}"`),

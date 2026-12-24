@@ -22,7 +22,7 @@ export interface MarkdownToHtmlResult {
 }
 
 export type HtmlHeadingStyle = 'atx' | 'setext';
-export type HtmlBulletMarker = '-' | '*';
+export type HtmlBulletMarker = '-' | '*' | '+';
 export type HtmlCodeBlockStyle = 'fenced' | 'indented';
 
 export interface HtmlToMarkdownOptions {
@@ -61,10 +61,15 @@ export interface MarkdownToPdfOptions {
   title?: string;
 }
 
+export interface MarkdownLocalImage {
+  bytes: Uint8Array;
+}
+
 export interface MarkdownToPdfInput {
   markdown: string;
   sourceName?: string;
   options: MarkdownToPdfOptions;
+  localImages?: ReadonlyMap<string, MarkdownLocalImage>;
 }
 
 export interface MarkdownToPdfResult {
@@ -75,6 +80,9 @@ export interface MarkdownToPdfResult {
   outputBytes: number;
   substitutedGlyphCount: number;
   skippedExternalImageCount: number;
+  skippedLocalImageCount: number;
+  mermaidRenderedCount: number;
+  mermaidFailedCount: number;
 }
 
 export interface TextStats {
@@ -91,6 +99,7 @@ export interface PdfInlineSpan {
   code?: boolean;
   strike?: boolean;
   link?: boolean;
+  href?: string;
 }
 
 export interface PdfListItemBlock {

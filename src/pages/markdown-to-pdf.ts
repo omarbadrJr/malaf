@@ -25,6 +25,7 @@ import { mountSiteFooter } from '../components/site-footer.ts';
 import { mountThemeSwitch } from '../components/theme-switch.ts';
 import { convertMarkdownToPdf } from '../operations/markdown/markdown-to-pdf.ts';
 import type {
+  MarkdownLocalImage,
   MarkdownToPdfInput,
   MarkdownToPdfOptions,
   MarkdownToPdfResult,
@@ -47,6 +48,7 @@ import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 type ViewMode = 'preview' | 'edit';
 
@@ -90,6 +92,31 @@ function filenameStem(rawName: string | undefined): string {
   return buildMarkdownOutputFilename(rawName, 'document', 'pdf').replace(/\.pdf$/i, '');
 }
 
+function collectPdfWarnings(res: MarkdownToPdfResult): string[] {
+  const warnings: string[] = [];
+  if (res.substitutedGlyphCount > 0) {
+    warnings.push(
+      'PDF export uses built-in standard Latin fonts; characters outside Latin-1 were replaced so the document builds cleanly.'
+    );
+  }
+  if (res.skippedExternalImageCount > 0) {
+    warnings.push(
+      'External image links were replaced with placeholders so PDF generation stays offline.'
+    );
+  }
+  if (res.skippedLocalImageCount > 0) {
+    warnings.push(
+      "Local images that couldn't be matched or decoded were replaced with placeholders. Add matching files under Local images."
+    );
+  }
+  if (res.mermaidFailedCount > 0) {
+    warnings.push(
+      "Mermaid diagrams that couldn't be rendered were kept as code blocks."
+    );
+  }
+  return warnings;
+}
+
 const themeSwitchEl = document.querySelector<HTMLElement>('[data-theme-switch]');
 if (themeSwitchEl) {
   mountThemeSwitch(themeSwitchEl);
@@ -117,6 +144,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
   let fontScale: PdfFontScale = 'standard';
   let includePageNumbers = true;
   let backgroundColor = rgbChannelsToHex(255, 255, 255);
+  let localImages = new Map<string, MarkdownLocalImage>();
   let showAllPreviewPages = false;
   let previewPageCount = 0;
   let latestResult: MarkdownToPdfResult | null = null;
@@ -162,6 +190,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
     sourceName = undefined;
     outputStem = 'document';
     markdownText = '';
+    localImages = new Map<string, MarkdownLocalImage>();
     showAllPreviewPages = false;
     previewPageCount = 0;
     latestResult = null;
@@ -182,6 +211,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
         sourceName = 'document.md';
         outputStem = 'document';
         markdownText = '# Notes\n\nWrite or paste Markdown here, then choose **Convert to PDF**.';
+        localImages = new Map<string, MarkdownLocalImage>();
         viewMode = 'edit';
         showAllPreviewPages = false;
         latestResult = null;
@@ -203,6 +233,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
       sourceName = file.name;
       outputStem = filenameStem(file.name);
       markdownText = content;
+      localImages = new Map<string, MarkdownLocalImage>();
       viewMode = 'preview';
       showAllPreviewPages = false;
       latestResult = null;
@@ -237,39 +268,45 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
     matHeader.className = 'mb-3 flex flex-wrap items-center justify-between gap-3';
 
     const fileMeta = document.createElement('div');
-    fileMeta.className = 'min-w-0';
+    fileMeta.className = 'flex min-w-0 flex-1 basis-[200px] flex-col gap-0.5';
 
     const fileLabel = document.createElement('p');
+    fileLabel.setAttribute('data-md-pdf-source-name', '');
     fileLabel.className = 'm-0 truncate text-sm font-semibold text-ink';
+
+    const outputLabel = document.createElement('p');
+    outputLabel.setAttribute('data-md-pdf-output-name', '');
+    outputLabel.className = 'm-0 truncate text-xs text-muted';
 
     const statsLine = document.createElement('p');
     statsLine.className = 'm-0 font-mono text-[0.8125rem] tabular-nums text-muted';
 
     const updateHeaderMeta = (): void => {
+      const resolvedSourceName = sourceName ?? 'document.md';
+      fileLabel.textContent = resolvedSourceName;
+      fileLabel.title = resolvedSourceName;
+
       const resolvedPdfName = buildMarkdownOutputFilename(
         outputStem.trim() || sourceName,
         'document',
         'pdf'
       );
-      fileLabel.textContent = resolvedPdfName;
-      fileLabel.title = resolvedPdfName;
+      outputLabel.textContent = `Output: ${resolvedPdfName}`;
+      outputLabel.title = resolvedPdfName;
 
       const stats = computeTextStats(markdownText);
-      const nf = new Intl.NumberFormat('en-US');
       const parts = [
-        `${nf.format(stats.words)} words`,
+        formatCount(stats.words, 'word'),
         formatFileSize(stats.bytes),
       ];
       if (previewPageCount > 0) {
-        parts.push(
-          `${nf.format(previewPageCount)} ${previewPageCount === 1 ? 'page' : 'pages'}`
-        );
+        parts.push(formatCount(previewPageCount, 'page'));
       }
       statsLine.textContent = parts.join(', ');
     };
     updateHeaderMeta();
 
-    fileMeta.append(fileLabel, statsLine);
+    fileMeta.append(fileLabel, outputLabel, statsLine);
 
     const headerRight = document.createElement('div');
     headerRight.className = 'flex flex-wrap items-center gap-2';
@@ -363,6 +400,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
             markdown: markdownText,
             sourceName,
             options: buildCurrentOptions(),
+            localImages: new Map(localImages),
           },
           {
             signal: ac.signal,
@@ -387,19 +425,9 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
 
         const nextChildren: HTMLElement[] = [];
 
-        if (res.skippedExternalImageCount > 0 || res.substitutedGlyphCount > 0) {
-          const notes: string[] = [];
-          if (res.skippedExternalImageCount > 0) {
-            notes.push(
-              'External image links are shown as offline placeholders in PDF output.'
-            );
-          }
-          if (res.substitutedGlyphCount > 0) {
-            notes.push(
-              'PDF export uses built-in standard Latin fonts; characters outside Latin-1 were replaced.'
-            );
-          }
-          nextChildren.push(createInlineAlert(notes.join(' '), 'warning'));
+        const previewWarnings = collectPdfWarnings(res);
+        if (previewWarnings.length > 0) {
+          nextChildren.push(createInlineAlert(previewWarnings.join(' '), 'warning'));
         }
 
         const nf = new Intl.NumberFormat('en-US');
@@ -461,7 +489,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
           expandBtn.setAttribute('data-pdf-preview-show-all', '');
           expandBtn.className =
             'h-10 self-center cursor-pointer rounded-[10px] border border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed';
-          expandBtn.textContent = `Show all ${nf.format(totalPages)} pages`;
+          expandBtn.textContent = `Show all ${formatCount(totalPages, 'page')}`;
           expandBtn.addEventListener('click', () => {
             showAllPreviewPages = true;
             void renderPaginatedPdfPreview();
@@ -476,7 +504,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
         updateHeaderMeta();
         previewPane.replaceChildren(...nextChildren);
         updatingPill.hidden = true;
-        statusAnnouncement.textContent = `Preview updated: ${nf.format(totalPages)} ${totalPages === 1 ? 'page' : 'pages'}.`;
+        statusAnnouncement.textContent = `Preview updated: ${formatCount(totalPages, 'page')}.`;
       } catch (error: unknown) {
         if (nextDoc) {
           await destroyPdfJsDocument(nextDoc);
@@ -684,6 +712,133 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
     syncPresetPressed();
     bgWrap.append(bgControl.element, presetRow);
 
+    const localImagesField = document.createElement('fieldset');
+    localImagesField.className = 'm-0 flex min-w-0 flex-col gap-2 border-0 p-0';
+
+    const localImagesLegend = document.createElement('legend');
+    localImagesLegend.className = 'p-0 text-sm font-medium text-ink';
+    localImagesLegend.textContent = 'Local images';
+
+    const localImagesHelp = document.createElement('p');
+    localImagesHelp.id = 'md-pdf-local-images-help';
+    localImagesHelp.className = 'm-0 text-sm text-muted';
+    localImagesHelp.textContent =
+      'Add PNG, JPEG, WebP, or GIF files to embed images referenced by relative path or filename in your Markdown.';
+
+    const addImagesLabel = document.createElement('label');
+    addImagesLabel.className =
+      'inline-flex h-8 w-fit cursor-pointer items-center rounded-[6px] border border-solid border-borderStrong bg-ground px-3 text-sm font-medium text-ink transition-colors hover:bg-recessed focus-within:outline focus-within:outline-2 focus-within:outline-brand';
+
+    const addImagesInput = document.createElement('input');
+    addImagesInput.id = 'md-pdf-local-images';
+    addImagesInput.type = 'file';
+    addImagesInput.multiple = true;
+    addImagesInput.accept = '.png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif';
+    addImagesInput.setAttribute('data-md-pdf-local-images-input', '');
+    addImagesInput.className = 'sr-only';
+    addImagesInput.setAttribute('aria-describedby', localImagesHelp.id);
+    addImagesLabel.append(addImagesInput, document.createTextNode('Add images'));
+
+    const localImagesEmpty = document.createElement('p');
+    localImagesEmpty.className = 'm-0 text-sm text-muted';
+    localImagesEmpty.textContent = 'No local images added.';
+
+    const localImagesList = document.createElement('ul');
+    localImagesList.setAttribute('data-md-pdf-local-images-list', '');
+    localImagesList.className = '-m-1.5 flex max-h-36 list-none flex-col gap-1.5 overflow-y-auto p-1.5';
+
+    const clearImagesBtn = document.createElement('button');
+    clearImagesBtn.type = 'button';
+    clearImagesBtn.setAttribute('data-md-pdf-local-images-clear', '');
+    clearImagesBtn.className =
+      'inline-flex h-8 w-fit cursor-pointer items-center rounded-[6px] border border-solid border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed';
+
+    clearImagesBtn.textContent = 'Clear images';
+
+    const localImagesStatus = document.createElement('p');
+    localImagesStatus.className = 'sr-only';
+    localImagesStatus.setAttribute('aria-live', 'polite');
+
+    const refreshLocalImages = (): void => {
+      localImagesList.textContent = '';
+      const names = Array.from(localImages.keys()).sort((a, b) => a.localeCompare(b));
+      localImagesEmpty.hidden = names.length > 0;
+      clearImagesBtn.hidden = names.length === 0;
+      for (const name of names) {
+        const row = document.createElement('li');
+        row.className = 'flex min-w-0 items-center justify-between gap-2';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'min-w-0 truncate text-sm text-ink';
+        nameEl.textContent = name;
+        nameEl.title = name;
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className =
+          'h-8 shrink-0 cursor-pointer rounded-[6px] border border-solid border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed';
+        removeBtn.textContent = 'Remove';
+        removeBtn.setAttribute('aria-label', `Remove ${name}`);
+        removeBtn.addEventListener('click', () => {
+          localImages.delete(name);
+          refreshLocalImages();
+          localImagesStatus.textContent = `Removed ${name}.`;
+          latestResult = null;
+          onSettingChanged(0);
+        });
+        row.append(nameEl, removeBtn);
+        localImagesList.appendChild(row);
+      }
+    };
+
+    addImagesInput.addEventListener('change', () => {
+      const files = Array.from(addImagesInput.files ?? []);
+      addImagesInput.value = '';
+      if (files.length === 0) return;
+      const targetMap = localImages;
+      void (async () => {
+        const entries: Array<[string, MarkdownLocalImage]> = [];
+        for (const file of files) {
+          try {
+            const buffer = await file.arrayBuffer();
+            const bytes = new Uint8Array(buffer);
+            if (bytes.length === 0) continue;
+            entries.push([file.name, { bytes }]);
+          } catch {
+            continue;
+          }
+        }
+        if (!addImagesLabel.isConnected || localImages !== targetMap) return;
+        if (entries.length === 0) return;
+        for (const [name, image] of entries) {
+          localImages.set(name, image);
+        }
+        refreshLocalImages();
+        localImagesStatus.textContent = `Added ${formatCount(entries.length, 'image')}.`;
+        latestResult = null;
+        onSettingChanged(0);
+      })();
+    });
+
+    clearImagesBtn.addEventListener('click', () => {
+      if (localImages.size === 0) return;
+      const count = localImages.size;
+      localImages.clear();
+      refreshLocalImages();
+      localImagesStatus.textContent = `Cleared ${formatCount(count, 'image')}.`;
+      latestResult = null;
+      onSettingChanged(0);
+    });
+
+    refreshLocalImages();
+    localImagesField.append(
+      localImagesLegend,
+      addImagesLabel,
+      localImagesHelp,
+      localImagesEmpty,
+      localImagesList,
+      clearImagesBtn,
+      localImagesStatus
+    );
+
     const pageNumbersWrap = document.createElement('label');
     pageNumbersWrap.className =
       'flex cursor-pointer items-center gap-2.5 text-sm font-medium text-ink';
@@ -739,6 +894,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
           markdown: markdownText,
           sourceName,
           options: buildCurrentOptions(),
+          localImages: new Map(localImages),
         },
         convertMarkdownToPdf
       );
@@ -756,28 +912,17 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
       if (!res) return;
 
       latestResult = res;
-      const warnings: string[] = [];
-      if (res.substitutedGlyphCount > 0) {
-        warnings.push(
-          'PDF export uses built-in standard Latin fonts; characters outside Latin-1 were replaced so the document builds cleanly.'
-        );
-      }
-      if (res.skippedExternalImageCount > 0) {
-        warnings.push(
-          'External image links were replaced with placeholders so PDF generation stays offline.'
-        );
-      }
+      const warnings = collectPdfWarnings(res);
 
       const outputFile = new File([res.blob], res.filename, {
         type: 'application/pdf',
       });
-      const nf = new Intl.NumberFormat('en-US');
 
       resultSlot.textContent = '';
       resultSlot.appendChild(
         createMarkdownResultCard({
           title: 'Converted to PDF',
-          summaryText: `${nf.format(res.pageCount)} ${res.pageCount === 1 ? 'page' : 'pages'}`,
+          summaryText: formatCount(res.pageCount, 'page'),
           sizeComparison: `${formatFileSize(res.inputBytes)} → ${formatFileSize(res.outputBytes)}`,
           downloadLabel: 'Download PDF',
           outputFile,
@@ -809,7 +954,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
 
       settingsBody.hidden = true;
       resultSlot.hidden = false;
-      statusAnnouncement.textContent = `Converted ${res.filename} with ${res.pageCount} pages.`;
+      statusAnnouncement.textContent = `Converted ${res.filename} with ${formatCount(res.pageCount, 'page')}.`;
       resultSlot.querySelector<HTMLButtonElement>('[data-result-download]')?.focus();
     };
 
@@ -823,6 +968,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
       marginControl.element,
       scaleControl.element,
       bgWrap,
+      localImagesField,
       filenameFieldWrap,
       pageNumbersWrap,
       actionBar

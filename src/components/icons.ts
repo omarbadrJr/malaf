@@ -192,6 +192,19 @@ export function createPdfToImagesIcon(options?: IconOptions): SVGSVGElement {
   );
 }
 
+export function createPdfToMarkdownIcon(options?: IconOptions): SVGSVGElement {
+  // PDF page with selectable text becoming Markdown.
+  return createSvg(
+    [
+      { tag: 'path', attrs: { d: 'M3.5 4A1.5 1.5 0 0 1 5 2.5h4.5L12 5v2' } },
+      { tag: 'path', attrs: { d: 'M3.5 4v10A1.5 1.5 0 0 0 5 15.5h2' } },
+      { tag: 'path', attrs: { d: 'M5.5 8h4M5.5 10h2.5' } },
+      { tag: 'path', attrs: { d: 'M11.5 9v7M15.5 9v7M10 11h7M10 14h7' } },
+    ],
+    options,
+  );
+}
+
 export function createImagesToPdfIcon(options?: IconOptions): SVGSVGElement {
   // Image frame becoming a sheet
   return createSvg(
@@ -421,6 +434,16 @@ export function createTrashIcon(options?: IconOptions): SVGSVGElement {
 export function createCloseIcon(options?: IconOptions): SVGSVGElement {
   return createSvg(
     [{ tag: 'path', attrs: { d: 'm5 5 10 10M15 5 5 15' } }],
+    options,
+  );
+}
+
+export function createSearchIcon(options?: IconOptions): SVGSVGElement {
+  return createSvg(
+    [
+      { tag: 'circle', attrs: { cx: '8.75', cy: '8.75', r: '4.75' } },
+      { tag: 'path', attrs: { d: 'm12.25 12.25 4 4' } },
+    ],
     options,
   );
 }

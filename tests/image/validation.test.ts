@@ -9,6 +9,7 @@ import {
 } from '../../src/operations/shared/file-validation.ts';
 import { formatFileSize } from '../../src/utils/format-size.ts';
 
+const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 const FIXTURES_DIR = path.resolve(import.meta.dirname, '../fixtures');
 
 test('validateFileType accepts matching MIME or extension fallback', () => {
@@ -84,4 +85,28 @@ test('deterministic test fixtures exist with valid headers and EXIF orientation 
 
   const corrupt = fs.readFileSync(path.join(FIXTURES_DIR, 'corrupt-image.jpg'));
   assert.notEqual(corrupt[0], 0xff);
+});
+
+test('image tool HTML pages consistently state the 16.7 MP pixel limit', () => {
+  const pages = [
+    'crop-image.html',
+    'resize-image.html',
+    'convert-image.html',
+    'compress-image.html',
+    'images-to-pdf.html',
+  ] as const;
+
+  for (const page of pages) {
+    const html = fs.readFileSync(path.join(ROOT_DIR, page), 'utf8');
+    assert.match(
+      html,
+      /16\.7(?:\s|&nbsp;|\u00A0)MP/,
+      `${page} should state the 16.7 MP pixel limit`
+    );
+    assert.doesNotMatch(
+      html,
+      /(?<![\d.])16(?:\s|&nbsp;|\u00A0)MP\b/,
+      `${page} must not state a rounded 16-MP pixel limit`
+    );
+  }
 });

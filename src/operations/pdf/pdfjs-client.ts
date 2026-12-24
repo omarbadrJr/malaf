@@ -105,9 +105,10 @@ export async function renderPdfPageToCanvas(
 export async function renderPdfPageThumbnailUrl(
   pdfDoc: PDFDocumentProxy,
   pageNumber: number,
-  maxEdge = 280
+  maxEdge = 280,
+  rotationDelta = 0
 ): Promise<{ url: string; width: number; height: number }> {
-  const rendered = await renderPdfPageToCanvas(pdfDoc, pageNumber, { maxEdge });
+  const rendered = await renderPdfPageToCanvas(pdfDoc, pageNumber, { maxEdge, rotationDelta });
   try {
     const blob = await canvasToVerifiedBlob(rendered.canvas, 'image/png');
     return {

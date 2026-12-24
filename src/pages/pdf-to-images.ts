@@ -40,6 +40,7 @@ import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 type PageScope = 'all' | 'range';
 type ScaleOption = '1' | '1.5' | '2';
@@ -219,7 +220,7 @@ function mountPdfToImagesApp(root: HTMLElement): void {
       'flex items-center gap-2.5 font-mono text-[0.8125rem] tabular-nums text-muted';
 
     const pagesEl = document.createElement('span');
-    pagesEl.textContent = `${totalPages} ${totalPages === 1 ? 'page' : 'pages'}`;
+    pagesEl.textContent = formatCount(totalPages, 'page');
 
     const sizeEl = document.createElement('span');
     sizeEl.textContent = formatFileSize(file.size);
@@ -231,7 +232,7 @@ function mountPdfToImagesApp(root: HTMLElement): void {
     if (totalPages > 100) {
       warningSlot.appendChild(
         createInlineAlert(
-          `This PDF has ${totalPages} pages. Processing runs in your browser and may take a moment.`,
+          `This PDF has ${formatCount(totalPages, 'page')}. Processing runs in your browser and may take a moment.`,
           'warning'
         )
       );
@@ -387,7 +388,9 @@ function mountPdfToImagesApp(root: HTMLElement): void {
         disabledHint.textContent = isValid ? '' : 'Enter a valid page range to export.';
         disabledHint.hidden = isValid;
         submitBtn.textContent =
-          exportCount === 1 ? 'Export 1 image' : `Export ${exportCount} images (ZIP)`;
+          exportCount === 1
+            ? `Export ${formatCount(1, 'image')}`
+            : `Export ${formatCount(exportCount, 'image')} (ZIP)`;
       };
 
       submitBtn.addEventListener('click', () => {
@@ -454,10 +457,10 @@ function mountPdfToImagesApp(root: HTMLElement): void {
 
       rightCol.appendChild(
         createPdfResultCard({
-          title: `Exported ${result.pageCount} ${result.pageCount === 1 ? 'image' : 'images'}`,
+          title: `Exported ${formatCount(result.pageCount, 'image')}`,
           summaryText: result.isZip
-            ? `${result.pageCount} ${extLabel} images in ZIP`
-            : `1 ${extLabel} image`,
+            ? `${formatCount(result.pageCount, `${extLabel} image`)} in ZIP`
+            : formatCount(result.pageCount, `${extLabel} image`),
           sizeComparison: `${formatFileSize(result.originalBytes)} → ${formatFileSize(result.outputBytes)}`,
           downloadLabel: result.isZip ? 'Download ZIP' : `Download ${extLabel}`,
           outputFile,

@@ -37,6 +37,107 @@ const UNICODE_ASCII_FALLBACKS: Readonly<Record<string, string>> = {
   '\u2264': '<=',
   '\u2265': '>=',
   '\u2212': '-',
+  '\u2500': '-',
+  '\u2501': '-',
+  '\u2504': '-',
+  '\u2505': '-',
+  '\u2508': '-',
+  '\u2509': '-',
+  '\u254C': '-',
+  '\u254D': '-',
+  '\u2550': '=',
+  '\u2502': '|',
+  '\u2503': '|',
+  '\u2506': '|',
+  '\u2507': '|',
+  '\u250A': '|',
+  '\u250B': '|',
+  '\u254E': '|',
+  '\u254F': '|',
+  '\u2551': '|',
+  '\u250C': '+',
+  '\u250D': '+',
+  '\u250E': '+',
+  '\u250F': '+',
+  '\u2510': '+',
+  '\u2511': '+',
+  '\u2512': '+',
+  '\u2513': '+',
+  '\u2514': '`',
+  '\u2515': '+',
+  '\u2516': '+',
+  '\u2517': '+',
+  '\u2518': '+',
+  '\u2519': '+',
+  '\u251A': '+',
+  '\u251B': '+',
+  '\u251C': '|',
+  '\u251D': '+',
+  '\u251E': '+',
+  '\u251F': '+',
+  '\u2520': '+',
+  '\u2521': '+',
+  '\u2522': '+',
+  '\u2523': '+',
+  '\u2524': '+',
+  '\u2525': '+',
+  '\u2526': '+',
+  '\u2527': '+',
+  '\u2528': '+',
+  '\u2529': '+',
+  '\u252A': '+',
+  '\u252B': '+',
+  '\u252C': '+',
+  '\u252D': '+',
+  '\u252E': '+',
+  '\u252F': '+',
+  '\u2530': '+',
+  '\u2531': '+',
+  '\u2532': '+',
+  '\u2533': '+',
+  '\u2534': '+',
+  '\u2535': '+',
+  '\u2536': '+',
+  '\u2537': '+',
+  '\u2538': '+',
+  '\u2539': '+',
+  '\u253A': '+',
+  '\u253B': '+',
+  '\u253C': '+',
+  '\u253D': '+',
+  '\u253E': '+',
+  '\u253F': '+',
+  '\u2540': '+',
+  '\u2541': '+',
+  '\u2542': '+',
+  '\u2543': '+',
+  '\u2544': '+',
+  '\u2545': '+',
+  '\u2546': '+',
+  '\u2547': '+',
+  '\u2548': '+',
+  '\u2549': '+',
+  '\u254A': '+',
+  '\u254B': '+',
+  '\u2554': '+',
+  '\u2557': '+',
+  '\u255A': '+',
+  '\u255D': '+',
+  '\u2560': '+',
+  '\u2563': '+',
+  '\u2566': '+',
+  '\u2569': '+',
+  '\u256C': '+',
+  '\u256D': '+',
+  '\u256E': '+',
+  '\u256F': '+',
+  '\u2570': '+',
+  '\u25B8': '>',
+  '\u25B9': '>',
+  '\u25BE': 'v',
+  '\u25BF': 'v',
+  '\u25B4': '^',
+  '\u25B5': '^',
 };
 
 export function validateMarkdownFile(file: File): FileValidationResult {
@@ -44,7 +145,7 @@ export function validateMarkdownFile(file: File): FileValidationResult {
   if (!typeCheck.ok) {
     return {
       ok: false,
-      message: `Vite-File expected a Markdown file (.md, .markdown). ${typeCheck.message}`,
+      message: `Malaf expected a Markdown file (.md, .markdown). ${typeCheck.message}`,
     };
   }
   return validateFileSize(file, MAX_MARKDOWN_BYTES);
@@ -55,7 +156,7 @@ export function validateHtmlFile(file: File): FileValidationResult {
   if (!typeCheck.ok) {
     return {
       ok: false,
-      message: `Vite-File expected an HTML file (.html, .htm). ${typeCheck.message}`,
+      message: `Malaf expected an HTML file (.html, .htm). ${typeCheck.message}`,
     };
   }
   return validateFileSize(file, MAX_MARKDOWN_BYTES);
@@ -95,6 +196,186 @@ export function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})/;
+const GFM_TABLE_SEPARATOR_RE = /^\s*\|?(?:\s*:?-{1,}:?\s*\|)+\s*:?-{0,}:?\s*$/;
+const TREE_LINE_RE =
+  /^\s*(?:(?:[│|]\s*)*(?:[├└┌┐┘┤┬┴┼])|(?:[|`+]-{2,}))/;
+const INDENTED_LINE_RE = /^(?: {2,}|\t+)\S/;
+
+const STRUCTURAL_LINE_PATTERNS: readonly RegExp[] = [
+  /^\s{0,3}#{1,6}(?:\s|$)/,
+  /^\s{0,3}>/,
+  /^\s{0,3}(?:[-*+]|\d{1,9}[.)])\s+/,
+  /^\s{0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/,
+  /^\s{0,3}(?:=+|-+)\s*$/,
+  /^\s{0,3}<[A-Za-z!/]/,
+];
+
+interface MarkdownFence {
+  char: string;
+  length: number;
+}
+
+function matchFenceOpening(line: string): MarkdownFence | null {
+  const match = FENCE_OPEN_RE.exec(line);
+  const marker = match?.[1];
+  const char = marker?.[0];
+  if (!match || !marker || !char) return null;
+  if (char === '`' && line.slice(match[0].length).includes('`')) return null;
+  return { char, length: marker.length };
+}
+
+function isFenceClosing(line: string, fence: MarkdownFence): boolean {
+  const trimmed = line.replace(/^ {0,3}/, '');
+  if (!trimmed.startsWith(fence.char.repeat(fence.length))) return false;
+  return Array.from(trimmed).every((ch) => ch === fence.char || /\s/.test(ch));
+}
+
+function isMarkdownStructuralLine(line: string): boolean {
+  return STRUCTURAL_LINE_PATTERNS.some((pattern) => pattern.test(line));
+}
+
+function isTreeLine(line: string): boolean {
+  if (GFM_TABLE_SEPARATOR_RE.test(line)) return false;
+  return TREE_LINE_RE.test(line);
+}
+
+function isRootCandidateLine(line: string): boolean {
+  if (!line.trim() || INDENTED_LINE_RE.test(line)) return false;
+  if (/^\s*\|/.test(line)) return false;
+  if (isMarkdownStructuralLine(line) || isTreeLine(line)) return false;
+  const trimmed = line.trim();
+  if (/\s/.test(trimmed)) {
+    return /[\\/]$/.test(trimmed) || /\.[A-Za-z0-9]{1,10}$/.test(trimmed);
+  }
+  return !/[.!?;:,]$/.test(trimmed);
+}
+
+function findStructuredBlock(
+  lines: readonly string[],
+  start: number,
+  regionEnd: number
+): { start: number; end: number } | null {
+  const first = lines[start] ?? '';
+
+  if (isTreeLine(first)) {
+    let end = start;
+    while (end < regionEnd) {
+      const line = lines[end] ?? '';
+      if (isTreeLine(line) || INDENTED_LINE_RE.test(line)) {
+        end += 1;
+      } else {
+        break;
+      }
+    }
+    return end > start ? { start, end } : null;
+  }
+
+  if (!isRootCandidateLine(first)) return null;
+
+  const second = start + 1 < regionEnd ? lines[start + 1] ?? '' : '';
+  if (isTreeLine(second)) {
+    let end = start + 1;
+    while (end < regionEnd) {
+      const line = lines[end] ?? '';
+      if (isTreeLine(line) || INDENTED_LINE_RE.test(line)) {
+        end += 1;
+      } else {
+        break;
+      }
+    }
+    return { start, end };
+  }
+
+  let end = start + 1;
+  while (end < regionEnd && INDENTED_LINE_RE.test(lines[end] ?? '')) {
+    end += 1;
+  }
+  if (end - (start + 1) >= 2) {
+    return { start, end };
+  }
+  return null;
+}
+
+function createCodeFence(lines: readonly string[]): string {
+  let longestRun = 0;
+  for (const line of lines) {
+    for (const match of line.matchAll(/`+/g)) {
+      longestRun = Math.max(longestRun, match[0].length);
+    }
+  }
+  return '`'.repeat(Math.max(3, longestRun + 1));
+}
+
+/**
+ * Wraps un-fenced directory tree and indented directory blocks in a fenced
+ * code block so Markdown parsers preserve their line breaks and indentation
+ * instead of collapsing them into paragraph prose. Existing fenced blocks are
+ * left untouched.
+ */
+export function preserveMarkdownTreeBlocks(markdown: string): string {
+  const eol = markdown.includes('\r\n') ? '\r\n' : '\n';
+  const lines = markdown.split(/\r\n|\n|\r/);
+  const out: string[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i] ?? '';
+    const opening = matchFenceOpening(line);
+    if (opening) {
+      out.push(line);
+      i += 1;
+      while (i < lines.length) {
+        const fencedLine = lines[i] ?? '';
+        out.push(fencedLine);
+        i += 1;
+        if (isFenceClosing(fencedLine, opening)) break;
+      }
+      continue;
+    }
+
+    if (!line.trim() || isMarkdownStructuralLine(line)) {
+      out.push(line);
+      i += 1;
+      continue;
+    }
+
+    let regionEnd = i;
+    while (regionEnd < lines.length) {
+      const regionLine = lines[regionEnd] ?? '';
+      if (!regionLine.trim()) break;
+      if (matchFenceOpening(regionLine)) break;
+      if (regionEnd > i && isMarkdownStructuralLine(regionLine)) break;
+      regionEnd += 1;
+    }
+
+    let cursor = i;
+    while (cursor < regionEnd) {
+      const block = findStructuredBlock(lines, cursor, regionEnd);
+      if (!block) {
+        out.push(lines[cursor] ?? '');
+        cursor += 1;
+        continue;
+      }
+
+      const blockLines = lines.slice(block.start, block.end);
+      if (out.length > 0 && (out[out.length - 1] ?? '').trim() !== '') {
+        out.push('');
+      }
+      const fence = createCodeFence(blockLines);
+      out.push(fence, ...blockLines, fence);
+      if (block.end < regionEnd) {
+        out.push('');
+      }
+      cursor = block.end;
+    }
+
+    i = regionEnd;
+  }
+
+  return out.join(eol);
 }
 
 function stripUrlControlAndWhitespace(url: string): string {
@@ -141,6 +422,68 @@ export function isSafePreviewImageUrl(rawUrl: string): boolean {
   return /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=\r\n]+$/i.test(trimmed);
 }
 
+export function parseDataImageUrl(
+  rawUrl: string
+): { mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'; bytes: Uint8Array } | null {
+  const match = rawUrl
+    .trim()
+    .match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([a-z0-9+/=\r\n]+)$/i);
+  if (!match?.[2]) return null;
+  const rawMime = (match[1] ?? '').toLowerCase();
+  const mime =
+    rawMime === 'jpg' ? 'image/jpeg' : (`image/${rawMime}` as 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif');
+  let bytes: Uint8Array;
+  try {
+    bytes = decodeBase64Bytes(match[2]);
+  } catch {
+    return null;
+  }
+  if (bytes.length === 0) return null;
+  return { mime, bytes };
+}
+
+export function decodeBase64Bytes(base64: string): Uint8Array {
+  const cleaned = base64.replace(/\s+/g, '');
+  if (typeof globalThis.atob === 'function') {
+    const binary = globalThis.atob(cleaned);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  if (cleaned.length % 4 === 1) {
+    throw new Error('Invalid base64');
+  }
+  const padIndex = cleaned.indexOf('=');
+  if (padIndex !== -1) {
+    const rest = cleaned.slice(padIndex);
+    if (rest.length > 2 || !/^=+$/.test(rest) || cleaned.length % 4 !== 0) {
+      throw new Error('Invalid base64');
+    }
+  }
+
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const out: number[] = [];
+  for (let i = 0; i < cleaned.length; i += 4) {
+    const a = alphabet.indexOf(cleaned[i] ?? 'A');
+    const b = alphabet.indexOf(cleaned[i + 1] ?? 'A');
+    const cChar = cleaned[i + 2] ?? '=';
+    const dChar = cleaned[i + 3] ?? '=';
+    const c = cChar === '=' ? 0 : alphabet.indexOf(cChar);
+    const d = dChar === '=' ? 0 : alphabet.indexOf(dChar);
+    if (a < 0 || b < 0 || c < 0 || d < 0) {
+      throw new Error('Invalid base64');
+    }
+    const triple = (a << 18) | (b << 12) | (c << 6) | d;
+    out.push((triple >> 16) & 0xff);
+    if (cChar !== '=') out.push((triple >> 8) & 0xff);
+    if (dChar !== '=') out.push(triple & 0xff);
+  }
+  return Uint8Array.from(out);
+}
+
 export function isSafeExportImageUrl(rawUrl: string): boolean {
   if (isSafePreviewImageUrl(rawUrl)) {
     return true;
@@ -157,6 +500,24 @@ export function isSafeExportImageUrl(rawUrl: string): boolean {
     return false;
   }
   return true;
+}
+
+export function slugifyMarkdownHeading(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '')
+    .replace(/\s/g, '-');
+}
+
+export function createHeadingSlugger(): (text: string) => string {
+  const counts = new Map<string, number>();
+  return (text: string): string => {
+    const base = slugifyMarkdownHeading(text) || 'section';
+    const count = counts.get(base) ?? 0;
+    counts.set(base, count + 1);
+    return count === 0 ? base : `${base}-${count}`;
+  };
 }
 
 export function normalizeHexColor(
