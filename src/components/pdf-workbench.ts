@@ -1,9 +1,7 @@
-import { prefersReducedMotion } from '../animations/animation-config.ts';
 import { clearFileHandoff, stageFileForToolHandoff } from '../utils/file-handoff.ts';
 import { openStartOverDialog } from './dialog.ts';
-import { createDropzoneIcon } from './icons.ts';
-import { createInlineAlert } from './image-workbench.ts';
 import { showToast } from './toast.ts';
+import { createToolDropzone, type ToolDropzoneHandle } from './tool-dropzone.ts';
 import { TOOLS, getStartOverNewFileLabel, renderToolRow } from './tools.ts';
 
 export interface PdfDropzoneOptions {
@@ -16,119 +14,10 @@ export interface PdfDropzoneOptions {
   onFiles: (files: File[]) => void;
 }
 
-export interface PdfDropzoneHandle {
-  element: HTMLDivElement;
-  dropLabel: HTMLLabelElement;
-  setDragActive: (active: boolean) => void;
-}
+export type PdfDropzoneHandle = ToolDropzoneHandle;
 
 export function createPdfDropzone(options: PdfDropzoneOptions): PdfDropzoneHandle {
-  const {
-    heading,
-    ctaLabel,
-    formatsText,
-    accept,
-    multiple = false,
-    errorMessage,
-    onFiles,
-  } = options;
-  const reduceMotion = prefersReducedMotion();
-  const hasError = Boolean(errorMessage);
-
-  const wrap = document.createElement('div');
-  wrap.className = 'max-w-[720px]';
-
-  const stage = document.createElement('div');
-  stage.className = 'relative isolate';
-
-  const backSheet = document.createElement('div');
-  backSheet.setAttribute('aria-hidden', 'true');
-  backSheet.className = reduceMotion
-    ? 'pointer-events-none absolute inset-0 -z-10 rounded-[14px] bg-recessed'
-    : 'pointer-events-none absolute inset-0 -z-10 rounded-[14px] bg-recessed transition-transform duration-[180ms] -rotate-1 translate-x-1.5 translate-y-1.5';
-
-  const dropLabel = document.createElement('label');
-  dropLabel.setAttribute('data-tool-dropzone', '');
-  dropLabel.className = [
-    'dropzone-surface flex min-h-[180px] sm:min-h-[240px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[14px] border-2 border-dashed bg-surface p-8 text-center transition-colors hover:border-brand focus-within:border-brand focus-within:bg-brandSoft',
-    hasError ? 'border-error' : 'border-borderStrong',
-  ].join(' ');
-
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = accept;
-  input.multiple = multiple;
-  input.setAttribute('data-tool-file-input', '');
-  input.className = 'sr-only';
-
-  const iconWrap = document.createElement('span');
-  iconWrap.className = 'text-brand';
-  iconWrap.appendChild(createDropzoneIcon({ size: 24 }));
-
-  const titleEl = document.createElement('p');
-  titleEl.className = 'font-display text-lg font-semibold text-ink';
-  titleEl.textContent = heading;
-
-  const cta = document.createElement('span');
-  cta.className =
-    'inline-flex h-10 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brandInk transition-colors hover:bg-brandHover';
-  cta.textContent = ctaLabel;
-
-  const formats = document.createElement('p');
-  formats.className = 'text-sm text-muted';
-  formats.textContent = formatsText;
-
-  dropLabel.append(input, iconWrap, titleEl, cta, formats);
-  stage.append(backSheet, dropLabel);
-
-  const privacy = document.createElement('p');
-  privacy.className = 'mt-3 text-sm text-muted';
-  privacy.textContent = 'Processed on your device. Never uploaded.';
-
-  wrap.append(stage, privacy);
-
-  if (errorMessage) {
-    const alert = createInlineAlert(errorMessage, 'error');
-    alert.classList.add('mt-3');
-    wrap.appendChild(alert);
-  }
-
-  input.addEventListener('change', () => {
-    const selected = input.files ? Array.from(input.files) : [];
-    if (selected.length > 0) {
-      onFiles(selected);
-    }
-    input.value = '';
-  });
-
-  const setDragActive = (active: boolean): void => {
-    if (active) {
-      dropLabel.classList.remove(
-        'border-dashed',
-        'border-borderStrong',
-        'border-error',
-        'bg-surface'
-      );
-      dropLabel.classList.add('border-solid', 'border-brand', 'bg-brandSoft');
-      if (!reduceMotion) {
-        backSheet.classList.remove('-rotate-1', 'translate-x-1.5', 'translate-y-1.5');
-        backSheet.classList.add('-rotate-[4deg]', 'translate-x-2', 'translate-y-2');
-      }
-    } else {
-      dropLabel.classList.remove('border-solid', 'border-brand', 'bg-brandSoft');
-      dropLabel.classList.add(
-        'border-dashed',
-        hasError ? 'border-error' : 'border-borderStrong',
-        'bg-surface'
-      );
-      if (!reduceMotion) {
-        backSheet.classList.remove('-rotate-[4deg]', 'translate-x-2', 'translate-y-2');
-        backSheet.classList.add('-rotate-1', 'translate-x-1.5', 'translate-y-1.5');
-      }
-    }
-  };
-
-  return { element: wrap, dropLabel, setDragActive };
+  return createToolDropzone(options);
 }
 
 export interface PdfResultCardOptions {

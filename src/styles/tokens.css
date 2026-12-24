@@ -36,6 +36,11 @@
   --sticker-mint: #4AD4A3;
   --sticker-marigold: #F7B93E;
 
+  /* Crop Handle Dual-Contrast Rings */
+  --crop-ring-light: #FFFFFF;
+  --crop-ring-dark: #151821;
+  --crop-shadow: rgb(21 24 33 / 0.35);
+
   /* Radii & Motion */
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -81,6 +86,10 @@
     --sticker-mint: #38B289;
     --sticker-marigold: #DBA032;
 
+    --crop-ring-light: #FFFFFF;
+    --crop-ring-dark: #100F0D;
+    --crop-shadow: rgb(8 7 6 / 0.55);
+
     --shadow-float: 0 12px 28px rgb(8 7 6 / 0.55), 0 0 0 1px rgb(244 241 234 / 0.04);
     --dialog-backdrop: rgb(8 7 6 / 0.72);
   }
@@ -118,6 +127,10 @@
 
   --sticker-mint: #38B289;
   --sticker-marigold: #DBA032;
+
+  --crop-ring-light: #FFFFFF;
+  --crop-ring-dark: #100F0D;
+  --crop-shadow: rgb(8 7 6 / 0.55);
 
   --shadow-float: 0 12px 28px rgb(8 7 6 / 0.55), 0 0 0 1px rgb(244 241 234 / 0.04);
   --dialog-backdrop: rgb(8 7 6 / 0.72);
@@ -318,9 +331,38 @@ dialog::backdrop {
     transform 120ms var(--ease-crisp);
 }
 
-.dropzone-surface:focus-within {
+@media (hover: hover) and (pointer: fine) {
+  label.dropzone-surface:not([data-error="true"]):not([data-drag-active="true"]):hover {
+    border-color: var(--brand-primary);
+  }
+}
+
+label.dropzone-surface:has(:focus-visible) {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
+  border-color: var(--brand-primary);
+}
+
+@supports not selector(:has(*)) {
+  label.dropzone-surface:focus-within {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Dual-contrast crop overlay & handles legible over light, dark, and brand-colored edges */
+.crop-frame {
+  box-shadow:
+    0 0 0 1px var(--crop-ring-light),
+    inset 0 0 0 1px var(--crop-ring-dark);
+}
+
+.crop-handle-dot {
+  background-color: var(--brand-primary);
+  border: 2px solid var(--crop-ring-light);
+  box-shadow:
+    0 0 0 1.5px var(--crop-ring-dark),
+    0 2px 5px var(--crop-shadow);
 }
 
 .dropzone-stage[data-dropped="true"] .dropzone-surface {
