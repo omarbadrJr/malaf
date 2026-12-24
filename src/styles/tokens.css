@@ -169,10 +169,44 @@ body {
   color: var(--text-primary);
 }
 
+
+/* Metric-matched fallbacks so Bricolage Grotesque swap doesn't shift layout (CLS) */
+@font-face {
+  font-family: "Bricolage Fallback";
+  font-style: normal;
+  font-weight: 200 500;
+  src:
+    local("Arial"),
+    local("Helvetica Neue"),
+    local("Liberation Sans"),
+    local("Roboto"),
+    local("DejaVu Sans");
+  size-adjust: 110%;
+  ascent-override: 85%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Bricolage Fallback";
+  font-style: normal;
+  font-weight: 600 800;
+  src:
+    local("Arial Bold"),
+    local("Helvetica Neue Bold"),
+    local("Liberation Sans Bold"),
+    local("Roboto Bold"),
+    local("DejaVu Sans Bold");
+  size-adjust: 100%;
+  ascent-override: 93%;
+  descent-override: 27%;
+  line-gap-override: 0%;
+}
+
 h1,
 h2,
 h3 {
-  font-family: "Bricolage Grotesque Variable", system-ui, -apple-system, sans-serif;
+  font-family: "Bricolage Grotesque Variable", "Bricolage Fallback", system-ui, -apple-system, sans-serif;
   margin: 0;
 }
 
@@ -420,7 +454,7 @@ label.dropzone-surface:has(:focus-visible) {
 .md-prose h4,
 .md-prose h5,
 .md-prose h6 {
-  font-family: "Bricolage Grotesque Variable", system-ui, -apple-system, sans-serif;
+  font-family: "Bricolage Grotesque Variable", "Bricolage Fallback", system-ui, -apple-system, sans-serif;
   color: var(--text-primary);
   line-height: 1.25;
   margin-top: 1.5em;
