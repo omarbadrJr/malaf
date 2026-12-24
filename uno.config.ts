@@ -32,6 +32,9 @@ export default defineConfig({
       warningBg: 'var(--status-warning-bg)',
       error: 'var(--status-error)',
       errorBg: 'var(--status-error-bg)',
+      stickerMint: 'var(--sticker-mint)',
+      stickerMarigold: 'var(--sticker-marigold)',
+      stickerInk: 'var(--sticker-ink)',
     },
     fontFamily: {
       display: '"Bricolage Grotesque Variable", "Bricolage Fallback", system-ui, -apple-system, sans-serif',

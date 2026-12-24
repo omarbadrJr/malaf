@@ -12,10 +12,12 @@ import { initWorkflowStory } from './animations/workflow-story.ts';
 import { mountHomepageDropzone } from './components/dropzone.ts';
 import {
   createCloseIcon,
+  createCompressIcon,
   createCropIcon,
   createFileImageIcon,
   createFileMarkdownIcon,
   createFilePdfIcon,
+  createMergeIcon,
   createSearchIcon,
 } from './components/icons.ts';
 import { mountSiteFooter } from './components/site-footer.ts';
@@ -60,23 +62,35 @@ mountSiteFooter();
 const dropzoneEl = document.querySelector<HTMLElement>('[data-homepage-dropzone]');
 const cleanupDropzone = dropzoneEl ? mountHomepageDropzone(dropzoneEl) : () => {};
 
-function mountFloatIcons(): void {
-  const slots = document.querySelectorAll<HTMLElement>('[data-float-icon]');
+function mountDropzoneTileIcons(): void {
+  const slots = document.querySelectorAll<HTMLElement>('[data-tile-icon]');
   for (const slot of slots) {
-    const kind = slot.dataset['floatIcon'];
+    const kind = slot.dataset['tileIcon'];
     if (kind === 'image') {
-      slot.appendChild(createFileImageIcon({ size: 24 }));
+      slot.appendChild(
+        createFileImageIcon({ size: 24, className: 'h-5 w-5 sm:h-7 sm:w-7 lg:h-9 lg:w-9' }),
+      );
     } else if (kind === 'crop') {
-      slot.appendChild(createCropIcon({ size: 20 }));
-    } else if (kind === 'pdf') {
-      slot.appendChild(createFilePdfIcon({ size: 24 }));
+      slot.appendChild(createCropIcon({ size: 24, className: 'h-8 w-8 lg:h-12 lg:w-12' }));
     } else if (kind === 'markdown') {
-      slot.appendChild(createFileMarkdownIcon({ size: 20 }));
+      slot.appendChild(
+        createFileMarkdownIcon({ size: 24, className: 'h-5 w-5 sm:h-6 sm:w-6 lg:h-8 lg:w-8' }),
+      );
+    } else if (kind === 'pdf') {
+      slot.appendChild(
+        createFilePdfIcon({ size: 24, className: 'h-5 w-5 sm:h-7 sm:w-7 lg:h-10 lg:w-10' }),
+      );
+    } else if (kind === 'compress') {
+      slot.appendChild(createCompressIcon({ size: 24, className: 'h-8 w-8 lg:h-11 lg:w-11' }));
+    } else if (kind === 'merge') {
+      slot.appendChild(
+        createMergeIcon({ size: 24, className: 'h-5 w-5 sm:h-6 sm:w-6 lg:h-8 lg:w-8' }),
+      );
     }
   }
 }
 
-mountFloatIcons();
+mountDropzoneTileIcons();
 
 function mountToolDirectory(category: ToolCategory): void {
   const container = document.querySelector<HTMLElement>(`[data-tool-list="${category}"]`);
