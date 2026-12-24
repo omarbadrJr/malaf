@@ -112,7 +112,7 @@ export function mountCropCanvas(
   );
   cropBox.tabIndex = 0;
   cropBox.className =
-    'absolute cursor-move border-2 border-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2';
+    'crop-frame absolute cursor-move border-2 border-solid border-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2';
   cropBox.style.touchAction = 'none';
 
   const liveRegion = document.createElement('span');
@@ -340,12 +340,12 @@ export function mountCropCanvas(
     btn.type = 'button';
     btn.setAttribute('data-crop-handle', def.handle);
     btn.setAttribute('aria-label', def.label);
-    btn.className = `absolute ${def.positionClasses} -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 ${def.cursorClass} items-center justify-center rounded-full bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand`;
+    btn.className = `absolute ${def.positionClasses} -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 ${def.cursorClass} items-center justify-center rounded-full border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand`;
     btn.style.touchAction = 'none';
 
     const dot = document.createElement('span');
     dot.setAttribute('aria-hidden', 'true');
-    dot.className = 'h-3.5 w-3.5 rounded-full border-2 border-brand bg-surface';
+    dot.className = 'crop-handle-dot block h-3.5 w-3.5 rounded-full';
     btn.appendChild(dot);
 
     attachDragListeners(btn, def.handle);

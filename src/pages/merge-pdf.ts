@@ -30,6 +30,7 @@ import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFilesFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 interface MergeFileEntry {
   id: string;
@@ -214,7 +215,7 @@ function mountMergePdfApp(root: HTMLElement): void {
         id: entry.id,
         file: entry.file,
         kind: 'pdf',
-        metaText: `${entry.pageCount} ${entry.pageCount === 1 ? 'page' : 'pages'}`,
+        metaText: formatCount(entry.pageCount, 'page'),
       }));
 
     fileListHandle = mountFileList(listHost, {
@@ -300,8 +301,8 @@ function mountMergePdfApp(root: HTMLElement): void {
         const totalPages = entries.reduce((sum, entry) => sum + entry.pageCount, 0);
         const totalBytes = entries.reduce((sum, entry) => sum + entry.file.size, 0);
 
-        countSpan.textContent = `${entries.length} ${entries.length === 1 ? 'PDF' : 'PDFs'}`;
-        pagesSpan.textContent = `${totalPages} ${totalPages === 1 ? 'page' : 'pages'}`;
+        countSpan.textContent = formatCount(entries.length, 'PDF');
+        pagesSpan.textContent = formatCount(totalPages, 'page');
         sizeSpan.textContent = formatFileSize(totalBytes);
 
         errorSlot.textContent = '';
@@ -312,7 +313,7 @@ function mountMergePdfApp(root: HTMLElement): void {
         const needsMore = entries.length < 2;
         submitBtn.disabled = needsMore;
         submitBtn.removeAttribute('aria-busy');
-        submitBtn.textContent = `Merge ${entries.length} PDFs`;
+        submitBtn.textContent = `Merge ${formatCount(entries.length, 'PDF')}`;
         disabledHint.textContent = needsMore ? 'Add at least 2 PDFs to merge.' : '';
         disabledHint.hidden = !needsMore;
       };
@@ -332,8 +333,8 @@ function mountMergePdfApp(root: HTMLElement): void {
 
       rightCol.appendChild(
         createPdfResultCard({
-          title: `Merged ${result.fileCount} PDFs`,
-          summaryText: `${result.totalPages} ${result.totalPages === 1 ? 'page' : 'pages'}`,
+          title: `Merged ${formatCount(result.fileCount, 'PDF')}`,
+          summaryText: formatCount(result.totalPages, 'page'),
           sizeComparison: `${formatFileSize(result.totalInputBytes)} → ${formatFileSize(result.outputBytes)}`,
           downloadLabel: 'Download PDF',
           outputFile,

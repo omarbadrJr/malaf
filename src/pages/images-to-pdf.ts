@@ -42,6 +42,7 @@ import { checkCanvasPixelLimit, validateFileType } from '../operations/shared/fi
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFilesFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 interface ImageEntry {
   id: string;
@@ -402,7 +403,7 @@ function mountImagesToPdfApp(root: HTMLElement): void {
       rightCol.appendChild(
         createPdfResultCard({
           title: 'Created PDF',
-          summaryText: `${result.pageCount} ${result.pageCount === 1 ? 'page' : 'pages'}`,
+          summaryText: formatCount(result.pageCount, 'page'),
           sizeComparison: `${formatFileSize(result.totalInputBytes)} → ${formatFileSize(result.outputBytes)}`,
           downloadLabel: 'Download PDF',
           outputFile,
@@ -421,7 +422,7 @@ function mountImagesToPdfApp(root: HTMLElement): void {
 
     syncStats = (): void => {
       const totalBytes = entries.reduce((sum, entry) => sum + entry.file.size, 0);
-      countSpan.textContent = `${entries.length} ${entries.length === 1 ? 'image' : 'images'}`;
+      countSpan.textContent = formatCount(entries.length, 'image');
       sizeSpan.textContent = formatFileSize(totalBytes);
       errorSlot.textContent = '';
       if (inlineErrorMessage) {

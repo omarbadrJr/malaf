@@ -47,6 +47,7 @@ import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 type ViewMode = 'preview' | 'edit';
 
@@ -264,15 +265,12 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
       outputLabel.title = resolvedPdfName;
 
       const stats = computeTextStats(markdownText);
-      const nf = new Intl.NumberFormat('en-US');
       const parts = [
-        `${nf.format(stats.words)} words`,
+        formatCount(stats.words, 'word'),
         formatFileSize(stats.bytes),
       ];
       if (previewPageCount > 0) {
-        parts.push(
-          `${nf.format(previewPageCount)} ${previewPageCount === 1 ? 'page' : 'pages'}`
-        );
+        parts.push(formatCount(previewPageCount, 'page'));
       }
       statsLine.textContent = parts.join(', ');
     };
@@ -470,7 +468,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
           expandBtn.setAttribute('data-pdf-preview-show-all', '');
           expandBtn.className =
             'h-10 self-center cursor-pointer rounded-[10px] border border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed';
-          expandBtn.textContent = `Show all ${nf.format(totalPages)} pages`;
+          expandBtn.textContent = `Show all ${formatCount(totalPages, 'page')}`;
           expandBtn.addEventListener('click', () => {
             showAllPreviewPages = true;
             void renderPaginatedPdfPreview();
@@ -485,7 +483,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
         updateHeaderMeta();
         previewPane.replaceChildren(...nextChildren);
         updatingPill.hidden = true;
-        statusAnnouncement.textContent = `Preview updated: ${nf.format(totalPages)} ${totalPages === 1 ? 'page' : 'pages'}.`;
+        statusAnnouncement.textContent = `Preview updated: ${formatCount(totalPages, 'page')}.`;
       } catch (error: unknown) {
         if (nextDoc) {
           await destroyPdfJsDocument(nextDoc);
@@ -780,13 +778,12 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
       const outputFile = new File([res.blob], res.filename, {
         type: 'application/pdf',
       });
-      const nf = new Intl.NumberFormat('en-US');
 
       resultSlot.textContent = '';
       resultSlot.appendChild(
         createMarkdownResultCard({
           title: 'Converted to PDF',
-          summaryText: `${nf.format(res.pageCount)} ${res.pageCount === 1 ? 'page' : 'pages'}`,
+          summaryText: formatCount(res.pageCount, 'page'),
           sizeComparison: `${formatFileSize(res.inputBytes)} → ${formatFileSize(res.outputBytes)}`,
           downloadLabel: 'Download PDF',
           outputFile,
@@ -818,7 +815,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
 
       settingsBody.hidden = true;
       resultSlot.hidden = false;
-      statusAnnouncement.textContent = `Converted ${res.filename} with ${res.pageCount} pages.`;
+      statusAnnouncement.textContent = `Converted ${res.filename} with ${formatCount(res.pageCount, 'page')}.`;
       resultSlot.querySelector<HTMLButtonElement>('[data-result-download]')?.focus();
     };
 
