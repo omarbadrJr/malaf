@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 import zipfile
 from pathlib import Path
 from urllib.parse import urlparse
 
-from playwright.sync_api import Browser, ConsoleMessage, Page, Request, expect, sync_playwright
+from playwright.sync_api import Browser, ConsoleMessage, Locator, Page, Request, expect, sync_playwright
 
 BASE_URL = (
     os.environ.get("VITE_FILE_BASE_URL")
@@ -17,6 +19,7 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 
 PDF_3 = FIXTURES / "sample-3page.pdf"
 PDF_2 = FIXTURES / "sample-2page.pdf"
+PDF_20 = FIXTURES / "sample-20page.pdf"
 PDF_ACADEMIC = FIXTURES / "sample-academic-nonlatin.pdf"
 PDF_ENCRYPTED = FIXTURES / "sample-encrypted.pdf"
 PDF_CORRUPT = FIXTURES / "corrupt-document.pdf"
@@ -124,6 +127,7 @@ def verify_merge_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None
 
     expect(page.locator("[data-merge-stats]")).to_contain_text("2 PDFs")
     expect(page.locator("[data-merge-stats]")).to_contain_text("5 pages")
+    expect(page.locator("img[data-file-thumbnail]")).to_have_count(0)
     assert_no_3d_stage(page)
 
     # Encrypted and corrupt PDFs fail gracefully without discarding existing files
@@ -288,6 +292,35 @@ def verify_split_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None
     context.close()
 
 
+def wait_for_rendered_thumb(page: Page, card: Locator, expected_rotation: int) -> dict[str, float]:
+    img = card.locator(f'img[data-rendered-rotation="{expected_rotation}"]')
+    expect(img).to_be_visible()
+    handle = img.element_handle()
+    assert handle is not None, f"Missing rendered img for rotation {expected_rotation}"
+    page.wait_for_function(
+        "(el) => el.complete && el.naturalWidth > 0 && el.naturalHeight > 0",
+        arg=handle,
+    )
+    metrics = img.evaluate(
+        """(el) => ({
+          nw: el.naturalWidth,
+          nh: el.naturalHeight,
+          transform: getComputedStyle(el).transform,
+        })"""
+    )
+    assert metrics["transform"] == "none", (
+        f"Expected no CSS transform on rotation-accurate thumbnail, got {metrics['transform']}"
+    )
+    box = img.bounding_box()
+    assert box is not None, f"Missing bounding box for rotation {expected_rotation}"
+    return {
+        "nw": float(metrics["nw"]),
+        "nh": float(metrics["nh"]),
+        "w": float(box["width"]),
+        "h": float(box["height"]),
+    }
+
+
 def verify_reorder_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None:
     context = browser.new_context(
         viewport={"width": 1280, "height": 800}, accept_downloads=True
@@ -301,15 +334,58 @@ def verify_reorder_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> No
 
     cards = page.locator("[data-pdf-page-card]")
     expect(cards).to_have_count(3)
-    # Wait for PDF.js thumbnails to finish rendering into blob URLs
-    expect(cards.nth(0).locator("img")).to_be_visible()
+    # Wait for PDF.js thumbnails to finish rendering into blob URLs; page 1 starts portrait
+    before = wait_for_rendered_thumb(page, cards.nth(0), 0)
+    assert before["nh"] > before["nw"], f"Expected portrait natural dims at 0°, got {before}"
+    assert before["h"] > before["w"], f"Expected portrait box dims at 0°, got {before}"
 
-    # Select page 1 and rotate right 90°
+    # Select page 1 and rotate right 90° -> landscape bitmap and bounding box
     cards.nth(0).click()
     expect(page.locator("[data-reorder-toolbar]")).to_be_visible()
     expect(page.locator("[data-reorder-selected-count]")).to_have_text("1 selected")
     page.locator('[data-reorder-op="rotate-right"]').click()
     expect(cards.nth(0)).to_contain_text("90°")
+    rot90 = wait_for_rendered_thumb(page, cards.nth(0), 90)
+    assert rot90["nw"] > rot90["nh"], f"Expected landscape natural dims at 90°, got {rot90}"
+    assert rot90["w"] > rot90["h"], f"Expected landscape box dims at 90°, got {rot90}"
+
+    # Rotate right to 180° -> portrait
+    page.locator('[data-reorder-op="rotate-right"]').click()
+    expect(cards.nth(0)).to_contain_text("180°")
+    rot180 = wait_for_rendered_thumb(page, cards.nth(0), 180)
+    assert rot180["nh"] > rot180["nw"], f"Expected portrait natural dims at 180°, got {rot180}"
+    assert rot180["h"] > rot180["w"], f"Expected portrait box dims at 180°, got {rot180}"
+
+    # Rotate right to 270° -> landscape
+    page.locator('[data-reorder-op="rotate-right"]').click()
+    expect(cards.nth(0)).to_contain_text("270°")
+    rot270 = wait_for_rendered_thumb(page, cards.nth(0), 270)
+    assert rot270["nw"] > rot270["nh"], f"Expected landscape natural dims at 270°, got {rot270}"
+    assert rot270["w"] > rot270["h"], f"Expected landscape box dims at 270°, got {rot270}"
+
+    # Rapidly click Rotate left twice (270° -> 180° -> 90°) to exercise cache reuse & queue
+    rot_left = page.locator('[data-reorder-op="rotate-left"]')
+    rot_left.click()
+    rot_left.click()
+    expect(cards.nth(0)).to_contain_text("90°")
+    back90 = wait_for_rendered_thumb(page, cards.nth(0), 90)
+    assert back90["nw"] > back90["nh"], f"Expected landscape natural dims back at 90°, got {back90}"
+    assert back90["w"] > back90["h"], f"Expected landscape box dims back at 90°, got {back90}"
+
+    # Rapidly double-rotate uncached page 2 (0° -> 90° -> 180°); page 2 is natively landscape (420x300)
+    page.locator('[data-reorder-op="clear"]').click()
+    cards.nth(1).click()
+    rot_right = page.locator('[data-reorder-op="rotate-right"]')
+    rot_right.click()
+    rot_right.click()
+    expect(cards.nth(1)).to_contain_text("180°")
+    p2_rot180 = wait_for_rendered_thumb(page, cards.nth(1), 180)
+    assert p2_rot180["nw"] > p2_rot180["nh"], f"Expected landscape natural dims at 180° on page 2, got {p2_rot180}"
+    assert p2_rot180["w"] > p2_rot180["h"], f"Expected landscape box dims at 180° on page 2, got {p2_rot180}"
+    rot_left.click()
+    rot_left.click()
+    expect(cards.nth(1)).not_to_contain_text("°")
+    wait_for_rendered_thumb(page, cards.nth(1), 0)
 
     # Clear selection and keyboard-reorder page 1 right with Alt+ArrowRight
     page.locator('[data-reorder-op="clear"]').click()
@@ -343,11 +419,148 @@ def verify_reorder_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> No
     dl.save_as(str(out_path))
     assert out_path.read_bytes()[:5] == b"%PDF-"
 
+    rotations_out = subprocess.check_output(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            (
+                "import fs from 'node:fs'; import { PDFDocument } from 'pdf-lib'; "
+                "const doc = await PDFDocument.load(fs.readFileSync(process.argv[1])); "
+                "console.log(JSON.stringify(doc.getPages().map((p) => p.getRotation().angle)));"
+            ),
+            str(out_path),
+        ],
+        text=True,
+    )
+    saved_rotations = json.loads(rotations_out)
+    assert saved_rotations == [90, 0], f"Expected saved PDF rotations [90, 0], got {saved_rotations}"
+
     # Start over popup -> "Go to home screen"
     page.locator("[data-result-start-over]").click()
     expect(page.locator("[data-start-over-new-file]")).to_have_text("Reorder new file")
     page.locator("[data-start-over-home]").click()
     page.wait_for_url(f"{BASE_URL}/")
+
+    context.close()
+
+    verify_reorder_sticky_toolbar_scroll(browser, errors)
+
+
+def verify_reorder_sticky_toolbar_scroll(
+    browser: Browser, errors: list[str]
+) -> None:
+    context = browser.new_context(viewport={"width": 1280, "height": 800})
+    page = context.new_page()
+    attach_guards(page, errors)
+
+    page.goto(f"{BASE_URL}/reorder-pdf", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(PDF_20))
+
+    cards = page.locator("[data-pdf-page-card]")
+    expect(cards).to_have_count(20)
+    expect(cards.nth(0).locator("img")).to_be_visible()
+    expect(page.locator("[data-reorder-sticky-bar]")).to_be_visible()
+
+    # Select page 1 and rotate right once so Undo is enabled and selection row is visible
+    cards.nth(0).click()
+    expect(page.locator("[data-reorder-toolbar]")).to_be_visible()
+    expect(page.locator("[data-reorder-selected-count]")).to_have_text("1 selected")
+    page.locator('[data-reorder-op="rotate-right"]').click()
+    expect(cards.nth(0)).to_contain_text("90°")
+    expect(page.locator("[data-history-undo]")).to_be_enabled()
+
+    # Verify explicit computed borders (UnoCSS runs without @unocss/reset)
+    borders = page.evaluate(
+        """() => {
+          const sticky = getComputedStyle(document.querySelector('[data-reorder-sticky-bar]'));
+          const toolbar = getComputedStyle(document.querySelector('[data-reorder-toolbar]'));
+          return {
+            sticky: {
+              top: sticky.borderTopWidth, topStyle: sticky.borderTopStyle,
+              right: sticky.borderRightWidth, rightStyle: sticky.borderRightStyle,
+              bottom: sticky.borderBottomWidth, bottomStyle: sticky.borderBottomStyle,
+              left: sticky.borderLeftWidth, leftStyle: sticky.borderLeftStyle,
+            },
+            toolbar: {
+              top: toolbar.borderTopWidth, topStyle: toolbar.borderTopStyle,
+              right: toolbar.borderRightWidth, bottom: toolbar.borderBottomWidth, left: toolbar.borderLeftWidth,
+            },
+          };
+        }"""
+    )
+    for side in ("top", "right", "bottom", "left"):
+        assert borders["sticky"][side] == "1px", f"stickyBar border-{side}-width: {borders}"
+        assert borders["sticky"][f"{side}Style"] == "solid", f"stickyBar border-{side}-style: {borders}"
+    assert borders["toolbar"]["top"] == "1px", f"selectionToolbar border-top-width: {borders}"
+    assert borders["toolbar"]["topStyle"] == "solid", f"selectionToolbar border-top-style: {borders}"
+    for side in ("right", "bottom", "left"):
+        assert borders["toolbar"][side] == "0px", f"selectionToolbar border-{side}-width: {borders}"
+
+    for offset in (350, 700):
+        actual_scroll = page.evaluate(
+            """async (y) => {
+              window.scrollTo(0, y);
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              return window.scrollY;
+            }""",
+            offset,
+        )
+        assert actual_scroll >= offset - 2, (
+            f"Expected scrollY >= {offset - 2}, got {actual_scroll}"
+        )
+
+        metrics = page.evaluate(
+            """() => {
+              const box = (sel) => {
+                const el = document.querySelector(sel);
+                if (!el) return null;
+                const r = el.getBoundingClientRect();
+                return { top: r.top, right: r.right, bottom: r.bottom, left: r.left, width: r.width, height: r.height };
+              };
+              const undoEl = document.querySelector('[data-history-undo]');
+              const undoRect = undoEl.getBoundingClientRect();
+              const hit = document.elementFromPoint(undoRect.left + undoRect.width / 2, undoRect.top + undoRect.height / 2);
+              return {
+                viewportHeight: window.innerHeight,
+                sticky: box('[data-reorder-sticky-bar]'),
+                undo: box('[data-history-undo]'),
+                redo: box('[data-history-redo]'),
+                toolbar: box('[data-reorder-toolbar]'),
+                undoHit: Boolean(hit && (hit === undoEl || undoEl.contains(hit))),
+              };
+            }"""
+        )
+        vh = metrics["viewportHeight"]
+        for key in ("sticky", "undo", "redo", "toolbar"):
+            b = metrics[key]
+            assert b is not None and b["width"] > 0 and b["height"] > 0, (
+                f"Invalid bounding box for {key} at scroll {offset}: {metrics}"
+            )
+        undo_box = metrics["undo"]
+        redo_box = metrics["redo"]
+        toolbar_box = metrics["toolbar"]
+        assert undo_box["bottom"] <= toolbar_box["top"] + 0.5, (
+            f"Undo overlaps selection toolbar at scroll {offset}: {metrics}"
+        )
+        assert redo_box["bottom"] <= toolbar_box["top"] + 0.5, (
+            f"Redo overlaps selection toolbar at scroll {offset}: {metrics}"
+        )
+        for name, b in (("undo", undo_box), ("redo", redo_box), ("toolbar", toolbar_box)):
+            assert b["top"] >= 55.5 and b["bottom"] <= vh, (
+                f"{name} clipped outside viewport at scroll {offset}: {metrics}"
+            )
+        assert metrics["undoHit"], f"Undo center hit-test occluded at scroll {offset}: {metrics}"
+
+    # Undo and Redo succeed via standard hit-tested click while scrolled at 700px
+    page.locator("[data-history-undo]").click()
+    expect(cards.nth(0)).not_to_contain_text("90°")
+    expect(page.locator("[data-history-undo]")).to_be_disabled()
+    expect(page.locator("[data-history-redo]")).to_be_enabled()
+
+    page.locator("[data-history-redo]").click()
+    expect(cards.nth(0)).to_contain_text("90°")
+    expect(page.locator("[data-history-undo]")).to_be_enabled()
 
     context.close()
 
@@ -426,6 +639,23 @@ def verify_pdf_to_images(browser: Browser, errors: list[str], tmp_dir: Path) -> 
     context.close()
 
 
+def assert_valid_file_thumbnails(page: Page, expected_count: int) -> None:
+    rows = page.locator("[data-file-row]")
+    expect(rows).to_have_count(expected_count)
+    for i in range(expected_count):
+        expect(rows.nth(i).locator("img[data-file-thumbnail]")).to_be_visible()
+    page.wait_for_function(
+        """(expected) => {
+          const imgs = Array.from(document.querySelectorAll('[data-file-row] img[data-file-thumbnail]'));
+          return (
+            imgs.length === expected &&
+            imgs.every((img) => img.complete && img.naturalWidth > 0 && img.src.startsWith('blob:'))
+          );
+        }""",
+        arg=expected_count,
+    )
+
+
 def verify_images_to_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> None:
     context = browser.new_context(
         viewport={"width": 1280, "height": 800}, accept_downloads=True
@@ -442,12 +672,14 @@ def verify_images_to_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> 
     expect(page.locator("[data-images-to-pdf-stats]")).to_contain_text("3 images")
     rows = page.locator("[data-file-row]")
     expect(rows).to_have_count(3)
+    assert_valid_file_thumbnails(page, 3)
     # EXIF-6 portrait image shows upright 80 x 120 dimensions
     expect(rows.nth(2)).to_contain_text("80 × 120")
 
-    # Move row 2 up via button
+    # Move row 2 up via button and verify thumbnails remain valid
     rows.nth(2).locator("[data-file-move-up]").click()
     expect(rows.nth(1)).to_have_attribute("data-file-name", "sample-portrait-exif6.jpg")
+    assert_valid_file_thumbnails(page, 3)
 
     page.locator("[data-images-to-pdf-submit]").click()
     expect(page.locator("[data-images-to-pdf-result]")).to_be_visible()
@@ -459,6 +691,24 @@ def verify_images_to_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> 
     out_path = tmp_dir / dl.suggested_filename
     dl.save_as(str(out_path))
     assert out_path.read_bytes()[:5] == b"%PDF-"
+
+    # Edit again, remove a row, and verify remaining thumbnails stay valid
+    page.locator("[data-result-edit-again]").click()
+    rows.nth(0).locator("[data-file-remove]").click()
+    expect(page.locator("[data-images-to-pdf-stats]")).to_contain_text("2 images")
+    assert_valid_file_thumbnails(page, 2)
+
+    # Start over clears all rows cleanly
+    page.locator("[data-images-to-pdf-start-over]").click()
+    expect(page.locator("[data-tool-dropzone]")).to_be_visible()
+    expect(page.locator("[data-file-row]")).to_have_count(0)
+
+    # Re-upload and exercise result Start over -> home (pagehide cleanup)
+    page.locator("[data-tool-file-input]").set_input_files([str(IMG_LANDSCAPE)])
+    assert_valid_file_thumbnails(page, 1)
+    page.locator("[data-images-to-pdf-submit]").click()
+    expect(page.locator("[data-images-to-pdf-result]")).to_be_visible()
+    expect(page.locator("[data-result-summary]")).to_have_text("1 page")
 
     # Start over popup on Images to PDF -> "Combine new files" & "Go to home screen"
     page.locator("[data-result-start-over]").click()
@@ -482,9 +732,41 @@ def verify_responsive_and_themes(browser: Browser, errors: list[str]) -> None:
         page = context.new_page()
         attach_guards(page, errors)
 
+        dropzone_borders: dict[str, str] = {}
         for route in routes:
             page.goto(f"{BASE_URL}{route}", wait_until="networkidle")
             assert_no_horizontal_overflow(page, route)
+            if width == 1280:
+                page.mouse.move(0, 0)
+                page.evaluate("() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }")
+                dz = page.evaluate(
+                    """() => {
+                      const el = document.querySelector('[data-tool-dropzone]');
+                      if (!el) return null;
+                      const cs = getComputedStyle(el);
+                      const probe = document.createElement('div');
+                      probe.style.borderTopColor = 'var(--border-strong)';
+                      document.body.appendChild(probe);
+                      const expectedBorder = getComputedStyle(probe).borderTopColor;
+                      probe.remove();
+                      return {
+                        borderTopColor: cs.borderTopColor,
+                        borderTopStyle: cs.borderTopStyle,
+                        expectedBorder,
+                      };
+                    }"""
+                )
+                assert dz is not None, f"Missing [data-tool-dropzone] on {route}"
+                assert dz["borderTopStyle"] == "dashed", f"Unexpected border style on {route}: {dz}"
+                assert dz["borderTopColor"] == dz["expectedBorder"], (
+                    f"Resting dropzone border mismatch on {route}: {dz}"
+                )
+                dropzone_borders[route] = dz["borderTopColor"]
+
+        if width == 1280:
+            assert len(set(dropzone_borders.values())) == 1, (
+                f"Inconsistent PDF tool dropzone border colors: {dropzone_borders}"
+            )
 
         page.goto(f"{BASE_URL}/reorder-pdf", wait_until="networkidle")
         page.locator("[data-tool-file-input]").set_input_files(str(PDF_3))

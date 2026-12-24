@@ -1,7 +1,7 @@
 import { prefersReducedMotion } from '../animations/animation-config.ts';
 import type { ModelId, StageTheme } from '../animations/3d/types.ts';
 import type { OperationController } from '../operations/shared/operation-controller.ts';
-import type { OperationSnapshot } from '../operations/shared/operation-types.ts';
+import type { OperationSnapshot, OperationState } from '../operations/shared/operation-types.ts';
 import { createVolumeOffIcon, createVolumeOnIcon } from './icons.ts';
 
 export type OperationSceneKind = 'compression';
@@ -13,9 +13,18 @@ export interface OperationAnimationOptions {
   force2D?: boolean;
   /** Keep the 3D stage mounted on idle/success (e.g. for interactive tool workbench). */
   persistentStage?: boolean;
+  /** Collapse the 3D stage into a compact status bar on completion with a Show/Hide toggle. */
+  compactOnSuccess?: boolean;
   /** Hide the progress panel while idle or completed (show during active processing, errors, or cancel). */
   hideWhenIdle?: boolean;
 }
+
+const ROOT_CLASS_DEFAULT =
+  'flex flex-col gap-3 rounded-[10px] border border-borderSubtle bg-surface p-4';
+const ROOT_CLASS_COMPACT =
+  'flex flex-col gap-2 rounded-[10px] border border-borderSubtle bg-surface px-4 py-3';
+
+let nextStageId = 0;
 
 export interface OperationAnimationHandle {
   dispose(): void;
@@ -44,17 +53,19 @@ export function mountOperationAnimation(
     modelId,
     force2D = false,
     persistentStage = false,
+    compactOnSuccess = false,
     hideWhenIdle = false,
   } = options;
 
   const root = document.createElement('section');
   root.setAttribute('data-operation-animation', '');
-  root.className = 'flex flex-col gap-3 rounded-[10px] border border-borderSubtle bg-surface p-4';
+  root.className = ROOT_CLASS_DEFAULT;
 
   const stageEl = document.createElement('div');
+  stageEl.id = `operation-stage-3d-${++nextStageId}`;
   stageEl.setAttribute('data-operation-stage-3d', '');
   stageEl.className =
-    'relative h-56 sm:h-64 w-full overflow-hidden rounded-[10px] border border-borderSubtle bg-recessed';
+    'relative h-44 sm:h-52 w-full overflow-hidden rounded-[10px] border border-borderSubtle bg-recessed';
   stageEl.hidden = true;
 
   const headerRow = document.createElement('div');
@@ -96,6 +107,16 @@ export function mountOperationAnimation(
   };
   renderSoundIcon(false);
 
+  const stageToggleBtn = document.createElement('button');
+  stageToggleBtn.type = 'button';
+  stageToggleBtn.setAttribute('data-operation-stage-toggle', '');
+  stageToggleBtn.setAttribute('aria-controls', stageEl.id);
+  stageToggleBtn.setAttribute('aria-expanded', 'false');
+  stageToggleBtn.className =
+    'inline-flex h-8 cursor-pointer items-center rounded-[6px] border border-borderStrong bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
+  stageToggleBtn.textContent = 'Show 3D stage';
+  stageToggleBtn.hidden = true;
+
   const cancelBtn = document.createElement('button');
   cancelBtn.type = 'button';
   cancelBtn.setAttribute('data-operation-cancel', '');
@@ -128,7 +149,7 @@ export function mountOperationAnimation(
   liveRegion.setAttribute('role', 'status');
 
   statusGroup.append(labelEl, percentEl);
-  controlsGroup.append(soundBtn, cancelBtn);
+  controlsGroup.append(soundBtn, stageToggleBtn, cancelBtn);
   headerRow.append(statusGroup, controlsGroup);
   trackEl.appendChild(barEl);
   root.append(stageEl, headerRow, trackEl, errorBox, liveRegion);
@@ -137,8 +158,35 @@ export function mountOperationAnimation(
   let disposed = false;
   let stageRef: MountedStageRef | null = null;
   let stageMountInFlight = false;
+  let stageReadyForMount = false;
   let stageDisabled = false;
   let soundEnabled = false;
+  let currentState: OperationState = 'idle';
+  let stageExpandedOnSuccess = false;
+
+  const syncStageUI = (): void => {
+    const canUse3D =
+      !force2D && Boolean(scene || modelId) && !stageDisabled && !prefersReducedMotion();
+    const showToggle =
+      compactOnSuccess && persistentStage && canUse3D && currentState === 'success';
+    const collapsed = showToggle && !stageExpandedOnSuccess;
+    const isActive =
+      currentState === 'preparing' ||
+      currentState === 'processing' ||
+      currentState === 'finalizing';
+    const stageWanted = canUse3D && (isActive || persistentStage) && !collapsed;
+
+    stageEl.hidden = !stageWanted || (!stageRef && !stageReadyForMount);
+    root.className = collapsed ? ROOT_CLASS_COMPACT : ROOT_CLASS_DEFAULT;
+
+    stageToggleBtn.hidden = !showToggle;
+    if (showToggle) {
+      stageToggleBtn.textContent = collapsed ? 'Show 3D stage' : 'Hide 3D stage';
+      stageToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+    }
+
+    soundBtn.hidden = !(scene === 'compression' && Boolean(stageRef) && !stageEl.hidden);
+  };
 
   const handleCancelClick = (): void => {
     controller.cancel();
@@ -153,6 +201,7 @@ export function mountOperationAnimation(
   soundBtn.addEventListener('click', handleSoundClick);
 
   const teardown3D = (): void => {
+    stageReadyForMount = false;
     if (stageRef) {
       stageRef.dispose();
       stageRef = null;
@@ -164,6 +213,7 @@ export function mountOperationAnimation(
   const fallbackTo2D = (): void => {
     stageDisabled = true;
     teardown3D();
+    syncStageUI();
   };
 
   const ensure3DMounted = async (): Promise<void> => {
@@ -184,7 +234,8 @@ export function mountOperationAnimation(
       const mod = await import('../animations/3d/index.ts');
       if (disposed || stageDisabled) return;
 
-      stageEl.hidden = false;
+      stageReadyForMount = true;
+      syncStageUI();
 
       if (scene === 'compression') {
         const handle = await mod.mountCompressionStage(
@@ -205,7 +256,7 @@ export function mountOperationAnimation(
         }
         handle.setSoundEnabled(soundEnabled);
         stageRef = handle;
-        soundBtn.hidden = false;
+        syncStageUI();
         return;
       }
 
@@ -227,17 +278,35 @@ export function mountOperationAnimation(
           return;
         }
         stageRef = handle;
+        syncStageUI();
       }
     } catch {
       fallbackTo2D();
     } finally {
+      stageReadyForMount = false;
       stageMountInFlight = false;
+      syncStageUI();
     }
   };
 
+  const handleStageToggleClick = (): void => {
+    stageExpandedOnSuccess = !stageExpandedOnSuccess;
+    syncStageUI();
+    if (stageExpandedOnSuccess && !stageRef && !stageMountInFlight) {
+      void ensure3DMounted();
+    }
+  };
+  stageToggleBtn.addEventListener('click', handleStageToggleClick);
+
   const renderSnapshot = (snapshot: OperationSnapshot<unknown>): void => {
     const { state, progress, error } = snapshot;
+    const prevState = currentState;
+    currentState = state;
     const isActive = state === 'preparing' || state === 'processing' || state === 'finalizing';
+
+    if ((state === 'success' && prevState !== 'success') || isActive || state === 'idle') {
+      stageExpandedOnSuccess = false;
+    }
 
     if (hideWhenIdle) {
       root.hidden = state === 'idle' || state === 'success';
@@ -290,6 +359,8 @@ export function mountOperationAnimation(
     } else if (state === 'idle' || state === 'cancelled' || state === 'error') {
       teardown3D();
     }
+
+    syncStageUI();
   };
 
   const unsubscribe = controller.subscribe(renderSnapshot);
@@ -301,6 +372,7 @@ export function mountOperationAnimation(
       unsubscribe();
       cancelBtn.removeEventListener('click', handleCancelClick);
       soundBtn.removeEventListener('click', handleSoundClick);
+      stageToggleBtn.removeEventListener('click', handleStageToggleClick);
       teardown3D();
       root.remove();
     },
