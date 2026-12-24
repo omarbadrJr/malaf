@@ -23,6 +23,7 @@ import {
 } from '../operations/markdown/markdown-utils.ts';
 import { triggerBlobDownload } from '../operations/shared/download.ts';
 import { consumeFileFromHandoff, stageFileForToolHandoff } from '../utils/file-handoff.ts';
+import { formatCount } from '../utils/pluralize.ts';
 
 type EditorLayoutMode = 'split' | 'write' | 'preview';
 
@@ -226,8 +227,7 @@ function mountMarkdownEditorApp(root: HTMLElement): void {
 
   const updateStats = (): void => {
     const stats = computeTextStats(markdownText);
-    const nf = new Intl.NumberFormat('en-US');
-    statsEl.textContent = `${nf.format(stats.words)} ${stats.words === 1 ? 'word' : 'words'}, ${nf.format(stats.characters)} chars`;
+    statsEl.textContent = `${formatCount(stats.words, 'word')}, ${formatCount(stats.characters, 'char')}`;
   };
 
   const renderPreviewNow = async (): Promise<void> => {

@@ -677,9 +677,41 @@ def verify_responsive_and_themes(browser: Browser, errors: list[str]) -> None:
         page = context.new_page()
         attach_guards(page, errors)
 
+        dropzone_borders: dict[str, str] = {}
         for route in routes:
             page.goto(f"{BASE_URL}{route}", wait_until="networkidle")
             assert_no_horizontal_overflow(page, route)
+            if width == 1280:
+                page.mouse.move(0, 0)
+                page.evaluate("() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }")
+                dz = page.evaluate(
+                    """() => {
+                      const el = document.querySelector('[data-tool-dropzone]');
+                      if (!el) return null;
+                      const cs = getComputedStyle(el);
+                      const probe = document.createElement('div');
+                      probe.style.borderTopColor = 'var(--border-strong)';
+                      document.body.appendChild(probe);
+                      const expectedBorder = getComputedStyle(probe).borderTopColor;
+                      probe.remove();
+                      return {
+                        borderTopColor: cs.borderTopColor,
+                        borderTopStyle: cs.borderTopStyle,
+                        expectedBorder,
+                      };
+                    }"""
+                )
+                assert dz is not None, f"Missing [data-tool-dropzone] on {route}"
+                assert dz["borderTopStyle"] == "dashed", f"Unexpected border style on {route}: {dz}"
+                assert dz["borderTopColor"] == dz["expectedBorder"], (
+                    f"Resting dropzone border mismatch on {route}: {dz}"
+                )
+                dropzone_borders[route] = dz["borderTopColor"]
+
+        if width == 1280:
+            assert len(set(dropzone_borders.values())) == 1, (
+                f"Inconsistent PDF tool dropzone border colors: {dropzone_borders}"
+            )
 
         page.goto(f"{BASE_URL}/reorder-pdf", wait_until="networkidle")
         page.locator("[data-tool-file-input]").set_input_files(str(PDF_3))
