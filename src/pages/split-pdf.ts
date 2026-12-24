@@ -197,6 +197,9 @@ function mountSplitPdfApp(root: HTMLElement): void {
       );
     }
 
+    const thumbErrorSlot = document.createElement('div');
+    thumbErrorSlot.setAttribute('data-split-thumb-error', '');
+
     const pageGridHost = document.createElement('div');
     const pageItems: PdfPageItem[] = Array.from({ length: totalPages }, (_, index) => ({
       id: `p-${index + 1}`,
@@ -221,12 +224,15 @@ function mountSplitPdfApp(root: HTMLElement): void {
         syncFromRangeChange();
       },
       onLoadError(message) {
-        gridNoticeSlot.textContent = '';
-        gridNoticeSlot.appendChild(createInlineAlert(message, 'error'));
+        thumbErrorSlot.textContent = '';
+        thumbErrorSlot.appendChild(createInlineAlert(message, 'error'));
+      },
+      onLoadErrorClear() {
+        thumbErrorSlot.textContent = '';
       },
     });
 
-    mat.append(metaRow, gridNoticeSlot, pageGridHost);
+    mat.append(metaRow, gridNoticeSlot, thumbErrorSlot, pageGridHost);
     leftCol.append(stageHost, mat);
 
     const rightCol = document.createElement('aside');
