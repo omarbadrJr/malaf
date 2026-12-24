@@ -24,7 +24,26 @@ export interface ToolDefinition {
   description: string;
   formats: string;
   href: string | null;
+  keywords?: readonly string[];
   icon: () => SVGSVGElement;
+}
+
+export function getToolSearchTokens(query: string): string[] {
+  return query
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+export function getToolSearchHaystack(tool: ToolDefinition): string {
+  return [tool.name, tool.description, tool.formats, tool.category, ...(tool.keywords ?? [])]
+    .join(' ')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '');
 }
 
 export const TOOLS: readonly ToolDefinition[] = [
@@ -35,6 +54,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Trim to preset aspect ratios, rotate 90°, or flip your image.',
     formats: 'JPG, PNG, WebP',
     href: '/crop-image',
+    keywords: ['trim', 'aspect ratio', 'rotate', 'flip', 'photo'],
     icon: () => createCropIcon({ size: 24 }),
   },
   {
@@ -44,6 +64,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Scale by pixels or percentage while keeping aspect ratio.',
     formats: 'JPG, PNG, WebP',
     href: '/resize-image',
+    keywords: ['scale', 'dimensions', 'pixels', 'percentage', 'aspect ratio'],
     icon: () => createResizeIcon({ size: 24 }),
   },
   {
@@ -53,6 +74,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Switch between JPEG, PNG, and WebP locally on your device.',
     formats: 'JPG, PNG, WebP',
     href: '/convert-image',
+    keywords: ['jpeg', 'jpg', 'png', 'webp', 'format'],
     icon: () => createConvertIcon({ size: 24 }),
   },
   {
@@ -62,6 +84,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Reduce file size with adjustable quality and live size comparison.',
     formats: 'JPG, WebP',
     href: '/compress-image',
+    keywords: ['reduce', 'size', 'quality', 'optimize'],
     icon: () => createCompressIcon({ size: 24 }),
   },
   {
@@ -71,6 +94,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Combine multiple PDF documents into one ordered file.',
     formats: 'PDF',
     href: '/merge-pdf',
+    keywords: ['combine', 'join', 'documents'],
     icon: () => createMergeIcon({ size: 24 }),
   },
   {
@@ -80,6 +104,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Extract page ranges or split individual pages into a ZIP.',
     formats: 'PDF',
     href: '/split-pdf',
+    keywords: ['extract', 'pages', 'range', 'zip'],
     icon: () => createSplitIcon({ size: 24 }),
   },
   {
@@ -89,6 +114,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Rearrange, rotate, or delete pages with pointer or keyboard.',
     formats: 'PDF',
     href: '/reorder-pdf',
+    keywords: ['organize', 'rotate', 'delete', 'pages', 'sort'],
     icon: () => createReorderIcon({ size: 24 }),
   },
   {
@@ -98,6 +124,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Export PDF pages as PNG or JPEG images in a ZIP.',
     formats: 'PDF',
     href: '/pdf-to-images',
+    keywords: ['export', 'png', 'jpeg', 'jpg', 'pages'],
     icon: () => createPdfToImagesIcon({ size: 24 }),
   },
   {
@@ -107,6 +134,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Combine JPG, PNG, or WebP images into a single PDF.',
     formats: 'JPG, PNG, WebP',
     href: '/images-to-pdf',
+    keywords: ['combine', 'jpg', 'jpeg', 'png', 'webp'],
     icon: () => createImagesToPdfIcon({ size: 24 }),
   },
   {
@@ -116,6 +144,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Convert Markdown documents into a clean PDF locally.',
     formats: 'MD',
     href: '/markdown-to-pdf',
+    keywords: ['convert', 'export', 'document'],
     icon: () => createMarkdownToPdfIcon({ size: 24 }),
   },
   {
@@ -125,6 +154,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Export clean semantic HTML from Markdown files.',
     formats: 'MD',
     href: '/markdown-to-html',
+    keywords: ['convert', 'export', 'semantic'],
     icon: () => createMarkdownToHtmlIcon({ size: 24 }),
   },
   {
@@ -134,6 +164,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Write Markdown with live preview and local .md download.',
     formats: 'MD',
     href: '/markdown-editor',
+    keywords: ['write', 'preview', 'edit', 'download'],
     icon: () => createMarkdownEditorIcon({ size: 24 }),
   },
   {
@@ -143,6 +174,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Convert HTML files back into clean Markdown.',
     formats: 'HTML',
     href: '/html-to-markdown',
+    keywords: ['convert', 'markup', 'md'],
     icon: () => createHtmlToMarkdownIcon({ size: 24 }),
   },
 ];
@@ -191,6 +223,7 @@ export function getStartOverNewFileLabel(toolId: string): { label: string; plura
 export function renderToolRow(tool: ToolDefinition, compact = false): HTMLElement {
   const isAvailable = tool.href !== null;
   const row = document.createElement(isAvailable ? 'a' : 'div');
+  row.dataset['toolId'] = tool.id;
   if (!compact) {
     row.setAttribute('data-anim', 'tool-row');
   }

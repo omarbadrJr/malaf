@@ -101,7 +101,7 @@ Sections, in this order and nothing else:
 2. **After a drop.** The dropzone's content is replaced by a panel showing either the single file (truncated name, size, and kind) or multiple selected files of the same kind (file count, total size, a compact scrollable list of file rows with individual `Remove` buttons, and an `Add more files` action). Matching tools appear as tool rows (§7.3) filtered by count (2+ PDFs match `Merge PDF`; 2+ images match `Images to PDF`, with a plain-language note explaining single-file tools), alongside a secondary button `"Choose a different file"` / `"Choose different files"`. Unsupported or mixed-kind batches show an inline error or warning without silently losing valid files. Selected files reach the tool page via the ephemeral IndexedDB + `sessionStorage` handoff in `src/utils/file-handoff.ts` (§13 item 4).
 3. **Pinned Scroll-Driven Workflow Stage (`#how-it-works`).** Between the hero and the directory: on desktop (`lg:h-[210vh]` outer container with a sticky `lg:top-14 lg:h-[calc(100dvh-3.5rem)]` stage; un-pinned cleanly on mobile and under `prefers-reduced-motion`), an oversized kinetic background watermark glides horizontally while Anime.js v5 `onScroll` scrubs `svg.createDrawable`, `svg.createMotionPath`, a rotating engine ring, and a drawable export checkmark across the 3 narrative lines (*Drop any file locally → Process right in memory → Save straight to disk*).
 4. **Kinetic Scroll Ribbon.** A full-bleed tilted Cobalt Ink band bridging the storytelling stage into the directory with scroll-scrubbed horizontal typography.
-5. **Tool directory.** `mx-auto max-w-[1120px]`. Opens with an interactive **category filter bar** (`All tools`, `Images`, `PDF`, `Markdown`) so users can browse all sections or focus on one category. Each category section (`Image tools`, `PDF tools`, `Markdown tools`) has a bold color-anchored header (short `24px × 6px` rounded category bar + `h2` + plain count such as `4 tools`), followed by clean 2-column tool rows (`sm:grid-cols-2`) pre-rendered statically inside `[data-tool-list]` in `index.html` (so non-JS search and AI crawlers index every tool link immediately) and hydrated with inline SVG icons and subtle 3D tilt-up entrances by `src/main.ts`.
+5. **Tool directory.** `mx-auto max-w-[1120px]`. Opens with an interactive **category filter bar** (`All tools`, `Images`, `PDF`, `Markdown`) and a labelled **live search input** (`type="search"`, placeholder `Search tools`, search glyph on the left, a `Clear search` button on the right when non-empty) so users can browse all sections, focus on one category, or filter tool rows live by tool name and keywords. Search and category filters combine: a row shows only when it matches both the active category and every search word, sections with zero matching rows hide, section counts update to the visible row count (`2 tools`), and clearing the search restores all rows for the active category. When nothing matches, an empty state (`No matching tools` + `Clear search`) appears below the filter bar. Each category section (`Image tools`, `PDF tools`, `Markdown tools`) has a bold color-anchored header (short `24px × 6px` rounded category bar + `h2` + plain count such as `4 tools`), followed by clean 2-column tool rows (`sm:grid-cols-2`) pre-rendered statically inside `[data-tool-list]` in `index.html` (so non-JS search and AI crawlers index every tool link immediately) and hydrated with inline SVG icons and subtle 3D tilt-up entrances by `src/main.ts`.
 
 No stats strip, testimonials, "how it works" steps, feature cards, pricing, or FAQ.
 
@@ -271,6 +271,7 @@ Build each component once in `src/components/` and reuse it. Never restyle a com
   - Plus: clean `+` stroke glyph for `Add more files`.
   - Extract: sheet with outward pull corner for extracting selected PDF pages.
   - Copy: overlapping sheets outline for `Copy HTML` / `Copy Markdown` actions.
+  - Search: magnifying glass outline (circle lens with a diagonal handle) for the homepage tool search input.
 
 ---
 
@@ -302,6 +303,7 @@ Approved strings. Use them exactly, and add new ones here before using them:
 | Footer links | Privacy / Supported formats / Help / Contact |
 | Info page headings | Privacy policy / Supported formats and limitations / Help and contact |
 | 404 page heading | Page not found |
+| Homepage tool search | Search tools / Clear search / No matching tools / No tools match "{query}". Try another word or clear the search. / No tools match "{query}" in {category}. Try another word or clear the search. / Showing all {count} tools. / Showing {count} tools in {category}. / Showing {count} tools for "{query}". / Showing {count} tools for "{query}" in {category}. / No tools match "{query}". / No tools match "{query}" in {category}. |
 | Homepage dropzone title | Drop an image, PDF, or Markdown |
 | Homepage dropzone button | Choose files |
 | Dropzone secondary | or choose a file |
@@ -404,3 +406,4 @@ All items from the 2026-12-04 homepage audit have been resolved on `feat/homepag
 - [ ] Reduced motion: nothing moves.
 - [ ] `npm run build` passes.
 - [ ] §14 is updated if a backlog item was fixed.
+- [ ] Homepage search input has an accessible label, announces result counts in its live region, clears with its `Clear search` button or Escape, and restores results for the active category.
