@@ -16,7 +16,7 @@ import {
   mountOperationAnimation,
   type OperationAnimationHandle,
 } from '../components/operation-animation.ts';
-import { createPdfDropzone } from '../components/pdf-workbench.ts';
+import { createPdfDropzone, type PdfDropzoneHandle } from '../components/pdf-workbench.ts';
 import { mountSiteFooter } from '../components/site-footer.ts';
 import { mountThemeSwitch } from '../components/theme-switch.ts';
 import {
@@ -51,6 +51,7 @@ function mountPdfToMarkdownApp(root: HTMLElement): void {
   let selectedFile: File | null = null;
   let latestResult: PdfToMarkdownResult | null = null;
   let animHandle: OperationAnimationHandle | null = null;
+  let dropzoneHandle: PdfDropzoneHandle | null = null;
 
   const cleanupWorkbench = (): void => {
     animHandle?.dispose();
@@ -79,6 +80,7 @@ function mountPdfToMarkdownApp(root: HTMLElement): void {
         if (file) void acceptPdfFile(file);
       },
     });
+    dropzoneHandle = dropzone;
     root.appendChild(dropzone.element);
   };
 
@@ -90,6 +92,7 @@ function mountPdfToMarkdownApp(root: HTMLElement): void {
       type: 'text/markdown;charset=utf-8',
     });
 
+    dropzoneHandle = null;
     cleanupWorkbench();
     root.textContent = '';
 
@@ -100,7 +103,7 @@ function mountPdfToMarkdownApp(root: HTMLElement): void {
     outputSection.setAttribute('data-pdf-to-markdown-output', '');
     outputSection.setAttribute('aria-labelledby', 'pdf-to-markdown-output-heading');
     outputSection.className =
-      'flex min-h-[60vh] min-w-0 flex-col rounded-[14px] border border-borderSubtle bg-recessed p-4 sm:p-5';
+      'flex min-h-[60vh] min-w-0 flex-col rounded-[14px] border border-solid border-borderSubtle bg-recessed p-4 sm:p-5';
 
     const outputHeader = document.createElement('div');
     outputHeader.className = 'mb-4 flex flex-wrap items-start justify-between gap-3';
@@ -129,7 +132,7 @@ function mountPdfToMarkdownApp(root: HTMLElement): void {
     const markdownPre = document.createElement('pre');
     markdownPre.setAttribute('data-pdf-to-markdown-output-text', '');
     markdownPre.className =
-      'm-0 min-h-0 max-h-[45vh] flex-1 overflow-y-auto whitespace-pre-wrap break-words rounded-[10px] border border-borderSubtle bg-surface p-4 font-mono text-[0.875rem] leading-[1.6] text-ink sm:max-h-[50vh]';
+      'm-0 min-h-0 max-h-[45vh] flex-1 overflow-y-auto whitespace-pre-wrap break-words rounded-[10px] border border-solid border-borderSubtle bg-surface p-4 font-mono text-[0.875rem] leading-[1.6] text-ink sm:max-h-[50vh]';
     markdownPre.textContent = result.markdown;
 
     const limitationNote = document.createElement('p');
@@ -142,13 +145,13 @@ function mountPdfToMarkdownApp(root: HTMLElement): void {
     const resultPanel = document.createElement('aside');
     resultPanel.setAttribute('data-pdf-to-markdown-result', '');
     resultPanel.className =
-      'flex flex-col gap-4 rounded-[10px] border border-borderSubtle bg-surface p-5 lg:min-h-[60vh]';
+      'flex flex-col gap-4 rounded-[10px] border border-solid border-borderSubtle bg-surface p-5 lg:min-h-[60vh]';
 
     const summaryText = `${formatCount(result.pageCount, 'page')}, ${formatCount(result.lineCount, 'line')}`;
     const sizeSummary = `PDF file ${formatFileSize(result.originalBytes)}; Markdown file ${formatFileSize(result.outputBytes)}`;
     const warningNote =
       result.pageCount > 100
-        ? `This PDF has ${result.pageCount} pages. Processing runs in your browser and may take a moment.`
+        ? `This PDF has ${formatCount(result.pageCount, 'page')}. Processing runs in your browser and may take a moment.`
         : undefined;
 
     const resultOptions: MarkdownResultCardOptions = {
@@ -185,6 +188,7 @@ function mountPdfToMarkdownApp(root: HTMLElement): void {
 
   const acceptPdfFile = async (file: File): Promise<void> => {
     const token = ++loadToken;
+    dropzoneHandle = null;
     cleanupWorkbench();
     selectedFile = file;
     latestResult = null;
@@ -210,27 +214,31 @@ function mountPdfToMarkdownApp(root: HTMLElement): void {
     }
 
     const snapshot = controller.getSnapshot();
-    renderEmptyState(snapshot.state === 'error' ? snapshot.error : undefined, file);
+    const failedFile = snapshot.state === 'error' ? file : undefined;
+    renderEmptyState(snapshot.state === 'error' ? snapshot.error : undefined, failedFile);
   };
 
   renderEmptyState();
 
   const disposeGlobalDrop = mountGlobalFileDrop({
+    label: 'Drop PDF anywhere to convert to Markdown',
+    onDragChange(active) {
+      dropzoneHandle?.setDragActive(active);
+    },
     onDropFiles(files) {
       const file = selectSingleDroppedFile(files, 'PDF to Markdown', 'PDF');
       if (file) void acceptPdfFile(file);
     },
   });
 
-  window.addEventListener(
-    'pagehide',
-    () => {
-      disposeGlobalDrop();
-      controller.cancel();
-      cleanupWorkbench();
-    },
-    { once: true }
-  );
+  const onPageHide = (event: PageTransitionEvent): void => {
+    if (event.persisted) return;
+    window.removeEventListener('pagehide', onPageHide);
+    disposeGlobalDrop();
+    controller.cancel();
+    cleanupWorkbench();
+  };
+  window.addEventListener('pagehide', onPageHide);
 
   void consumeFileFromHandoff().then((file) => {
     if (file) void acceptPdfFile(file);

@@ -115,7 +115,7 @@ export function createPdfDropzone(options: PdfDropzoneOptions): PdfDropzoneHandl
       retryButton.type = 'button';
       retryButton.setAttribute('data-pdf-dropzone-retry', '');
       retryButton.className =
-        'inline-flex h-10 shrink-0 cursor-pointer items-center rounded-[10px] border border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
+        'inline-flex h-10 shrink-0 cursor-pointer items-center rounded-[10px] border border-solid border-borderStrong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
       retryButton.textContent = retryLabel;
       retryButton.addEventListener('click', onRetry);
       recovery.appendChild(retryButton);
