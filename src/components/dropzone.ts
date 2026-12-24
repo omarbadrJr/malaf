@@ -452,7 +452,7 @@ export function mountHomepageDropzone(container: HTMLElement): () => void {
       const sample = unsupported[0];
       const ext = sample ? getExtension(sample.name) : '';
       const extLabel = ext ? `.${ext}` : 'these';
-      const msg = `Vite-File doesn't open ${extLabel} files yet. Supported formats: JPG, PNG, WebP, PDF, MD and HTML.`;
+      const msg = `Malaf doesn't open ${extLabel} files yet. Supported formats: JPG, PNG, WebP, PDF, MD and HTML.`;
       if (!append || selectedFiles.length === 0) {
         renderEmptyState(true);
       }

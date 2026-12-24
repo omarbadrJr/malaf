@@ -145,7 +145,7 @@ export function validateMarkdownFile(file: File): FileValidationResult {
   if (!typeCheck.ok) {
     return {
       ok: false,
-      message: `Vite-File expected a Markdown file (.md, .markdown). ${typeCheck.message}`,
+      message: `Malaf expected a Markdown file (.md, .markdown). ${typeCheck.message}`,
     };
   }
   return validateFileSize(file, MAX_MARKDOWN_BYTES);
@@ -156,7 +156,7 @@ export function validateHtmlFile(file: File): FileValidationResult {
   if (!typeCheck.ok) {
     return {
       ok: false,
-      message: `Vite-File expected an HTML file (.html, .htm). ${typeCheck.message}`,
+      message: `Malaf expected an HTML file (.html, .htm). ${typeCheck.message}`,
     };
   }
   return validateFileSize(file, MAX_MARKDOWN_BYTES);
