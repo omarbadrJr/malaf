@@ -109,7 +109,6 @@ vite-file/
 ├── 404.html                     # Custom HTTP 404 page (disables Cloudflare Pages SPA fallback)
 ├── public/
 │   ├── _headers                 # Cloudflare Pages CSP, crawler & cache headers
-│   ├── _redirects               # 301 consolidation redirects -> vite-file.omarbadr.tech
 │   ├── robots.txt               # Search & AI search/GEO crawler permissions + sitemap link
 │   ├── sitemap.xml              # Canonical XML sitemap (18 indexable HTML routes)
 │   ├── llms.txt                 # Concise llmstxt.org summary for AI assistants & crawlers
@@ -161,7 +160,7 @@ vite-file/
   - Output directory: `dist`
 - **Domain Routing (`omarbadr.tech` coexistence):**
   - Apex `omarbadr.tech` remains served by its existing Cloudflare Worker.
-  - `vite-file.omarbadr.tech` is the canonical **Custom Domain** on the `vitefile` Cloudflare Pages project (proxied `CNAME` → `vitefile.pages.dev`, automatic HTTPS). Legacy `vitefile.omarbadr.tech` and `vitefile.pages.dev` 301-redirect to `https://vite-file.omarbadr.tech/:splat` via `public/_redirects`.
+  - `malaf.omarbadr.tech` is the canonical **Custom Domain** on the `vitefile` Cloudflare Pages project (proxied `CNAME` → `vitefile.pages.dev`, automatic HTTPS). Legacy hosts (`vite-file.omarbadr.tech`, `vitefile.omarbadr.tech`, and `vitefile.pages.dev`) 301-redirect to `https://malaf.omarbadr.tech` via Cloudflare Redirect Rules / Bulk Redirects (Cloudflare Pages `public/_redirects` only supports relative paths).
   - Static `404.html` ensures Cloudflare Pages returns HTTP `404` (`X-Robots-Tag: noindex, follow`) on missing routes/assets rather than falling back to `index.html` with `200 text/html`.
   - Verify the apex Worker does not define a wildcard `*.omarbadr.tech/*` route that would intercept the `vite-file` subdomain.
 - **Caching:**

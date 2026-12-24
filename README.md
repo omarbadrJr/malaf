@@ -1,20 +1,20 @@
-# Vite-File
+# Malaf
 
 **Free, local-first browser tools for images, PDFs, Markdown, and HTML.**
 
 Crop, resize, convert, and compress images; merge, split, reorder, and convert PDFs; convert Markdown to PDF or HTML; edit Markdown; and turn HTML into Markdown. Everything runs in your browser — no file uploads, no accounts, and no watermarks.
 
-- **Live app:** [vite-file.omarbadr.tech](https://vite-file.omarbadr.tech/)
-- **Supported formats & limits:** [vite-file.omarbadr.tech/supported-formats](https://vite-file.omarbadr.tech/supported-formats)
-- **Help & keyboard shortcuts:** [vite-file.omarbadr.tech/help](https://vite-file.omarbadr.tech/help)
-- **Privacy policy:** [vite-file.omarbadr.tech/privacy](https://vite-file.omarbadr.tech/privacy)
+- **Live app:** [malaf.omarbadr.tech](https://malaf.omarbadr.tech/)
+- **Supported formats & limits:** [malaf.omarbadr.tech/supported-formats](https://malaf.omarbadr.tech/supported-formats)
+- **Help & keyboard shortcuts:** [malaf.omarbadr.tech/help](https://malaf.omarbadr.tech/help)
+- **Privacy policy:** [malaf.omarbadr.tech/privacy](https://malaf.omarbadr.tech/privacy)
 
 ---
 
-## Why Vite-File
+## Why Malaf
 
 - **Local processing:** File contents stay in your browser and are processed with Web APIs and bundled JavaScript libraries. There is no application backend, file storage, analytics, or advertising script.
-- **No install, no account:** Vite-File is a static multi-page site hosted on Cloudflare Pages. Each tool has its own URL.
+- **No install, no account:** Malaf is a static multi-page site hosted on Cloudflare Pages. Each tool has its own URL.
 - **Accessible by default:** Keyboard alternatives for drag-and-drop and page reordering, visible focus rings, screen-reader status updates, reduced-motion support, and light/dark themes.
 - **Honest limits:** Encrypted PDFs, unsupported formats, and large-canvas limits are surfaced with clear messages instead of silent failures or unsupported claims. See [docs/SPEC.md](docs/SPEC.md) for the full scope and constraints.
 
@@ -48,8 +48,8 @@ The homepage at `/` provides category filtering across all tools. Informational 
 
 ### Known limitations
 
-- **Images:** JPG, PNG, and WebP are supported. HEIC/AVIF input and animated GIF editing are not supported. Canvas exports guard against mobile Safari's ~16.7 MP pixel-area limit and warn instead of producing blank images. If compressed output is larger than the original, Vite-File reports the actual size rather than hiding the increase.
-- **PDFs:** Standard unencrypted PDFs only. Password-protected PDFs are rejected with instructions to remove the password; Vite-File does not bypass encryption. `pdf-lib` performs page structure edits and does not claim lossy PDF compression.
+- **Images:** JPG, PNG, and WebP are supported. HEIC/AVIF input and animated GIF editing are not supported. Canvas exports guard against mobile Safari's ~16.7 MP pixel-area limit and warn instead of producing blank images. If compressed output is larger than the original, Malaf reports the actual size rather than hiding the increase.
+- **PDFs:** Standard unencrypted PDFs only. Password-protected PDFs are rejected with instructions to remove the password; Malaf does not bypass encryption. `pdf-lib` performs page structure edits and does not claim lossy PDF compression.
 - **Markdown and HTML:** Input files are capped at 5 MB. Markdown to PDF uses the built-in Helvetica and Courier Latin-1 fonts; characters outside WinAnsi are replaced with ASCII fallbacks or placeholders. External image URLs are skipped rather than fetched.
 - **Browsers:** Designed for current Chrome, Edge, Firefox, and Safari, including mobile Safari and Android Chrome. See [docs/QA_REPORT.md](docs/QA_REPORT.md) for the current automated results and manual cross-browser checklist.
 
@@ -124,7 +124,6 @@ Set `VITE_FILE_BASE_URL` to test an already-running preview server instead of th
 ├── docs/                       # Product, design, architecture, animation, and QA docs
 ├── public/
 │   ├── _headers                # Cloudflare Pages CSP, security, and cache headers
-│   ├── _redirects              # Domain consolidation redirects
 │   ├── assets/models/          # Self-hosted GLB models for the 3D operation stage
 │   ├── assets/pdfjs/           # Generated PDF.js worker, cmaps, and standard fonts (git-ignored)
 │   └── ...                     # Robots, sitemap, llms.txt, logo marks, favicon, OG image
@@ -170,7 +169,7 @@ Processing engines in `src/operations/` are kept separate from DOM rendering in 
 - Reference linked issues with a closing keyword such as `Closes #71` so merging the pull request closes the issue automatically.
 - Read [docs/UI.md](docs/UI.md) and [docs/BRAND.md](docs/BRAND.md) before any UI change, and run the UI checklist in `docs/UI.md §15`.
 - Keep processing code decoupled from the DOM, respect strict TypeScript settings, and avoid new runtime dependencies unless [docs/TECH_STACK.md](docs/TECH_STACK.md) documents why Vanilla TypeScript and browser APIs cannot solve the problem cleanly.
-- `main` promotes to production (`vite-file.omarbadr.tech`) manually; `dev` is the integration branch.
+- `main` promotes to production (`malaf.omarbadr.tech`) manually; `dev` is the integration branch.
 
 Before opening a pull request, run:
 
@@ -183,10 +182,10 @@ npm test
 
 Cloudflare Pages builds the site with `npm run build` and publishes `dist/`.
 
-- `main` deploys to [vite-file.omarbadr.tech](https://vite-file.omarbadr.tech/)
+- `main` deploys to [malaf.omarbadr.tech](https://malaf.omarbadr.tech/)
 - `dev` deploys to the preview site
 - `public/_headers` controls Content Security Policy, security headers, and caching
-- `public/_redirects` handles legacy domain consolidation
+- Legacy host redirects (`vite-file.omarbadr.tech`, `vitefile.omarbadr.tech`, and `vitefile.pages.dev` → `malaf.omarbadr.tech`) are configured in Cloudflare Redirect Rules / Bulk Redirects (Cloudflare Pages `_redirects` only supports relative paths)
 
 ## License
 

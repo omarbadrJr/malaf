@@ -1,6 +1,6 @@
 # Release Notes
 
-Vite-File processes **images**, **PDFs**, and *Markdown* right inside your browser with `zero uploads`.
+Malaf processes **images**, **PDFs**, and *Markdown* right inside your browser with `zero uploads`.
 
 ## Key Features
 
@@ -25,4 +25,4 @@ export function greet(name: string): string {
 | Markdown | MD to PDF | Ready |
 | HTML | HTML to MD | Ready |
 
-Learn more at [Vite-File](https://vite-file.omarbadr.tech) or jump to [Key Features](#key-features).
+Learn more at [Malaf](https://malaf.omarbadr.tech) or jump to [Key Features](#key-features).

@@ -1,6 +1,6 @@
-# Vite-File — Third-Party Software & Asset Notices
+# Malaf — Third-Party Software & Asset Notices
 
-This file documents the third-party dependencies, self-hosted fonts, and bundled 3D model assets present in the Vite-File repository (audited from `node_modules/*/package.json` and `public/assets/models/*.glb`).
+This file documents the third-party dependencies, self-hosted fonts, and bundled 3D model assets present in the Malaf repository (audited from `node_modules/*/package.json` and `public/assets/models/*.glb`).
 
 ---
 
@@ -64,6 +64,6 @@ This file documents the third-party dependencies, self-hosted fonts, and bundled
 
 - **MIT / Zlib / BSD-2-Clause / 0BSD packages** (`animejs`, `fflate`, `lenis`, `marked`, `pdf-lib`, `@pdf-lib/standard-fonts`, `@pdf-lib/upng`, `pako`, `three`, `turndown`, `tslib`, `@types/*`): Permissive licenses permitting static web distribution when preserving copyright and permission notices in distributed license files.
 - **Apache License 2.0** (`pdfjs-dist`, including `public/assets/pdfjs/` worker, `cmaps/`, and `standard_fonts/`): Permits redistribution and static hosting provided copyright notices, Apache-2.0 license terms, and any upstream NOTICE entries are preserved.
-- **Dual `(MPL-2.0 OR Apache-2.0)` (`dompurify`):** Distributed under Apache-2.0 terms alongside the rest of Vite-File's client-side bundle.
+- **Dual `(MPL-2.0 OR Apache-2.0)` (`dompurify`):** Distributed under Apache-2.0 terms alongside the rest of Malaf's client-side bundle.
 - **SIL Open Font License 1.1 (`OFL-1.1`)** (`Bricolage Grotesque Variable`, `Figtree Variable`, `JetBrains Mono Variable`): Permits self-hosting and embedding WOFF2 font files inside web applications with no font-CDN calls; standalone font files may not be sold by themselves.
 - **Creative Commons Attribution 4.0 International (`CC BY 4.0`)** (`dimensional-doorway.glb`): `"Dimensional Doorway"` by `vinish.dev` (`https://vinish.dev/free-3d-models/`), used under CC BY 4.0 (`https://creativecommons.org/licenses/by/4.0/`). No modifications claimed beyond staging in `public/assets/models/`.

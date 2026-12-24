@@ -1,5 +1,5 @@
 export const ENCRYPTED_PDF_MESSAGE =
-  "This PDF is password-protected, and Vite-File can't open protected files. Remove the password in your PDF app, then try again.";
+  "This PDF is password-protected, and Malaf can't open protected files. Remove the password in your PDF app, then try again.";
 
 export const UNREADABLE_PDF_MESSAGE =
   "This file couldn't be read. It may be damaged or not really a PDF file. Try exporting it again.";

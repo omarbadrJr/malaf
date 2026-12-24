@@ -1,4 +1,4 @@
-# Vite-File — UI Development Contract (`docs/UI.md`)
+# Malaf — UI Development Contract (`docs/UI.md`)
 
 > **Read this file before any UI work.** That means any change to HTML, CSS, UnoCSS classes, `src/components/`, page entries, copy, icons, or motion. If what you need isn't covered here, add it here first (a new pattern, token, or string), then build it. Finish every UI task by running the checklist in §15.
 
@@ -13,7 +13,7 @@
 
 ---
 
-## 2. What Vite-File's UI is
+## 2. What Malaf's UI is
 
 - An **Operate** product. People arrive to finish one task (crop, merge, convert). The tool is the hero; marketing is one headline.
 - Visual world: paper stationery on a studio workbench. Paper-white grounds, solid ink type, flat surfaces with crisp 1px edges, and color that always means something (action, category, or status).
@@ -90,10 +90,10 @@ Rules:
 
 ### 6.1 Global shell (every page, identical markup)
 1. A skip link as the first focusable element: "Skip to content" → `#main`, visible on focus.
-2. Header: logo (`/favicon.svg`, 28px, `alt=""`) and the wordmark `Vite-File` (`font-display font-bold text-[1.25rem] tracking-[-0.025em]`, `translate="no"`), linking to `/`. Then the nav links `Image tools`, `PDF tools`, and `Markdown tools`, then the theme switch (§7.10).
+2. Header: logo (`/favicon.svg`, 28px, `alt=""`) and the wordmark `Malaf` (`font-display font-bold text-[1.25rem] tracking-[-0.025em]`, `translate="no"`), linking to `/`. Then the nav links `Image tools`, `PDF tools`, and `Markdown tools`, then the theme switch (§7.10).
 3. `<main id="main" tabindex="-1">` so activating the skip link moves keyboard focus directly into `<main>` across browsers.
 4. Footer (`data-site-footer`): single-row responsive bar (`flex-col sm:flex-row sm:items-center sm:justify-between`) with `"Files are processed in your browser and never uploaded."` on the left and a `<nav aria-label="Footer">` holding the 4 links (`Privacy` → `/privacy`, `Supported formats` → `/supported-formats`, `Help` → `/help`, `Contact` → `/help#contact`) on the right. No link columns, no newsletter, no social icons.
-5. `<head>`: `<meta name="theme-color" content="#FBFBF9" media="(prefers-color-scheme: light)">`, `<meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">`, `<meta name="robots" ...>`, per-page `<title>`, `<meta name="description">`, `<link rel="canonical" href="https://vite-file.omarbadr.tech/...">`, Open Graph (`og:*`) + Twitter (`twitter:*`) tags, the favicon, `<script type="application/ld+json">` `@graph` structured data (`WebSite`, `WebApplication`, `BreadcrumbList`, and `FAQPage` matching visible page copy verbatim; data-only JSON-LD blocks, never executable inline JS), and `<script src="/theme-init.js"></script>` placed before the module script. The theme script must be synchronous and external, because the CSP blocks inline scripts; that way a saved theme applies before first paint.
+5. `<head>`: `<meta name="theme-color" content="#FBFBF9" media="(prefers-color-scheme: light)">`, `<meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">`, `<meta name="robots" ...>`, per-page `<title>`, `<meta name="description">`, `<link rel="canonical" href="https://malaf.omarbadr.tech/...">`, Open Graph (`og:*`) + Twitter (`twitter:*`) tags, the favicon, `<script type="application/ld+json">` `@graph` structured data (`WebSite`, `WebApplication`, `BreadcrumbList`, and `FAQPage` matching visible page copy verbatim; data-only JSON-LD blocks, never executable inline JS), and `<script src="/theme-init.js"></script>` placed before the module script. The theme script must be synchronous and external, because the CSP blocks inline scripts; that way a saved theme applies before first paint.
 
 ### 6.2 Homepage (`/`)
 Sections, in this order and nothing else:
@@ -280,7 +280,7 @@ Build each component once in `src/components/` and reuse it. Never restyle a com
 
 ## 9. Motion
 
-Vite-File uses a modular motion system under `src/animations/` powered by `animejs` + `lenis`, paired with CSS hover/focus transitions:
+Malaf uses a modular motion system under `src/animations/` powered by `animejs` + `lenis`, paired with CSS hover/focus transitions:
 - **Easing:** `cubic-bezier(0.22, 1, 0.36, 1)` for entrance and reveal choreography; `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` for interactive UI transitions (including the `[data-theme-thumb]` `200ms` slide, icon micro-settle `180ms` to `220ms`, and `240ms` pointer-triggered View Transition reveal); `var(--ease-crisp)` for 120ms–180ms dropzone hover, drag-over, and drop-settle transitions. No exaggerated bounce or elastic overshoot.
 - **Hero entrance (`hero-entrance.ts`):** Coordinated `animejs` timeline running once on initial top-of-page load. Nav, hero headings, subcopy, dropzone, CTA, and format chips stay readable at `opacity: 1` from frame 0 with zero blur hiding text; any entrance motion on readable or interactive elements is transform-only and snappy (`<= 350ms`, starting at `0ms`). Decorative `aria-hidden="true"` `pointer-events-none` elements (floating studio cards, drawable underline swoosh, and SVG drafting arcs) may retain subtle entrance choreography. When landing with a non-empty hash (other than `#` / `#main`) or `window.scrollY > 80`, the entrance animation is skipped completely so nav and hero stay at rest. On scroll, the 3 headline lines split horizontally in opposite directions and the dropzone back sheets fan outward (`--fan: 0 → 1`). Dropzone interactions remain active immediately.
 - **Floating studio cards & magnetic CTA (`interactions.ts`):** 4 brand-colored studio file cards in the outer hero corners (`aria-hidden="true"`, `pointer-events-none`) with spring-like entrance, independent continuous 2D wave float/rotate loops, multi-depth scroll parallax (`onScroll({ sync })`), and pointer parallax (`±12px` desktop / `±6.6px` smaller viewports) on an outer wrapper; plus a magnetic hover pull (`±10px`) on `[data-magnetic]` CTAs for mouse pointers — running on all screen sizes with scaled amplitudes on narrow viewports, disabled only under `prefers-reduced-motion`.
@@ -334,10 +334,10 @@ Approved strings. Use them exactly, and add new ones here before using them:
 | JPEG transparency note | JPEG doesn't support transparency. Transparent areas will use this background color. |
 | Cross-tool heading | Use in another tool |
 | Operation 3D stage toggle | Show 3D stage / Hide 3D stage |
-| Encrypted PDF | This PDF is password-protected, and Vite-File can't open protected files. Remove the password in your PDF app, then try again. |
+| Encrypted PDF | This PDF is password-protected, and Malaf can't open protected files. Remove the password in your PDF app, then try again. |
 | Unreadable file | This file couldn't be read. It may be damaged or not really a {format} file. Try exporting it again. |
 | Image too large | This image is {w} × {h} (about {mp} MP), which is more than your browser can process safely. Resize it below {limit} MP, then try again. |
-| Unsupported format | Vite-File doesn't open {ext} files yet. Supported formats: JPG, PNG, WebP, PDF, MD and HTML. |
+| Unsupported format | Malaf doesn't open {ext} files yet. Supported formats: JPG, PNG, WebP, PDF, MD and HTML. |
 | Mixed file types error | Drop files of the same type (multiple PDFs or multiple images) to open them together. |
 | Multi-file PDF note | Split, reorder, PDF to Images, and PDF to Markdown work on one PDF at a time. Remove extra files to open them. |
 | Single-file multi-drop toast | {Tool} opens one {kind} at a time. Opened {name} and skipped {count} other {file/files}. |
@@ -345,7 +345,7 @@ Approved strings. Use them exactly, and add new ones here before using them:
 Rules:
 - Never promise "unlimited", "no limits", "any size", "lossless", "zero network requests", or that a PDF will get smaller (SPEC §2.2 and §5.3).
 - No vague superlatives (seamless, powerful, cutting-edge, best-in-class, effortless, crisp). No three-word slogans beyond the approved hero line.
-- Error messages use second person or name Vite-File; never "we".
+- Error messages use second person or name Malaf; never "we".
 - Tool reference Q&As below workbenches name exact browser engines, supported formats, and honest limits in plain second-person/factual copy (zero superlatives, never "we").
 - Format numbers with `Intl.NumberFormat` and file sizes with `src/utils/format-size.ts`. Never build these strings by hand.
 - Format countable nouns (pages, lines, words, chars, files, images, PDFs, tools) via `src/utils/pluralize.ts` (`formatCount` / `pluralize`) so singular counts (`1`) render singular forms (`1 page`, `1 line`, `1 word`) and zero/plural counts render plural forms (`0 words`, `2 pages`).

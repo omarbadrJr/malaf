@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
-const ORIGIN = 'https://vite-file.omarbadr.tech';
+const ORIGIN = 'https://malaf.omarbadr.tech';
 
 interface PageRouteSpec {
   file: string;
@@ -108,29 +108,19 @@ test('sitemap.xml contains exactly all 18 canonical URLs and excludes 404.html',
   }
 });
 
-test('llms.txt and llms-full.txt document Vite-File and link every indexable tool and info page', () => {
+test('llms.txt and llms-full.txt document Malaf and link every indexable tool and info page', () => {
   const llms = fs.readFileSync(path.join(PUBLIC_DIR, 'llms.txt'), 'utf8');
   const llmsFull = fs.readFileSync(path.join(PUBLIC_DIR, 'llms-full.txt'), 'utf8');
 
-  assert.ok(llms.startsWith('# Vite-File\n'));
-  assert.ok(llms.includes('\n> Vite-File is a free'));
+  assert.ok(llms.startsWith('# Malaf\n'));
+  assert.ok(llms.includes('\n> Malaf is a free'));
   assert.ok(llms.includes(`${ORIGIN}/llms-full.txt`));
 
-  assert.ok(llmsFull.startsWith('# Vite-File'));
+  assert.ok(llmsFull.startsWith('# Malaf'));
   for (const page of INDEXABLE_PAGES.filter((p) => p.route !== '/')) {
     assert.ok(llms.includes(`${ORIGIN}${page.route}`), `llms.txt missing ${page.route}`);
     assert.ok(llmsFull.includes(`${ORIGIN}${page.route}`), `llms-full.txt missing ${page.route}`);
   }
-});
-
-test('_redirects permanently consolidates legacy vitefile hosts onto vite-file.omarbadr.tech', () => {
-  const redirects = fs.readFileSync(path.join(PUBLIC_DIR, '_redirects'), 'utf8');
-  assert.ok(
-    redirects.includes(`https://vitefile.omarbadr.tech/* ${ORIGIN}/:splat 301`)
-  );
-  assert.ok(
-    redirects.includes(`https://vitefile.pages.dev/* ${ORIGIN}/:splat 301`)
-  );
 });
 
 test('_headers sets X-Robots-Tag on 404.html and cache headers on crawl endpoints', () => {
@@ -163,7 +153,7 @@ test('all 18 indexable HTML pages have unique titles, valid canonicals, OG/Twitt
     const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
     assert.ok(titleMatch?.[1], `${page.file}: missing <title>`);
     const title = decodeHtmlAndNormalize(titleMatch[1]);
-    assert.ok(title.includes('Vite-File'), `${page.file}: title missing Vite-File: ${title}`);
+    assert.ok(title.includes('Malaf'), `${page.file}: title missing Malaf: ${title}`);
     assert.ok(!seenTitles.has(title), `${page.file}: duplicate title: ${title}`);
     seenTitles.add(title);
 
@@ -176,7 +166,7 @@ test('all 18 indexable HTML pages have unique titles, valid canonicals, OG/Twitt
     seenDescriptions.add(desc);
 
     assert.equal(extractCanonical(html), expectedUrl, `${page.file}: canonical mismatch`);
-    assert.equal(extractMeta(html, 'property', 'og:site_name'), 'Vite-File', page.file);
+    assert.equal(extractMeta(html, 'property', 'og:site_name'), 'Malaf', page.file);
     assert.equal(extractMeta(html, 'property', 'og:url'), expectedUrl, page.file);
     assert.equal(extractMeta(html, 'property', 'og:image'), `${ORIGIN}/og-image.png`, page.file);
     assert.equal(extractMeta(html, 'name', 'twitter:card'), 'summary_large_image', page.file);
