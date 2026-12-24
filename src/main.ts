@@ -11,14 +11,22 @@ import { animateFilterTransition, initScrollReveals } from './animations/scroll-
 import { initWorkflowStory } from './animations/workflow-story.ts';
 import { mountHomepageDropzone } from './components/dropzone.ts';
 import {
+  createCloseIcon,
   createCropIcon,
   createFileImageIcon,
   createFileMarkdownIcon,
   createFilePdfIcon,
+  createSearchIcon,
 } from './components/icons.ts';
 import { mountSiteFooter } from './components/site-footer.ts';
 import { mountThemeSwitch } from './components/theme-switch.ts';
-import { TOOLS, renderToolRow, type ToolCategory } from './components/tools.ts';
+import {
+  TOOLS,
+  getToolSearchHaystack,
+  getToolSearchTokens,
+  renderToolRow,
+  type ToolCategory,
+} from './components/tools.ts';
 
 type FilterValue = 'all' | ToolCategory;
 
@@ -28,6 +36,20 @@ const FILTER_OPTIONS: ReadonlyArray<{ value: FilterValue; label: string }> = [
   { value: 'pdf', label: 'PDF' },
   { value: 'markdown', label: 'Markdown' },
 ];
+
+const numberFormatter = new Intl.NumberFormat();
+
+function formatToolCount(count: number): string {
+  return `${numberFormatter.format(count)} ${count === 1 ? 'tool' : 'tools'}`;
+}
+
+function getFilterLabel(value: FilterValue): string {
+  return FILTER_OPTIONS.find((option) => option.value === value)?.label ?? 'All tools';
+}
+
+const toolHaystacks = new Map(
+  TOOLS.map((tool) => [tool.id, getToolSearchHaystack(tool)] as const),
+);
 
 const themeSwitchEl = document.querySelector<HTMLElement>('[data-theme-switch]');
 if (themeSwitchEl) {
@@ -75,8 +97,24 @@ function mountCategoryFilter(): () => void {
   const container = document.querySelector<HTMLElement>('[data-category-filter]');
   if (!container) return () => {};
 
+  const searchInput = document.querySelector<HTMLInputElement>('[data-tool-search]');
+  const searchIcon = document.querySelector<HTMLElement>('[data-tool-search-icon]');
+  const searchClear = document.querySelector<HTMLButtonElement>('[data-tool-search-clear]');
+  const searchClearIcon = document.querySelector<HTMLElement>('[data-tool-search-clear-icon]');
+  const emptyState = document.querySelector<HTMLElement>('[data-tool-search-empty]');
+  const emptyQuery = document.querySelector<HTMLElement>('[data-tool-search-empty-query]');
+  const emptyScope = document.querySelector<HTMLElement>('[data-tool-search-empty-scope]');
+  const emptyClear = document.querySelector<HTMLButtonElement>('[data-tool-search-empty-clear]');
+
+  searchIcon?.appendChild(createSearchIcon({ size: 20 }));
+  searchClearIcon?.appendChild(createCloseIcon({ size: 20 }));
+
   let activeFilter: FilterValue = 'all';
+  let query = searchInput?.value ?? '';
+  let announceTimer: number | null = null;
   const buttons = new Map<FilterValue, HTMLButtonElement>();
+  const listenerController = new AbortController();
+  const { signal } = listenerController;
 
   const liveRegion = document.createElement('span');
   liveRegion.className = 'sr-only';
@@ -84,8 +122,51 @@ function mountCategoryFilter(): () => void {
 
   const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-category-section]'));
 
-  function applyFilter(next: FilterValue, announce: boolean): void {
-    activeFilter = next;
+  type AnnounceMode = 'none' | 'now' | 'delayed';
+
+  function buildStatusMessage(totalMatches: number, trimmedQuery: string): string {
+    const categoryLabel = getFilterLabel(activeFilter);
+    if (trimmedQuery !== '') {
+      if (totalMatches === 0) {
+        return `No tools match "${trimmedQuery}".`;
+      }
+      const countLabel = formatToolCount(totalMatches);
+      return activeFilter === 'all'
+        ? `Showing ${countLabel} for "${trimmedQuery}".`
+        : `Showing ${countLabel} for "${trimmedQuery}" in ${categoryLabel}.`;
+    }
+    const countLabel = formatToolCount(totalMatches);
+    return activeFilter === 'all'
+      ? `Showing all ${countLabel}.`
+      : `Showing ${countLabel} in ${categoryLabel}.`;
+  }
+
+  function scheduleAnnouncement(
+    mode: AnnounceMode,
+    totalMatches: number,
+    trimmedQuery: string,
+  ): void {
+    if (mode === 'none') return;
+    if (announceTimer !== null) {
+      window.clearTimeout(announceTimer);
+      announceTimer = null;
+    }
+    const message = buildStatusMessage(totalMatches, trimmedQuery);
+    if (mode === 'now') {
+      liveRegion.textContent = message;
+      return;
+    }
+    announceTimer = window.setTimeout(() => {
+      liveRegion.textContent = message;
+      announceTimer = null;
+    }, 250);
+  }
+
+  function applyState(options: { announce: AnnounceMode; animate: boolean }): void {
+    const tokens = getToolSearchTokens(query);
+    const trimmedQuery = query.trim();
+    const visibleSections: HTMLElement[] = [];
+    let totalMatches = 0;
 
     for (const [value, btn] of buttons.entries()) {
       const isActive = value === activeFilter;
@@ -95,44 +176,171 @@ function mountCategoryFilter(): () => void {
         : 'cursor-pointer rounded-full border border-borderStrong bg-surface px-3.5 py-1.5 font-sans text-sm font-medium text-ink transition-colors hover:bg-recessed active:translate-y-px';
     }
 
-    const visibleSections: HTMLElement[] = [];
     for (const section of sections) {
       const sectionCategory = section.dataset['categorySection'];
-      const visible = activeFilter === 'all' || sectionCategory === activeFilter;
-      section.hidden = !visible;
-      if (visible) {
+      const categoryMatches = activeFilter === 'all' || sectionCategory === activeFilter;
+      const rows = Array.from(section.querySelectorAll<HTMLElement>('[data-anim="tool-row"]'));
+      let sectionMatches = 0;
+
+      for (const row of rows) {
+        const toolId = row.dataset['toolId'];
+        const haystack = (toolId ? toolHaystacks.get(toolId) : undefined) ?? '';
+        const matchesQuery =
+          tokens.length === 0 || tokens.every((token) => haystack.includes(token));
+        const visible = categoryMatches && matchesQuery;
+        row.hidden = !visible;
+        if (visible) {
+          sectionMatches += 1;
+        }
+      }
+
+      const sectionVisible = categoryMatches && sectionMatches > 0;
+      section.hidden = !sectionVisible;
+      totalMatches += sectionMatches;
+
+      const countEl = section.querySelector<HTMLElement>('[data-tool-count]');
+      if (countEl) {
+        countEl.textContent = formatToolCount(sectionMatches);
+      }
+      if (sectionVisible) {
         visibleSections.push(section);
       }
     }
 
-    if (announce) {
-      animateFilterTransition(visibleSections);
-      const label = FILTER_OPTIONS.find((opt) => opt.value === activeFilter)?.label ?? 'All tools';
-      liveRegion.textContent = `Showing ${label.toLowerCase()}.`;
+    if (emptyState) {
+      emptyState.hidden = totalMatches > 0;
     }
+    if (emptyQuery) {
+      emptyQuery.textContent = trimmedQuery;
+    }
+    if (emptyScope) {
+      emptyScope.textContent =
+        activeFilter === 'all' ? '' : ` in ${getFilterLabel(activeFilter)}`;
+    }
+    if (searchClear) {
+      searchClear.hidden = query.length === 0;
+    }
+
+    if (options.animate) {
+      animateFilterTransition(visibleSections);
+    }
+    scheduleAnnouncement(options.announce, totalMatches, trimmedQuery);
+  }
+
+  function setQuery(
+    nextQuery: string,
+    options: { announce: AnnounceMode; animate: boolean },
+  ): void {
+    query = nextQuery;
+    if (searchInput && searchInput.value !== nextQuery) {
+      searchInput.value = nextQuery;
+    }
+    applyState(options);
+  }
+
+  function clearSearch(focusInput: boolean): void {
+    setQuery('', { announce: 'now', animate: true });
+    if (focusInput) {
+      searchInput?.focus();
+    }
+  }
+
+  function resetDirectoryFilters(): void {
+    activeFilter = 'all';
+    setQuery('', { announce: 'none', animate: false });
   }
 
   for (const option of FILTER_OPTIONS) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = option.label;
-    btn.addEventListener('click', () => {
-      applyFilter(option.value, true);
-    });
+    btn.addEventListener(
+      'click',
+      () => {
+        activeFilter = option.value;
+        applyState({ announce: 'now', animate: true });
+      },
+      { signal },
+    );
     buttons.set(option.value, btn);
     container.appendChild(btn);
   }
 
   container.appendChild(liveRegion);
-  applyFilter('all', false);
+  applyState({ announce: 'none', animate: false });
+
+  if (searchInput) {
+    let isComposing = false;
+
+    searchInput.addEventListener(
+      'compositionstart',
+      () => {
+        isComposing = true;
+      },
+      { signal },
+    );
+    searchInput.addEventListener(
+      'compositionend',
+      () => {
+        isComposing = false;
+        setQuery(searchInput.value, { announce: 'delayed', animate: false });
+      },
+      { signal },
+    );
+    searchInput.addEventListener(
+      'input',
+      () => {
+        if (isComposing) return;
+        setQuery(searchInput.value, { announce: 'delayed', animate: false });
+      },
+      { signal },
+    );
+    searchInput.addEventListener(
+      'search',
+      () => {
+        if (searchInput.value === query) return;
+        setQuery(searchInput.value, { announce: 'now', animate: true });
+      },
+      { signal },
+    );
+    searchInput.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key !== 'Escape' || searchInput.value === '') return;
+        event.preventDefault();
+        clearSearch(true);
+      },
+      { signal },
+    );
+  }
+
+  searchClear?.addEventListener(
+    'click',
+    () => {
+      clearSearch(true);
+    },
+    { signal },
+  );
+
+  emptyClear?.addEventListener(
+    'click',
+    () => {
+      clearSearch(true);
+    },
+    { signal },
+  );
 
   const navLinks = document.querySelectorAll<HTMLAnchorElement>('[data-nav-category]');
   for (const link of navLinks) {
-    link.addEventListener('click', () => {
-      if (activeFilter !== 'all') {
-        applyFilter('all', false);
-      }
-    });
+    link.addEventListener(
+      'click',
+      () => {
+        if (activeFilter !== 'all' || query.trim() !== '') {
+          resetDirectoryFilters();
+        }
+      },
+      { signal },
+    );
   }
 
   function getHashId(): string {
@@ -157,19 +365,22 @@ function mountCategoryFilter(): () => void {
     );
     if (!targetSection || !targetSection.hidden) return;
 
-    applyFilter('all', false);
+    resetDirectoryFilters();
 
     if (event.isTrusted) {
       target.scrollIntoView({ block: 'start' });
     }
   }
 
-  window.addEventListener('hashchange', reconcileHashTarget);
-  window.addEventListener('popstate', reconcileHashTarget);
+  window.addEventListener('hashchange', reconcileHashTarget, { signal });
+  window.addEventListener('popstate', reconcileHashTarget, { signal });
 
   return () => {
-    window.removeEventListener('hashchange', reconcileHashTarget);
-    window.removeEventListener('popstate', reconcileHashTarget);
+    if (announceTimer !== null) {
+      window.clearTimeout(announceTimer);
+      announceTimer = null;
+    }
+    listenerController.abort();
   };
 }
 

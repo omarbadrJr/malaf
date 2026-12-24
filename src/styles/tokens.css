@@ -133,6 +133,12 @@
   display: none !important;
 }
 
+[data-tool-search]::-webkit-search-cancel-button,
+[data-tool-search]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 html {
   background-color: var(--bg-ground);
   color: var(--text-primary);
