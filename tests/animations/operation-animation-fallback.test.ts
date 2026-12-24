@@ -365,3 +365,65 @@ test('force2D and reduced-motion modes keep the 2D progress fallback', async () 
     dom.restore();
   }
 });
+
+test('compactOnSuccess hides stage toggle after performance fallback and on constrained hardware', async () => {
+  const dom = installFakeDom();
+  try {
+    // Case 1: performance fallback during active run
+    const controller = new OperationController<void, string>();
+    let fallback: (() => void) | null = null;
+    const animation = mountOperationAnimation(dom.container, {
+      controller,
+      scene: 'compression',
+      persistentStage: true,
+      compactOnSuccess: true,
+      mountStage: async (_container, onFallback) => {
+        fallback = onFallback;
+        return {
+          dispose: () => {},
+          setSoundEnabled: () => {},
+        };
+      },
+    });
+    await flushAsync();
+    const root = dom.container.children[0] as FakeElement;
+    const stageEl = findByAttr(root, 'data-operation-stage-3d');
+    const toggleBtn = findByAttr(root, 'data-operation-stage-toggle');
+    const soundBtn = findByAttr(root, 'data-operation-sound');
+
+    assert.equal(stageEl.hidden, false);
+    assert.equal(soundBtn.hidden, false);
+    fallback?.();
+    await controller.run(undefined, async () => 'ok');
+    assert.equal(stageEl.hidden, true);
+    assert.equal(soundBtn.hidden, true);
+    assert.equal(toggleBtn.hidden, true);
+    animation.dispose();
+
+    // Case 2: constrained hardware skips mounting and keeps toggle hidden on success
+    setNavigatorInfo({ hardwareConcurrency: 2, deviceMemory: 4 });
+    const constrainedController = new OperationController<void, string>();
+    let mountCalls = 0;
+    const constrainedAnim = mountOperationAnimation(dom.container, {
+      controller: constrainedController,
+      scene: 'compression',
+      persistentStage: true,
+      compactOnSuccess: true,
+      mountStage: async () => {
+        mountCalls += 1;
+        return { dispose: () => {}, setSoundEnabled: () => {} };
+      },
+    });
+    await flushAsync();
+    const constrainedRoot = dom.container.children[0] as FakeElement;
+    const constrainedToggle = findByAttr(constrainedRoot, 'data-operation-stage-toggle');
+    const constrainedStage = findByAttr(constrainedRoot, 'data-operation-stage-3d');
+    await constrainedController.run(undefined, async () => 'ok');
+    assert.equal(mountCalls, 0);
+    assert.equal(constrainedStage.hidden, true);
+    assert.equal(constrainedToggle.hidden, true);
+    constrainedAnim.dispose();
+  } finally {
+    dom.restore();
+  }
+});

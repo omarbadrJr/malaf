@@ -195,12 +195,18 @@ function mountReorderPdfApp(root: HTMLElement): void {
     const stageHost = document.createElement('div');
     stageHost.setAttribute('data-reorder-stage-host', '');
 
-    // Sticky toolbar shown while pages are selected
+    // Unified sticky organizer bar hosting session history and selection actions
+    const stickyBar = document.createElement('div');
+    stickyBar.setAttribute('data-reorder-sticky-bar', '');
+    stickyBar.className =
+      'sticky top-14 z-10 flex flex-col gap-2 rounded-[10px] border border-solid border-borderSubtle bg-surface p-2.5';
+    stickyBar.style.boxShadow = 'var(--shadow-float)';
+
+    // Selection action row shown inside the sticky bar while pages are selected
     const selectionToolbar = document.createElement('div');
     selectionToolbar.setAttribute('data-reorder-toolbar', '');
     selectionToolbar.className =
-      'sticky top-14 z-10 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-borderSubtle bg-surface p-2.5';
-    selectionToolbar.style.boxShadow = 'var(--shadow-float)';
+      'flex flex-wrap items-center justify-between gap-2 border-t border-0 border-solid border-borderSubtle pt-2';
     selectionToolbar.hidden = true;
 
     const selectedCountEl = document.createElement('span');
@@ -212,7 +218,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
     toolbarBtns.className = 'flex flex-wrap items-center gap-1.5';
 
     const compactBtnClass =
-      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-borderStrong bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-recessed';
+      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-solid border-borderStrong bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-recessed';
 
     const rotLeftBtn = document.createElement('button');
     rotLeftBtn.type = 'button';
@@ -245,7 +251,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
     deleteBtn.type = 'button';
     deleteBtn.setAttribute('data-reorder-op', 'delete');
     deleteBtn.className =
-      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-error bg-surface px-3 text-xs font-semibold text-error transition-colors hover:bg-errorBg';
+      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-solid border-error bg-surface px-3 text-xs font-semibold text-error transition-colors hover:bg-errorBg';
     deleteBtn.append(
       createTrashIcon({ size: 20, className: 'h-4 w-4' }),
       document.createTextNode('Delete')
@@ -255,7 +261,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
     clearSelBtn.type = 'button';
     clearSelBtn.setAttribute('data-reorder-op', 'clear');
     clearSelBtn.className =
-      'inline-flex h-8 cursor-pointer items-center rounded-[6px] px-2.5 text-xs font-medium text-muted transition-colors hover:bg-recessed hover:text-ink';
+      'inline-flex h-8 cursor-pointer items-center rounded-[6px] border-0 bg-transparent px-2.5 text-xs font-medium text-muted transition-colors hover:bg-recessed hover:text-ink';
     clearSelBtn.textContent = 'Clear';
 
     toolbarBtns.append(rotLeftBtn, rotRightBtn, extractBtn, deleteBtn, clearSelBtn);
@@ -340,6 +346,18 @@ function mountReorderPdfApp(root: HTMLElement): void {
       onRedo: () => applyHistoryAction('redo'),
       onRevert: () => applyHistoryAction('revert'),
     });
+    historyToolbar.element.classList.remove('border-t', 'border-borderSubtle', 'pt-2.5');
+    for (const btn of historyToolbar.element.querySelectorAll<HTMLButtonElement>(
+      '[data-history-undo], [data-history-redo]'
+    )) {
+      btn.classList.add('border-solid');
+    }
+    const revertBtn = historyToolbar.element.querySelector<HTMLButtonElement>(
+      '[data-history-revert]'
+    );
+    if (revertBtn) {
+      revertBtn.classList.add('border-0', 'bg-transparent');
+    }
 
     unbindShortcuts = bindHistoryShortcuts({
       onUndo: () => applyHistoryAction('undo'),
@@ -435,8 +453,9 @@ function mountReorderPdfApp(root: HTMLElement): void {
       });
     });
 
-    mat.append(metaRow, historyToolbar.element, alertSlot, pageGridHost);
-    leftCol.append(stageHost, selectionToolbar, mat);
+    stickyBar.append(historyToolbar.element, selectionToolbar);
+    mat.append(metaRow, alertSlot, pageGridHost);
+    leftCol.append(stageHost, stickyBar, mat);
 
     const rightCol = document.createElement('aside');
     rightCol.setAttribute('data-reorder-panel', '');
@@ -449,6 +468,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
       rightCol.textContent = '';
       rightCol.removeAttribute('data-reorder-result');
       pageGridHost.hidden = false;
+      stickyBar.hidden = false;
       historyToolbar.element.hidden = false;
 
       const title = document.createElement('h2');
@@ -525,6 +545,7 @@ function mountReorderPdfApp(root: HTMLElement): void {
     const renderResultPanel = (result: ReorderPdfResult): void => {
       rightCol.textContent = '';
       rightCol.setAttribute('data-reorder-result', '');
+      stickyBar.hidden = true;
       selectionToolbar.hidden = true;
       historyToolbar.element.hidden = true;
       pageGridHost.hidden = true;
