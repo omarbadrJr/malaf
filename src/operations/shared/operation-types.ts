@@ -11,6 +11,7 @@ export type OperationId =
   | 'pdf-delete-pages'
   | 'pdf-rotate'
   | 'pdf-to-images'
+  | 'pdf-to-markdown'
   | 'images-to-pdf'
   | 'markdown-to-pdf'
   | 'markdown-to-html'

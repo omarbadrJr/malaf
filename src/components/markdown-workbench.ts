@@ -250,12 +250,21 @@ export function createMarkdownResultCard(
       createCopyIcon({ size: 20, className: 'h-4 w-4' }),
       document.createTextNode(copyCfg.label)
     );
+    let copyError: HTMLDivElement | null = null;
     copyBtn.addEventListener('click', () => {
       void copyTextToClipboard(copyCfg.text).then((copied) => {
         if (copied) {
+          copyError?.remove();
+          copyError = null;
           showToast(copyCfg.toastMessage);
-        } else {
-          showToast("Couldn't access clipboard in this browser context.");
+        } else if (!copyError) {
+          copyError = createInlineAlert(
+            "Couldn't access the clipboard. Select the output text and copy it manually.",
+            'error'
+          );
+          copyError.setAttribute('data-result-copy-error', '');
+          copyError.classList.add('mt-2');
+          copyBtn.after(copyError);
         }
       });
     });

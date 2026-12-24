@@ -2,7 +2,7 @@
 
 > **Status: Phases 1–3 Implemented (Core 3D Runtime, Shared Procedural Document Character, Flagship Compression Scene, and `/compress-image` Tool) — Phases 4–6 Planned**
 >
-> This document defines Vite-File's 3D file-operation animation system using Three.js and Anime.js v5. Phases 1–3 (`src/operations/`, `src/animations/3d/`, and `src/components/operation-animation.ts`) are live on `/compress-image` (`CompressionScene`), while `/crop-image`, `/resize-image`, `/convert-image`, and all 5 PDF tools currently run in 2D-only mode (`force2D: true`, `hideWhenIdle: true`). Phases 4–6 scenes remain planned.
+> This document defines Vite-File's 3D file-operation animation system using Three.js and Anime.js v5. Phases 1–3 (`src/operations/`, `src/animations/3d/`, and `src/components/operation-animation.ts`) are live on `/compress-image` (`CompressionScene`), while `/crop-image`, `/resize-image`, `/convert-image`, and all 6 PDF tools currently run in 2D-only mode (`force2D: true`, `hideWhenIdle: true`). Phases 4–6 scenes remain planned.
 
 ---
 
