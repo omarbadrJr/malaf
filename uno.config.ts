@@ -34,7 +34,7 @@ export default defineConfig({
       errorBg: 'var(--status-error-bg)',
     },
     fontFamily: {
-      display: '"Bricolage Grotesque Variable", system-ui, -apple-system, sans-serif',
+      display: '"Bricolage Grotesque Variable", "Bricolage Fallback", system-ui, -apple-system, sans-serif',
       sans: '"Figtree Variable", system-ui, -apple-system, sans-serif',
       mono: '"JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace',
     },
