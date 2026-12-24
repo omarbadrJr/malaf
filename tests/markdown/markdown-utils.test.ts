@@ -143,6 +143,8 @@ test('parseDataImageUrl and decodeBase64Bytes handle supported raster data URLs 
   assert.deepEqual(Array.from(parsed.bytes.slice(0, 8)), [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   assert.equal(parseDataImageUrl('data:image/svg+xml;base64,PHN2Zy8+'), null);
   assert.equal(parseDataImageUrl('data:image/png;base64,'), null);
+  assert.equal(parseDataImageUrl('data:image/png;base64,==='), null);
+  assert.equal(parseDataImageUrl('data:image/png;base64,a=b='), null);
   assert.equal(parseDataImageUrl('https://example.com/a.png'), null);
   assert.deepEqual(Array.from(decodeBase64Bytes('SGVs\nbG8=')), [72, 101, 108, 108, 111]);
 });

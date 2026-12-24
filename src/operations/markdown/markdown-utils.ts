@@ -252,7 +252,12 @@ export function parseDataImageUrl(
   const rawMime = (match[1] ?? '').toLowerCase();
   const mime =
     rawMime === 'jpg' ? 'image/jpeg' : (`image/${rawMime}` as 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif');
-  const bytes = decodeBase64Bytes(match[2]);
+  let bytes: Uint8Array;
+  try {
+    bytes = decodeBase64Bytes(match[2]);
+  } catch {
+    return null;
+  }
   if (bytes.length === 0) return null;
   return { mime, bytes };
 }
@@ -268,6 +273,17 @@ export function decodeBase64Bytes(base64: string): Uint8Array {
     return bytes;
   }
 
+  if (cleaned.length % 4 === 1) {
+    throw new Error('Invalid base64');
+  }
+  const padIndex = cleaned.indexOf('=');
+  if (padIndex !== -1) {
+    const rest = cleaned.slice(padIndex);
+    if (rest.length > 2 || !/^=+$/.test(rest) || cleaned.length % 4 !== 0) {
+      throw new Error('Invalid base64');
+    }
+  }
+
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
   const out: number[] = [];
   for (let i = 0; i < cleaned.length; i += 4) {
@@ -277,6 +293,9 @@ export function decodeBase64Bytes(base64: string): Uint8Array {
     const dChar = cleaned[i + 3] ?? '=';
     const c = cChar === '=' ? 0 : alphabet.indexOf(cChar);
     const d = dChar === '=' ? 0 : alphabet.indexOf(dChar);
+    if (a < 0 || b < 0 || c < 0 || d < 0) {
+      throw new Error('Invalid base64');
+    }
     const triple = (a << 18) | (b << 12) | (c << 6) | d;
     out.push((triple >> 16) & 0xff);
     if (cChar !== '=') out.push((triple >> 8) & 0xff);

@@ -267,3 +267,26 @@ test('convertMarkdownToPdf keeps Mermaid fences as code when no DOM renderer is 
   });
   assert.equal(parsed.getPageCount(), result.pageCount);
 });
+
+test('convertMarkdownToPdf replaces malformed base64 data URLs with a placeholder instead of throwing', async () => {
+  const result = await convertMarkdownToPdf(
+    {
+      markdown: '![bad](data:image/png;base64,===)',
+      sourceName: 'bad-data.md',
+      options: {
+        pageSize: 'a4',
+        margins: 'normal',
+        fontScale: 'standard',
+        includePageNumbers: true,
+      },
+    },
+    createTestContext()
+  );
+
+  assert.equal(result.skippedLocalImageCount, 1);
+  assert.equal(result.skippedExternalImageCount, 0);
+  const parsed = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()), {
+    updateMetadata: false,
+  });
+  assert.equal(parsed.getPageCount(), result.pageCount);
+});

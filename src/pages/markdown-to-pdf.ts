@@ -720,7 +720,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
 
     const addImagesLabel = document.createElement('label');
     addImagesLabel.className =
-      'inline-flex h-8 w-fit cursor-pointer items-center rounded-[6px] border border-borderStrong bg-ground px-3 text-sm font-medium text-ink transition-colors hover:bg-recessed focus-within:outline focus-within:outline-2 focus-within:outline-brand';
+      'inline-flex h-8 w-fit cursor-pointer items-center rounded-[6px] border border-solid border-borderStrong bg-ground px-3 text-sm font-medium text-ink transition-colors hover:bg-recessed focus-within:outline focus-within:outline-2 focus-within:outline-brand';
 
     const addImagesInput = document.createElement('input');
     addImagesInput.id = 'md-pdf-local-images';
@@ -744,7 +744,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
     clearImagesBtn.type = 'button';
     clearImagesBtn.setAttribute('data-md-pdf-local-images-clear', '');
     clearImagesBtn.className =
-      'inline-flex h-8 w-fit cursor-pointer items-center rounded-[6px] border border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed';
+      'inline-flex h-8 w-fit cursor-pointer items-center rounded-[6px] border border-solid border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed';
 
     clearImagesBtn.textContent = 'Clear images';
 
@@ -767,7 +767,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
         removeBtn.className =
-          'h-8 shrink-0 cursor-pointer rounded-[6px] border border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed';
+          'h-8 shrink-0 cursor-pointer rounded-[6px] border border-solid border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed';
         removeBtn.textContent = 'Remove';
         removeBtn.setAttribute('aria-label', `Remove ${name}`);
         removeBtn.addEventListener('click', () => {
