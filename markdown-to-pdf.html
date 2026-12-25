@@ -56,6 +56,7 @@
               "Editable output filename and embedded PDF document title metadata",
               "Clickable external links and internal heading anchor jumps in exported PDFs",
               "Local image embedding plus PNG, JPEG, WebP, and GIF data URL support",
+              "On-demand offline LaTeX math rendering ($...$, $$...$$) and built-in Symbol font support for Greek and math glyphs",
               "On-demand Mermaid diagram rendering and aligned ASCII fallbacks for box-drawing characters"
             ],
             "isPartOf": { "@type": "WebSite", "name": "Malaf", "url": "https://malaf.omarbadr.tech/" }
@@ -83,7 +84,7 @@
                 "name": "How are non-Latin characters and remote images handled during PDF export?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Malaf uses built-in standard Helvetica and Courier Latin-1 fonts and replaces characters outside Latin-1 with safe fallbacks so documents export cleanly. Remote external image URLs are skipped rather than fetched."
+                  "text": "Malaf uses built-in standard Helvetica, Courier, and Symbol fonts so Latin text plus common Greek and math glyphs export directly, and replaces remaining characters outside those sets with safe fallbacks. Remote external image URLs are skipped rather than fetched."
                 }
               },
               {
@@ -91,7 +92,7 @@
                 "name": "Can PDF export embed links, local images, and Mermaid diagrams?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Safe http, https, mailto, and tel links become clickable PDF link annotations, and #heading links jump to matching headings in the document. Local images added under Local images and PNG, JPEG, WebP, or GIF data URLs are embedded in the PDF, Mermaid code blocks render to diagrams on demand, and box-drawing tree characters fall back to aligned ASCII. External image URLs are skipped rather than fetched."
+                  "text": "Safe http, https, mailto, and tel links become clickable PDF link annotations, and #heading links jump to matching headings in the document. Local images added under Local images and PNG, JPEG, WebP, or GIF data URLs are embedded in the PDF, inline and display LaTeX math ($...$, $$...$$, and math code fences) renders offline on demand via MathJax, Mermaid code blocks render to diagrams on demand, and box-drawing tree characters fall back to aligned ASCII. External image URLs are skipped rather than fetched."
                 }
               }
             ]
@@ -188,7 +189,7 @@
               How are non-Latin characters and remote images handled during PDF export?
             </h3>
             <p class="mt-1.5 text-pretty text-sm leading-[1.55] text-muted">
-              Malaf uses built-in standard Helvetica and Courier Latin-1 fonts and replaces characters outside Latin-1 with safe fallbacks so documents export cleanly. Remote external image URLs are skipped rather than fetched.
+              Malaf uses built-in standard Helvetica, Courier, and Symbol fonts so Latin text plus common Greek and math glyphs export directly, and replaces remaining characters outside those sets with safe fallbacks. Remote external image URLs are skipped rather than fetched.
             </p>
           </div>
           <div class="rounded-[10px] border border-borderSubtle bg-surface p-4">
@@ -196,7 +197,7 @@
               Can PDF export embed links, local images, and Mermaid diagrams?
             </h3>
             <p class="mt-1.5 text-pretty text-sm leading-[1.55] text-muted">
-              Safe http, https, mailto, and tel links become clickable PDF link annotations, and #heading links jump to matching headings in the document. Local images added under Local images and PNG, JPEG, WebP, or GIF data URLs are embedded in the PDF, Mermaid code blocks render to diagrams on demand, and box-drawing tree characters fall back to aligned ASCII. External image URLs are skipped rather than fetched.
+              Safe http, https, mailto, and tel links become clickable PDF link annotations, and #heading links jump to matching headings in the document. Local images added under Local images and PNG, JPEG, WebP, or GIF data URLs are embedded in the PDF, inline and display LaTeX math ($...$, $$...$$, and math code fences) renders offline on demand via MathJax, Mermaid code blocks render to diagrams on demand, and box-drawing tree characters fall back to aligned ASCII. External image URLs are skipped rather than fetched.
             </p>
           </div>
         </div>
