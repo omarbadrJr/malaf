@@ -26,13 +26,13 @@ No uploads. No accounts. No watermarks. No backend. Just open a tab and get it d
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6-646cff?style=flat-square&logo=vite&logoColor=white)
 ![Cloudflare Pages](https://img.shields.io/badge/Cloudflare-Pages-f38020?style=flat-square&logo=cloudflare&logoColor=white)
-![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
+![License](https://img.shields.io/badge/license-All%20Rights%20Reserved-334155?style=flat-square)
 
 <br />
 
 <img src="docs/assets/readme/malaf-hero.gif" alt="Malaf in motion — drop a file, it never leaves your browser" width="860" />
 
-**[Tools](#-the-toolbox)** · **[Why Malaf](#-why-malaf)** · **[Privacy](#-privacy-by-architecture-not-by-promise)** · **[Run locally](#-run-it-locally)** · **[Tech stack](#-tech-stack)** · **[Docs](#-documentation)** · **[Contributing](#-contributing)** · **[FAQ](#-faq)**
+**[Tools](#-the-toolbox)** · **[Why Malaf](#-why-malaf)** · **[Privacy](#-privacy-by-architecture-not-by-promise)** · **[Tech stack](#-tech-stack)** · **[Docs](#-documentation)** · **[FAQ](#-faq)** · **[License](#-license)**
 
 </div>
 
@@ -147,48 +147,6 @@ flowchart LR
 
 ---
 
-## 🚀 Run it locally
-
-**Prerequisites:** Node.js 20+ and npm. For end-to-end browser tests: Python 3, the `playwright` package, and Google Chrome.
-
-```bash
-git clone https://github.com/omarbadrJr/malaf.git
-cd malaf
-npm install
-npm run dev
-```
-
-`npm install` runs `scripts/sync-pdfjs-assets.mjs`, which copies the PDF.js worker, character maps, and standard fonts into the git-ignored `public/assets/pdfjs/`. It also runs automatically before `dev` and `build`.
-
-Open the URL Vite prints (typically `http://localhost:5173`), or jump straight to a tool: `/merge-pdf`, `/markdown-to-pdf`, `/pdf-to-markdown`…
-
-### Scripts
-
-| Command | Purpose |
-|---|---|
-| `npm run dev` | Sync PDF.js assets, start the Vite dev server |
-| `npm run build` | Strict typecheck (`tsc --noEmit`) + production build into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | TypeScript check only, no emit |
-| `npm test` | Node unit tests: animations, image, PDF, Markdown, SEO, utils |
-| `npm run sync:pdfjs` | Copy PDF.js assets into `public/assets/pdfjs/` |
-
-### End-to-end tests
-
-The Playwright suites in `tests/e2e/` load the production build, apply the real `public/_headers`, and drive system Chrome:
-
-```bash
-npm run build
-python3 tests/e2e/image_tools_test.py
-python3 tests/e2e/pdf_tools_test.py
-python3 tests/e2e/markdown_tools_test.py
-python3 tests/e2e/public_readiness_test.py
-```
-
-Set `VITE_FILE_BASE_URL` to test an already-running preview server instead of the built-in static server.
-
----
-
 ## 🛠️ Tech stack
 
 | Layer | Technology |
@@ -283,21 +241,6 @@ By design. Malaf rejects encrypted PDFs and tells you to remove the password fir
 
 ---
 
-## 🤝 Contributing
-
-- Branch off `dev` with a descriptive prefix (`feat/...`, `fix/...`, `docs/...`), push the branch, and open a pull request into `dev`. Never commit or push directly to `main` or `dev`.
-- Reference linked issues with a closing keyword (`Closes #71`) so merging closes them automatically.
-- Read [docs/UI.md](docs/UI.md) and [docs/BRAND.md](docs/BRAND.md) before any UI change, and run the checklist in `docs/UI.md §15`.
-- Keep processing code decoupled from the DOM, respect the strict TypeScript settings, and don't add runtime dependencies unless [docs/TECH_STACK.md](docs/TECH_STACK.md) documents why vanilla TypeScript and browser APIs can't solve it cleanly.
-- `dev` is the integration branch; `main` promotes to production manually.
-
-Before opening a pull request:
-
-```bash
-npm run build
-npm test
-```
-
 ## 🌍 Deployment
 
 Cloudflare Pages builds with `npm run build` and publishes `dist/`.
@@ -311,7 +254,9 @@ Cloudflare Pages builds with `npm run build` and publishes `dist/`.
 
 ## 📄 License
 
-Released under the [MIT License](LICENSE) © Omar Hany Badr.
+**© Omar Hany Badr. All rights reserved.**
+
+Malaf is **source-available, not open source** — the code is published for viewing and inspection only. Only the copyright holder (and authorized agents/services acting on his behalf) may use, copy, run, modify, host, or distribute it; everyone else may use the hosted app at [malaf.omarbadr.tech](https://malaf.omarbadr.tech/) as an end user and report bugs via [GitHub Issues](https://github.com/omarbadrJr/malaf/issues). See [LICENSE](LICENSE) for full terms.
 
 Third-party dependencies, fonts, and bundled assets are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
