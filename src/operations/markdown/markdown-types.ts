@@ -72,6 +72,13 @@ export interface MarkdownToPdfInput {
   localImages?: ReadonlyMap<string, MarkdownLocalImage>;
 }
 
+export interface PdfInlineMathImage {
+  bytes: Uint8Array;
+  widthPt: number;
+  heightPt: number;
+  valignPt: number;
+}
+
 export interface MarkdownToPdfResult {
   blob: Blob;
   filename: string;
@@ -83,6 +90,8 @@ export interface MarkdownToPdfResult {
   skippedLocalImageCount: number;
   mermaidRenderedCount: number;
   mermaidFailedCount: number;
+  mathRenderedCount: number;
+  mathFailedCount: number;
 }
 
 export interface TextStats {
@@ -100,6 +109,8 @@ export interface PdfInlineSpan {
   strike?: boolean;
   link?: boolean;
   href?: string;
+  math?: boolean;
+  mathImage?: PdfInlineMathImage;
 }
 
 export interface PdfListItemBlock {
@@ -112,6 +123,7 @@ export type PdfBlock =
   | { kind: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; spans: PdfInlineSpan[] }
   | { kind: 'paragraph'; spans: PdfInlineSpan[] }
   | { kind: 'code'; language: string; text: string }
+  | { kind: 'math'; tex: string; image?: PdfInlineMathImage }
   | { kind: 'blockquote'; spans: PdfInlineSpan[] }
   | { kind: 'list'; ordered: boolean; items: PdfListItemBlock[] }
   | { kind: 'table'; headers: PdfInlineSpan[][]; rows: PdfInlineSpan[][][] }

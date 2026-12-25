@@ -118,6 +118,11 @@ function collectPdfWarnings(res: MarkdownToPdfResult): string[] {
       "Mermaid diagrams that couldn't be rendered were kept as code blocks."
     );
   }
+  if (res.mathFailedCount > 0) {
+    warnings.push(
+      "Math equations that couldn't be rendered were kept as plain text."
+    );
+  }
   return warnings;
 }
 

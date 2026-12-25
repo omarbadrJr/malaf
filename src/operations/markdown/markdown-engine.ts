@@ -1,7 +1,8 @@
 import type { Config as DomPurifyConfig, DOMPurify } from 'dompurify';
-import type { Marked, Token } from 'marked';
+import type { Marked, Token, TokenizerAndRendererExtension } from 'marked';
 import type TurndownService from 'turndown';
 import {
+  escapeHtml,
   isSafeExportImageUrl,
   isSafeLinkUrl,
   isSafePreviewImageUrl,
@@ -9,6 +10,10 @@ import {
 } from './markdown-utils.ts';
 
 export type SanitizeMode = 'preview' | 'export';
+
+export interface MarkdownParseOptions {
+  math?: boolean;
+}
 
 const ALLOWED_TAGS = [
   'h1',
@@ -98,10 +103,97 @@ const ALLOWED_ATTR = [
 const FORBID_ATTR = ['style', 'srcdoc', 'formaction', 'xlink:href'];
 
 let markedInstancePromise: Promise<Marked> | null = null;
+let markedWithMathPromise: Promise<Marked> | null = null;
 let domPurifyPromise: Promise<DOMPurify> | null = null;
 let turndownCtorPromise: Promise<typeof TurndownService> | null = null;
 
-export async function getMarked(): Promise<Marked> {
+function isBackslashEscaped(src: string, index: number): boolean {
+  let backslashes = 0;
+  for (let i = index - 1; i >= 0 && src[i] === '\\'; i -= 1) {
+    backslashes += 1;
+  }
+  return backslashes % 2 === 1;
+}
+
+const MATH_BLOCK_RE =
+  /^\$\$(?:[ \t]*\n((?:(?!\n[ \t]*\n)[\s\S])+?)\n[ \t]*|[ \t]*((?:\\.|[^$\n])+?)[ \t]*)\$\$[ \t]*(?:\n|$)/;
+const MATH_INLINE_RE = /^\$(?!\$)(?!\s)((?:\\.|[^$\\\n])+?)(?<!\s)\$(?![0-9])/;
+const CURRENCY_LIKE_RE =
+  /^\d+(?:\.\d+)?\s+(?:and|or|to|for|per|off|each|tax|total|fee|plus|minus|is|was|are|bill|bills|note|notes|coin|coins|dollar|dollars|buck|bucks|cent|cents|usd|eur|gbp)\b/i;
+const SHELL_OR_RANGE_RE = /^(?:\d+(?:\.\d+)?|\{[A-Za-z_][\w]*\}|[A-Z_][A-Z0-9_]*)\s*[-–—/]$/;
+
+const mathBlockExtension: TokenizerAndRendererExtension = {
+  name: 'mathBlock',
+  level: 'block',
+  start(src: string): number {
+    return src.indexOf('$$');
+  },
+  tokenizer(src: string) {
+    const match = MATH_BLOCK_RE.exec(src);
+    if (!match) return undefined;
+    const tex = (match[1] ?? match[2] ?? '').trim();
+    if (!tex) return undefined;
+    return {
+      type: 'mathBlock',
+      raw: match[0],
+      text: tex,
+    };
+  },
+  renderer(token) {
+    const tex = typeof token.text === 'string' ? token.text : '';
+    return `<pre><code class="language-math">${escapeHtml(tex)}</code></pre>\n`;
+  },
+};
+
+const mathInlineExtension: TokenizerAndRendererExtension = {
+  name: 'mathInline',
+  level: 'inline',
+  start(src: string): number {
+    let idx = src.indexOf('$');
+    while (idx !== -1) {
+      if (
+        !isBackslashEscaped(src, idx) &&
+        src[idx + 1] !== '$' &&
+        src[idx + 1] !== undefined &&
+        !/\s/.test(src[idx + 1] ?? '')
+      ) {
+        return idx;
+      }
+      idx = src.indexOf('$', idx + 1);
+    }
+    return -1;
+  },
+  tokenizer(src: string) {
+    const match = MATH_INLINE_RE.exec(src);
+    if (!match?.[1]) return undefined;
+    const tex = match[1].trim();
+    if (!tex || CURRENCY_LIKE_RE.test(tex) || SHELL_OR_RANGE_RE.test(tex)) return undefined;
+    return {
+      type: 'mathInline',
+      raw: match[0],
+      text: tex,
+    };
+  },
+  renderer(token) {
+    const tex = typeof token.text === 'string' ? token.text : '';
+    return `<code class="language-math">${escapeHtml(tex)}</code>`;
+  },
+};
+
+export async function getMarked(options?: MarkdownParseOptions): Promise<Marked> {
+  if (options?.math) {
+    if (!markedWithMathPromise) {
+      markedWithMathPromise = import('marked').then(({ Marked: MarkedCtor }) => {
+        const instance = new MarkedCtor({
+          gfm: true,
+          breaks: false,
+        });
+        instance.use({ extensions: [mathBlockExtension, mathInlineExtension] });
+        return instance;
+      });
+    }
+    return markedWithMathPromise;
+  }
   if (!markedInstancePromise) {
     markedInstancePromise = import('marked').then(
       ({ Marked: MarkedCtor }) =>
@@ -114,14 +206,23 @@ export async function getMarked(): Promise<Marked> {
   return markedInstancePromise;
 }
 
-export async function lexMarkdownTokens(markdown: string): Promise<Token[]> {
-  const marked = await getMarked();
-  return marked.lexer(preserveMarkdownTreeBlocks(markdown));
+export async function lexMarkdownTokens(
+  markdown: string,
+  options?: MarkdownParseOptions
+): Promise<Token[]> {
+  const marked = await getMarked(options);
+  return marked.lexer(preserveMarkdownTreeBlocks(markdown, { preserveMath: Boolean(options?.math) }));
 }
 
-export async function parseMarkdownRawHtml(markdown: string): Promise<string> {
-  const marked = await getMarked();
-  return marked.parse(preserveMarkdownTreeBlocks(markdown), { async: false });
+export async function parseMarkdownRawHtml(
+  markdown: string,
+  options?: MarkdownParseOptions
+): Promise<string> {
+  const marked = await getMarked(options);
+  return marked.parse(
+    preserveMarkdownTreeBlocks(markdown, { preserveMath: Boolean(options?.math) }),
+    { async: false }
+  );
 }
 
 async function getDomPurify(): Promise<DOMPurify> {
@@ -287,9 +388,10 @@ export async function sanitizeHtmlToString(
 
 export async function parseMarkdownToSanitizedFragment(
   markdown: string,
-  mode: SanitizeMode = 'preview'
+  mode: SanitizeMode = 'preview',
+  options?: MarkdownParseOptions
 ): Promise<DocumentFragment> {
-  const rawHtml = await parseMarkdownRawHtml(markdown);
+  const rawHtml = await parseMarkdownRawHtml(markdown, options);
   return sanitizeHtmlToFragment(rawHtml, mode);
 }
 
