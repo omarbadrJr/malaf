@@ -533,11 +533,21 @@ def verify_accessibility_and_wcag(
     assert page.evaluate("() => getComputedStyle(document.documentElement).backgroundColor") == "rgb(20, 19, 17)"
     assert page.evaluate("() => getComputedStyle(document.querySelector('[data-homepage-dropzone] .dropzone-surface')).backgroundColor") == "rgb(28, 26, 23)"
     assert page.evaluate("() => getComputedStyle(document.querySelector('[data-theme-thumb]')).transform") == "matrix(1, 0, 0, 1, 68, 0)"
+    assert page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-dark')).opacity") == "1"
+    assert page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-dark')).visibility") == "visible"
+    assert page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-light')).opacity") == "0"
+    assert page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-light')).visibility") == "hidden"
+    assert page.evaluate("() => document.querySelector('link[rel=\"icon\"][type=\"image/svg+xml\"]').getAttribute('href')") == "/favicon-dark.svg?v=5"
 
     page.locator('[aria-label="Light theme"]').click()
     page.wait_for_timeout(300)
     assert page.evaluate("() => getComputedStyle(document.documentElement).backgroundColor") == "rgb(251, 251, 249)"
     assert page.evaluate("() => getComputedStyle(document.querySelector('[data-theme-thumb]')).transform") == "matrix(1, 0, 0, 1, 34, 0)"
+    assert page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-light')).opacity") == "1"
+    assert page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-light')).visibility") == "visible"
+    assert page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-dark')).opacity") == "0"
+    assert page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-dark')).visibility") == "hidden"
+    assert page.evaluate("() => document.querySelector('link[rel=\"icon\"][type=\"image/svg+xml\"]').getAttribute('href')") == "/favicon.svg?v=5"
 
     # Rapid pointer toggling must produce zero console/CSP errors or uncaught rejections
     for label in ("Dark theme", "Light theme", "Dark theme"):
@@ -556,6 +566,24 @@ def verify_accessibility_and_wcag(
     expect(rm_theme_page.locator("html")).to_have_attribute("data-theme", "dark")
     expect(rm_theme_page.locator("html")).to_have_css("background-color", "rgb(20, 19, 17)")
     rm_theme_ctx.close()
+
+    os_dark_ctx = browser.new_context(
+        viewport={"width": 1280, "height": 800}, color_scheme="dark"
+    )
+    os_dark_page = os_dark_ctx.new_page()
+    attach_privacy_and_error_guards(os_dark_page, errors, ("sample-",))
+    os_dark_page.goto(f"{base_url}/", wait_until="networkidle")
+    assert os_dark_page.evaluate("() => document.documentElement.getAttribute('data-theme')") is None
+    assert os_dark_page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-dark')).opacity") == "1"
+    assert os_dark_page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-dark')).visibility") == "visible"
+    assert os_dark_page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-light')).opacity") == "0"
+    assert os_dark_page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-light')).visibility") == "hidden"
+    assert os_dark_page.evaluate("() => document.querySelector('link[rel=\"icon\"][type=\"image/svg+xml\"]').getAttribute('href')") == "/favicon-dark.svg?v=5"
+    os_dark_page.goto(f"{base_url}/compress-image", wait_until="networkidle")
+    assert os_dark_page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-dark')).opacity") == "1"
+    assert os_dark_page.evaluate("() => getComputedStyle(document.querySelector('.site-logo-light')).opacity") == "0"
+    assert os_dark_page.evaluate("() => document.querySelector('link[rel=\"icon\"][type=\"image/svg+xml\"]').getAttribute('href')") == "/favicon-dark.svg?v=5"
+    os_dark_ctx.close()
 
     # 5. Theme radio arrow-key navigation + dialog aria-labelledby/describedby + progressbar ARIA
     page.goto(f"{base_url}/compress-image", wait_until="networkidle")

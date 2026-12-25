@@ -58,6 +58,15 @@ function getSavedTheme(): ThemeMode {
   return 'system';
 }
 
+function syncFavicon(resolved: ResolvedTheme): void {
+  const iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"][type="image/svg+xml"]');
+  if (!iconLink) return;
+  const href = resolved === 'dark' ? '/favicon-dark.svg?v=5' : '/favicon.svg?v=5';
+  if (iconLink.getAttribute('href') !== href) {
+    iconLink.setAttribute('href', href);
+  }
+}
+
 function applyTheme(mode: ThemeMode): void {
   const root = document.documentElement;
   if (mode === 'system') {
@@ -75,9 +84,11 @@ function applyTheme(mode: ThemeMode): void {
     // Ignore storage errors
   }
 
+  const resolved = resolveEffectiveTheme(mode);
+  syncFavicon(resolved);
   document.dispatchEvent(
     new CustomEvent('vite-file-themechange', {
-      detail: { mode, resolved: resolveEffectiveTheme(mode) },
+      detail: { mode, resolved },
     }),
   );
 }
@@ -313,9 +324,11 @@ export function mountThemeSwitch(container: HTMLElement): void {
   const systemMedia = window.matchMedia('(prefers-color-scheme: dark)');
   systemMedia.addEventListener('change', () => {
     if (current === 'system') {
+      const resolved = resolveEffectiveTheme(current);
+      syncFavicon(resolved);
       document.dispatchEvent(
         new CustomEvent('vite-file-themechange', {
-          detail: { mode: current, resolved: resolveEffectiveTheme(current) },
+          detail: { mode: current, resolved },
         }),
       );
     }
