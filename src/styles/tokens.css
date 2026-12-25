@@ -95,6 +95,16 @@
     --shadow-float: 0 12px 28px rgb(8 7 6 / 0.55), 0 0 0 1px rgb(244 241 234 / 0.04);
     --dialog-backdrop: rgb(8 7 6 / 0.72);
   }
+
+  :root:not([data-theme="light"]) .site-logo-light {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  :root:not([data-theme="light"]) .site-logo-dark {
+    opacity: 1;
+    visibility: visible;
+  }
 }
 
 :root[data-theme="dark"] {
@@ -137,6 +147,42 @@
 
   --shadow-float: 0 12px 28px rgb(8 7 6 / 0.55), 0 0 0 1px rgb(244 241 234 / 0.04);
   --dialog-backdrop: rgb(8 7 6 / 0.72);
+}
+
+:root[data-theme="dark"] .site-logo-light {
+  opacity: 0;
+  visibility: hidden;
+}
+
+:root[data-theme="dark"] .site-logo-dark {
+  opacity: 1;
+  visibility: visible;
+}
+
+.site-logo-mark {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.site-logo-light,
+.site-logo-dark {
+  position: absolute;
+  inset: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.site-logo-light {
+  opacity: 1;
+  visibility: visible;
+}
+
+.site-logo-dark {
+  opacity: 0;
+  visibility: hidden;
 }
 
 *,
