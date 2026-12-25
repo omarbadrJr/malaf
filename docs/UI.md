@@ -17,7 +17,7 @@
 
 - An **Operate** product. People arrive to finish one task (crop, merge, convert). The tool is the hero; marketing is one headline.
 - Visual world: paper stationery on a studio workbench. Paper-white grounds, solid ink type, flat surfaces with crisp 1px edges, and color that always means something (action, category, or status).
-- **One signature detail, used only in the dropzone:** a playful layered paper stack behind the homepage dropzone echoing Logo Concept #2 — Mint (`--sticker-mint`) tilted −2.2° at bottom-left and Marigold (`--sticker-marigold`) tilted +1.8° at top-right (decorative fills only, zero text on them, motionless under `prefers-reduced-motion`). Everything else stays quiet and precise.
+- **One signature detail, used only in the dropzone:** a playful layered paper stack behind the homepage dropzone echoing the layered-file motif — Mint (`--sticker-mint`) tilted −2.2° at bottom-left and Marigold (`--sticker-marigold`) tilted +1.8° at top-right (decorative fills only, zero text on them, motionless under `prefers-reduced-motion`). Everything else stays quiet and precise.
 - Honest by default: no fake progress, no unverified claims, nothing shown as working before it works.
 
 ---
@@ -91,7 +91,7 @@ Rules:
 
 ### 6.1 Global shell (every page, identical markup)
 1. A skip link as the first focusable element: "Skip to content" → `#main`, visible on focus.
-2. Header: logo (`/favicon.svg`, 28px, `alt=""`) and the wordmark `Malaf` (`font-display font-bold text-[1.25rem] tracking-[-0.025em]`, `translate="no"`), linking to `/`. Then the nav links `Image tools`, `PDF tools`, and `Markdown tools`, then the theme switch (§7.10).
+2. Header: logo (`/logo-mark.svg?v=4`, 28px fixed width/height, `alt=""`) and the wordmark `Malaf` (`font-display font-bold text-[1.25rem] tracking-[-0.025em]`, `translate="no"`), linking to `/`. Then the nav links `Image tools`, `PDF tools`, and `Markdown tools`, then the theme switch (§7.10).
 3. `<main id="main" tabindex="-1">` so activating the skip link moves keyboard focus directly into `<main>` across browsers.
 4. Footer (`data-site-footer`): single-row responsive bar (`flex-col sm:flex-row sm:items-center sm:justify-between`) with `"Files are processed in your browser and never uploaded."` on the left and a `<nav aria-label="Footer">` holding the 4 links (`Privacy` → `/privacy`, `Supported formats` → `/supported-formats`, `Help` → `/help`, `Contact` → `/help#contact`) on the right. No link columns, no newsletter, no social icons.
 5. `<head>`: `<meta name="theme-color" content="#FBFBF9" media="(prefers-color-scheme: light)">`, `<meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">`, `<meta name="robots" ...>`, per-page `<title>`, `<meta name="description">`, `<link rel="canonical" href="https://malaf.omarbadr.tech/...">`, Open Graph (`og:*`) + Twitter (`twitter:*`) tags, the favicon, `<script type="application/ld+json">` `@graph` structured data (`WebSite`, `WebApplication`, `BreadcrumbList`, and `FAQPage` matching visible page copy verbatim; data-only JSON-LD blocks, never executable inline JS), and `<script src="/theme-init.js"></script>` placed before the module script. The theme script must be synchronous and external, because the CSP blocks inline scripts; that way a saved theme applies before first paint.
