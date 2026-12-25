@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { lexMarkdownTokens, parseMarkdownRawHtml } from '../../src/operations/markdown/markdown-engine.ts';
+import {
+  hasMathContent,
+  parseMathSvgMetrics,
+  renderMathInPdfBlocks,
+  renderTexToSvg,
+} from '../../src/operations/markdown/markdown-math.ts';
 import { markdownTokensToPdfBlocks } from '../../src/operations/markdown/markdown-to-pdf.ts';
+import type { PdfBlock } from '../../src/operations/markdown/markdown-types.ts';
 
 test('lexMarkdownTokens with math:true protects inline underscores and double backslashes', async () => {
   const md = 'Value $x_{1}$ and $(a)_{1} + (b)_{2}$ and matrix $1 & 2 \\\\ 3 & 4$.';
@@ -67,4 +74,155 @@ test('parseMarkdownRawHtml defaults to math:false so editor/HTML output stays un
 
   const mathHtml = await parseMarkdownRawHtml('Value $x_{1}$', { math: true });
   assert.ok(mathHtml.includes('<code class="language-math">x_{1}</code>'));
+});
+
+test('hasMathContent detects display math and inline math spans across all block types', () => {
+  assert.equal(hasMathContent([{ kind: 'paragraph', spans: [{ text: 'plain' }] }]), false);
+  assert.equal(hasMathContent([{ kind: 'math', tex: 'x^2' }]), true);
+  assert.equal(
+    hasMathContent([{ kind: 'heading', level: 2, spans: [{ text: 'x', math: true }] }]),
+    true
+  );
+  assert.equal(
+    hasMathContent([{ kind: 'blockquote', spans: [{ text: 'x', math: true }] }]),
+    true
+  );
+  assert.equal(
+    hasMathContent([
+      {
+        kind: 'list',
+        ordered: false,
+        items: [{ marker: '•', spans: [], children: [{ marker: '•', spans: [{ text: 'x', math: true }], children: [] }] }],
+      },
+    ]),
+    true
+  );
+  assert.equal(
+    hasMathContent([{ kind: 'table', headers: [[{ text: 'x', math: true }]], rows: [] }]),
+    true
+  );
+});
+
+test('parseMathSvgMetrics parses ex dimensions and vertical alignment cleanly', () => {
+  const parsed = parseMathSvgMetrics(
+    '<svg style="vertical-align: -1.432ex;" xmlns="http://www.w3.org/2000/svg" width="2.99ex" height="3.843ex" viewBox="0 -1155 1432 1841"><path d="M0 0"/></svg>'
+  );
+  assert.ok(parsed);
+  assert.equal(parsed.widthEx, 2.99);
+  assert.equal(parsed.heightEx, 3.843);
+  assert.equal(parsed.valignEx, -1.432);
+  assert.equal(parseMathSvgMetrics('<svg></svg>'), null);
+  assert.equal(parseMathSvgMetrics('not an svg'), null);
+});
+
+test('renderTexToSvg renders LaTeX offline with zero network calls and rejects invalid or macro-bomb input', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => {
+    throw new Error('NETWORK FORBIDDEN');
+  };
+  try {
+    for (const tex of [
+      '\\frac{x_{1}}{2}',
+      '\\sum_{i=1}^{n} x_{i} \\in \\mathbb{R}',
+      '\\mathcal{O}(n \\log n)',
+      '\\begin{pmatrix}1 & 2 \\\\ 3 & 4\\end{pmatrix}',
+    ]) {
+      const rendered = await renderTexToSvg(tex, tex.includes('sum') || tex.includes('pmatrix'));
+      assert.ok(rendered, `Expected SVG output for ${tex}`);
+      assert.ok(rendered.svg.includes('<path'), `Expected <path> in ${tex}`);
+      assert.ok(!rendered.svg.includes('<use'), `Unexpected <use> reference in ${tex}`);
+      assert.ok(
+        !/https?:\/\//.test(rendered.svg.replaceAll('http://www.w3.org/2000/svg', '')),
+        `Unexpected external URL in ${tex}`
+      );
+      assert.ok(rendered.widthEx > 0 && Number.isFinite(rendered.widthEx));
+      assert.ok(rendered.heightEx > 0 && Number.isFinite(rendered.heightEx));
+    }
+
+    const frac = await renderTexToSvg('\\frac{x_{1}}{2}', false);
+    assert.ok(frac && frac.valignEx <= 0);
+
+    assert.equal(await renderTexToSvg('   ', false), null);
+    assert.equal(await renderTexToSvg('\\frac{1}{', false), null);
+    assert.equal(await renderTexToSvg('\\def\\a{\\a}\\a', false), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('renderMathInPdfBlocks skips non-math docs, caches duplicates, applies block colors, and handles failures', async () => {
+  const plain: PdfBlock[] = [{ kind: 'paragraph', spans: [{ text: 'No math here' }] }];
+  let svgCalls = 0;
+  let rasterCalls = 0;
+
+  const skipped = await renderMathInPdfBlocks(plain, {
+    baseFontSize: 11,
+    primaryColorHex: '#151821',
+    mutedColorHex: '#525866',
+    linkColorHex: '#2248E6',
+    renderSvg: async () => {
+      svgCalls += 1;
+      return null;
+    },
+    rasterizeSvg: async () => {
+      rasterCalls += 1;
+      return null;
+    },
+  });
+  assert.equal(svgCalls, 0);
+  assert.equal(rasterCalls, 0);
+  assert.equal(skipped.renderedCount, 0);
+  assert.equal(skipped.failedCount, 0);
+
+  const colorsSeen: string[] = [];
+  const docBlocks: PdfBlock[] = [
+    {
+      kind: 'paragraph',
+      spans: [
+        { text: 'x_{1}', math: true },
+        { text: ' and ' },
+        { text: 'x_{1}', math: true },
+      ],
+    },
+    { kind: 'blockquote', spans: [{ text: 'x_{1}', math: true }] },
+    { kind: 'paragraph', spans: [{ text: 'x_{1}', math: true, link: true, href: '#eq' }] },
+    { kind: 'math', tex: '\\bad' },
+  ];
+  const outcome = await renderMathInPdfBlocks(docBlocks, {
+    baseFontSize: 11,
+    primaryColorHex: '#151821',
+    mutedColorHex: '#525866',
+    linkColorHex: '#2248E6',
+    renderSvg: async (tex) => {
+      svgCalls += 1;
+      if (tex === '\\bad') throw new Error('TeX error');
+      return {
+        svg: '<svg width="2ex" height="2ex" style="vertical-align: -0.5ex;"><path d="M0 0"/></svg>',
+        widthEx: 2,
+        heightEx: 2,
+        valignEx: -0.5,
+      };
+    },
+    rasterizeSvg: async (_svg, _w, _h, colorHex) => {
+      rasterCalls += 1;
+      colorsSeen.push(colorHex);
+      return new Uint8Array([1, 2, 3]);
+    },
+  });
+
+  // x_{1} SVG is rendered once and cached across colors; \bad is attempted once.
+  assert.equal(svgCalls, 2);
+  assert.equal(rasterCalls, 3);
+  assert.deepEqual(colorsSeen, ['#151821', '#525866', '#2248E6']);
+  assert.equal(outcome.renderedCount, 4);
+  assert.equal(outcome.failedCount, 1);
+
+  const firstPara = outcome.blocks[0];
+  assert.equal(firstPara?.kind, 'paragraph');
+  assert.ok(firstPara.spans[0]?.mathImage);
+  assert.equal(firstPara.spans[0]?.mathImage?.bytes, firstPara.spans[2]?.mathImage?.bytes);
+
+  const badBlock = outcome.blocks[3];
+  assert.equal(badBlock?.kind, 'math');
+  assert.equal(badBlock.image, undefined);
 });

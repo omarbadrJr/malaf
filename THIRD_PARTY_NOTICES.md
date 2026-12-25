@@ -17,6 +17,8 @@ This file documents the third-party dependencies, self-hosted fonts, and bundled
 | `lenis` | `1.3.30` | `MIT` | Smooth scroll runtime |
 | `matter-js` | `0.20.0` | `MIT` | Lazy-loaded 2D rigid-body physics for homepage hero tiles |
 | `marked` | `18.4.0` | `MIT` | Lazy-loaded CommonMark/GFM parser on Markdown routes |
+| `@mathjax/src` | `4.1.3` | `Apache-2.0` | Lazy-loaded offline TeX-to-SVG math engine (`/markdown-to-pdf` only) |
+| `@mathjax/mathjax-stix2-font` | `4.1.3` | `Apache-2.0` | Statically bundled STIX2 SVG glyph chunks for offline MathJax v4 rendering |
 | `mermaid` | `13.0.0` | `MIT` | Lazy-loaded diagram renderer for `mermaid` code blocks on `/markdown-to-pdf` |
 | `@mermaid-js/*` (`core`, `mermaid-base`, `shared`, `diagram-*`) | `13.0.0` | `MIT` | First-party Mermaid parser/layout/diagram packages installed with `mermaid` |
 | `pdf-lib` | `1.17.1` | `MIT` | Client-side PDF structural manipulation |
@@ -65,7 +67,7 @@ This file documents the third-party dependencies, self-hosted fonts, and bundled
 ## 4. License Summaries & Attribution Notices
 
 - **MIT / Zlib / BSD-2-Clause / 0BSD packages** (`animejs`, `fflate`, `lenis`, `matter-js`, `marked`, `pdf-lib`, `@pdf-lib/standard-fonts`, `@pdf-lib/upng`, `pako`, `three`, `turndown`, `tslib`, `@types/*`): Permissive licenses permitting static web distribution when preserving copyright and permission notices in distributed license files.
-- **Apache License 2.0** (`pdfjs-dist`, including `public/assets/pdfjs/` worker, `cmaps/`, and `standard_fonts/`): Permits redistribution and static hosting provided copyright notices, Apache-2.0 license terms, and any upstream NOTICE entries are preserved.
+- **Apache License 2.0** (`pdfjs-dist`, including `public/assets/pdfjs/` worker, `cmaps/`, and `standard_fonts/`, plus `@mathjax/src` and `@mathjax/mathjax-stix2-font`): Permits redistribution and static hosting provided copyright notices, Apache-2.0 license terms, and any upstream NOTICE entries are preserved.
 - **Dual `(MPL-2.0 OR Apache-2.0)` (`dompurify`):** Distributed under Apache-2.0 terms alongside the rest of Malaf's client-side bundle.
 - **SIL Open Font License 1.1 (`OFL-1.1`)** (`Bricolage Grotesque Variable`, `Figtree Variable`, `JetBrains Mono Variable`): Permits self-hosting and embedding WOFF2 font files inside web applications with no font-CDN calls; standalone font files may not be sold by themselves.
 - **Creative Commons Attribution 4.0 International (`CC BY 4.0`)** (`dimensional-doorway.glb`): `"Dimensional Doorway"` by `vinish.dev` (`https://vinish.dev/free-3d-models/`), used under CC BY 4.0 (`https://creativecommons.org/licenses/by/4.0/`). No modifications claimed beyond staging in `public/assets/models/`.
