@@ -567,6 +567,51 @@ test('convertMarkdownToPdf round-trips pdf-to-markdown symbols and warning callo
   const decodedContent = streams
     .map((s) => inflateSync(s.contents).toString('latin1'))
     .join('\n');
-  assert.equal(decodedContent.includes('<3F>'), false, 'Found "?" glyph in PDF content stream');
+  for (const hexMatch of decodedContent.matchAll(/<([0-9A-Fa-f]+)>/g)) {
+    const hex = hexMatch[1] ?? '';
+    for (let i = 0; i + 1 < hex.length; i += 2) {
+      assert.notEqual(hex.slice(i, i + 2).toUpperCase(), '3F', `Found "?" byte in <${hex}>`);
+    }
+  }
   assert.equal(decodedContent.includes('(?)'), false, 'Found "?" glyph in PDF content stream');
+});
+
+test('renderPdfBlocksToPdf expands link Rect height and lowers underline below tall inline math', async () => {
+  const pngBytes = new Uint8Array(
+    fs.readFileSync(path.join(FIXTURES_DIR, 'sample-transparent.png'))
+  );
+  const blocks: PdfBlock[] = [
+    {
+      kind: 'paragraph',
+      spans: [
+        { text: 'See ', link: true, href: 'https://example.com' },
+        {
+          text: '\\frac{x_1}{2}',
+          math: true,
+          link: true,
+          href: 'https://example.com',
+          mathImage: { bytes: pngBytes, widthPt: 36, heightPt: 26, valignPt: -9 },
+        },
+      ],
+    },
+  ];
+  const result = await renderPdfBlocksToPdf(
+    blocks,
+    { pageSize: 'a4', margins: 'normal', fontScale: 'standard', includePageNumbers: false },
+    createTestContext(),
+    'Linked Math',
+    'linked-math.md',
+    40
+  );
+  const parsed = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()), {
+    updateMetadata: false,
+  });
+  const page = parsed.getPage(0);
+  const annots = page.node.lookup(PDFName.of('Annots'), PDFArray);
+  assert.equal(annots.size(), 1);
+  const annot = parsed.context.lookup(annots.get(0), PDFDict);
+  const rect = parsed.context.lookup(annot.get(PDFName.of('Rect')), PDFArray);
+  const bottom = parsed.context.lookup(rect.get(1), PDFNumber).asNumber();
+  const top = parsed.context.lookup(rect.get(3), PDFNumber).asNumber();
+  assert.ok(top - bottom >= 26, `Expected link hitbox height >= 26pt, got ${top - bottom}`);
 });

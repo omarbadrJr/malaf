@@ -115,9 +115,12 @@ function isBackslashEscaped(src: string, index: number): boolean {
   return backslashes % 2 === 1;
 }
 
-const MATH_BLOCK_RE = /^\$\$(?:[ \t]*\n([\s\S]+?)\n[ \t]*|[ \t]*([^\n$]+?)[ \t]*)\$\$[ \t]*(?:\n|$)/;
+const MATH_BLOCK_RE =
+  /^\$\$(?:[ \t]*\n((?:(?!\n[ \t]*\n)[\s\S])+?)\n[ \t]*|[ \t]*((?:\\.|[^$\n])+?)[ \t]*)\$\$[ \t]*(?:\n|$)/;
 const MATH_INLINE_RE = /^\$(?!\$)(?!\s)((?:\\.|[^$\\\n])+?)(?<!\s)\$(?![0-9])/;
-const CURRENCY_LIKE_RE = /^\d+(?:\.\d+)?\s+[A-Za-z]/;
+const CURRENCY_LIKE_RE =
+  /^\d+(?:\.\d+)?\s+(?:and|or|to|for|per|off|each|tax|total|fee|plus|minus|is|was|are|bill|bills|note|notes|coin|coins|dollar|dollars|buck|bucks|cent|cents|usd|eur|gbp)\b/i;
+const SHELL_OR_RANGE_RE = /^(?:\d+(?:\.\d+)?|\{[A-Za-z_][\w]*\}|[A-Z_][A-Z0-9_]*)\s*[-–—/]$/;
 
 const mathBlockExtension: TokenizerAndRendererExtension = {
   name: 'mathBlock',
@@ -164,7 +167,7 @@ const mathInlineExtension: TokenizerAndRendererExtension = {
     const match = MATH_INLINE_RE.exec(src);
     if (!match?.[1]) return undefined;
     const tex = match[1].trim();
-    if (!tex || CURRENCY_LIKE_RE.test(tex)) return undefined;
+    if (!tex || CURRENCY_LIKE_RE.test(tex) || SHELL_OR_RANGE_RE.test(tex)) return undefined;
     return {
       type: 'mathInline',
       raw: match[0],
@@ -208,7 +211,7 @@ export async function lexMarkdownTokens(
   options?: MarkdownParseOptions
 ): Promise<Token[]> {
   const marked = await getMarked(options);
-  return marked.lexer(preserveMarkdownTreeBlocks(markdown));
+  return marked.lexer(preserveMarkdownTreeBlocks(markdown, { preserveMath: Boolean(options?.math) }));
 }
 
 export async function parseMarkdownRawHtml(
@@ -216,7 +219,10 @@ export async function parseMarkdownRawHtml(
   options?: MarkdownParseOptions
 ): Promise<string> {
   const marked = await getMarked(options);
-  return marked.parse(preserveMarkdownTreeBlocks(markdown), { async: false });
+  return marked.parse(
+    preserveMarkdownTreeBlocks(markdown, { preserveMath: Boolean(options?.math) }),
+    { async: false }
+  );
 }
 
 async function getDomPurify(): Promise<DOMPurify> {

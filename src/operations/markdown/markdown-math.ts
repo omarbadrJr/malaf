@@ -38,6 +38,26 @@ interface MathJaxConverter {
   convert(tex: string, display: boolean): string;
 }
 
+const PRELOADED_STIX2_CHUNKS = new Set<string>([
+  'latin',
+  'shapes',
+  'dingbats',
+  'double-struck',
+  'calligraphic',
+  'arrows',
+  'greek',
+  'math',
+  'symbols',
+  'stretchy',
+  'accents',
+  'variants',
+  'upright',
+  'fraktur',
+  'script',
+  'sans-serif',
+  'monospace',
+]);
+
 const HEADING_SCALES = [1.85, 1.5, 1.28, 1.12, 1.0, 0.92] as const;
 const EX_TO_FONT_SIZE_RATIO = 0.48;
 const MATH_RASTER_SCALE = 3.5;
@@ -137,6 +157,9 @@ async function getMathJaxConverter(): Promise<MathJaxConverter> {
       await Promise.all([
         import('@mathjax/src/js/input/tex/base/BaseConfiguration.js'),
         import('@mathjax/src/js/input/tex/ams/AmsConfiguration.js'),
+        import('@mathjax/mathjax-stix2-font/js/svg/dynamic/latin.js'),
+        import('@mathjax/mathjax-stix2-font/js/svg/dynamic/shapes.js'),
+        import('@mathjax/mathjax-stix2-font/js/svg/dynamic/dingbats.js'),
         import('@mathjax/mathjax-stix2-font/js/svg/dynamic/double-struck.js'),
         import('@mathjax/mathjax-stix2-font/js/svg/dynamic/calligraphic.js'),
         import('@mathjax/mathjax-stix2-font/js/svg/dynamic/arrows.js'),
@@ -155,9 +178,25 @@ async function getMathJaxConverter(): Promise<MathJaxConverter> {
 
       class OfflineStix2Font extends MathJaxStix2Font {
         preloadRegisteredDynamicFiles(): void {
-          for (const entry of Object.values(OfflineStix2Font.dynamicFiles)) {
-            if (typeof entry.setup === 'function') {
+          for (const [name, entry] of Object.entries(OfflineStix2Font.dynamicFiles)) {
+            if (PRELOADED_STIX2_CHUNKS.has(name) && typeof entry.setup === 'function') {
               entry.setup(this);
+            }
+          }
+          // Strip unimported dynamic-chunk stubs so MathJax never triggers async retries
+          // or leaks unhandled rejections in offline CSP environments.
+          for (const variant of Object.values(this.variant)) {
+            const chars = variant.chars as Record<string, unknown>;
+            for (const [code, data] of Object.entries(chars)) {
+              if (!Array.isArray(data)) {
+                delete chars[code];
+              }
+            }
+          }
+          const delimiters = this.delimiters as Record<string, unknown>;
+          for (const [code, data] of Object.entries(delimiters)) {
+            if (data && typeof data === 'object' && 'file' in data) {
+              delete delimiters[code];
             }
           }
         }
@@ -187,6 +226,7 @@ async function getMathJaxConverter(): Promise<MathJaxConverter> {
 
       return {
         convert(sourceTex: string, display: boolean): string {
+          tex.reset();
           const node = document.convert(sourceTex, { display });
           return adaptor.outerHTML(node);
         },
@@ -206,7 +246,15 @@ export async function renderTexToSvg(
     const converter = await getMathJaxConverter();
     const html = converter.convert(trimmed, display);
     return parseMathSvgMetrics(html);
-  } catch {
+  } catch (err: unknown) {
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'retry' in err &&
+      (err as { retry?: unknown }).retry instanceof Promise
+    ) {
+      void ((err as { retry: Promise<unknown> }).retry).catch(() => {});
+    }
     return null;
   }
 }
@@ -277,7 +325,15 @@ async function defaultRasterizeSvg(
     });
     if (!pngBlob) return null;
     return new Uint8Array(await pngBlob.arrayBuffer());
-  } catch {
+  } catch (err: unknown) {
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'retry' in err &&
+      (err as { retry?: unknown }).retry instanceof Promise
+    ) {
+      void ((err as { retry: Promise<unknown> }).retry).catch(() => {});
+    }
     return null;
   } finally {
     URL.revokeObjectURL(url);

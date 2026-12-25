@@ -322,7 +322,10 @@ function createCodeFence(lines: readonly string[]): string {
  * instead of collapsing them into paragraph prose. Existing fenced blocks are
  * left untouched.
  */
-export function preserveMarkdownTreeBlocks(markdown: string): string {
+export function preserveMarkdownTreeBlocks(
+  markdown: string,
+  options?: { preserveMath?: boolean }
+): string {
   const eol = markdown.includes('\r\n') ? '\r\n' : '\n';
   const lines = markdown.split(/\r\n|\n|\r/);
   const out: string[] = [];
@@ -341,6 +344,30 @@ export function preserveMarkdownTreeBlocks(markdown: string): string {
         if (isFenceClosing(fencedLine, opening)) break;
       }
       continue;
+    }
+
+    if (options?.preserveMath && /^[ \t]*\$\$/.test(line)) {
+      if (/^[ \t]*\$\$[ \t]*(?:\\.|[^$\n])+?[ \t]*\$\$[ \t]*$/.test(line)) {
+        out.push(line);
+        i += 1;
+        continue;
+      }
+      let closeIdx = -1;
+      for (let j = i + 1; j < lines.length; j += 1) {
+        const candidate = lines[j] ?? '';
+        if (!candidate.trim()) break;
+        if (/^[ \t]*\$\$[ \t]*$/.test(candidate)) {
+          closeIdx = j;
+          break;
+        }
+      }
+      if (closeIdx !== -1) {
+        for (let j = i; j <= closeIdx; j += 1) {
+          out.push(lines[j] ?? '');
+        }
+        i = closeIdx + 1;
+        continue;
+      }
     }
 
     if (!line.trim() || isMarkdownStructuralLine(line)) {

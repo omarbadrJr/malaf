@@ -56,6 +56,12 @@ test('lexMarkdownTokens with math:true leaves currency, cross-paragraph $, escap
     'Literal \\$x\\$ is not math.',
     'Empty $ $ is not math.',
     'Inline code `$x_{1}$` stays code.',
+    '$HOME/$PATH',
+    '${foo}/${bar}',
+    '$5/$free',
+    '$5-$x',
+    '$5—$ten',
+    '$50 each, $60 total',
   ];
 
   for (const md of cases) {
@@ -65,6 +71,75 @@ test('lexMarkdownTokens with math:true leaves currency, cross-paragraph $, escap
       (b) => b.kind === 'math' || ('spans' in b && b.spans.some((s) => s.math))
     );
     assert.equal(hasMath, false, `Unexpected math parsed in: ${JSON.stringify(md)}`);
+  }
+});
+
+test('lexMarkdownTokens with math:true accepts numeric coefficient math and preserves indented matrices', async () => {
+  const inlineTokens = await lexMarkdownTokens('Terms $2 x$, $3 n + 1$, and $1.5 a$.', { math: true });
+  const inlineBlocks = markdownTokensToPdfBlocks(inlineTokens);
+  assert.equal(inlineBlocks[0]?.kind, 'paragraph');
+  assert.deepEqual(
+    inlineBlocks[0].spans.filter((s) => s.math).map((s) => s.text),
+    ['2 x', '3 n + 1', '1.5 a']
+  );
+
+  const matrixMd = [
+    '$$',
+    '\\begin{pmatrix}',
+    '  1 & 2 \\\\',
+    '  3 & 4',
+    '\\end{pmatrix}',
+    '$$',
+  ].join('\n');
+  const matrixBlocks = markdownTokensToPdfBlocks(await lexMarkdownTokens(matrixMd, { math: true }));
+  assert.equal(matrixBlocks.length, 1);
+  assert.equal(matrixBlocks[0]?.kind, 'math');
+  assert.ok(!matrixBlocks[0].tex.includes('```'), `Indented matrix corrupted: ${matrixBlocks[0].tex}`);
+
+  const unclosedMd = '$$\nbroken start\n\nNormal paragraph.\n\n$$\na + b\n$$';
+  const unclosedBlocks = markdownTokensToPdfBlocks(await lexMarkdownTokens(unclosedMd, { math: true }));
+  assert.ok(unclosedBlocks.some((b) => b.kind === 'paragraph'));
+  assert.deepEqual(unclosedBlocks[unclosedBlocks.length - 1], { kind: 'math', tex: 'a + b' });
+
+  const escapedSingle = markdownTokensToPdfBlocks(
+    await lexMarkdownTokens('$$\\$5 + x$$', { math: true })
+  );
+  assert.deepEqual(escapedSingle, [{ kind: 'math', tex: '\\$5 + x' }]);
+});
+
+test('renderTexToSvg handles latin accents, shapes, unimported chunks, labels, and maxMacros cleanly', async () => {
+  const unhandled: unknown[] = [];
+  const onRejection = (reason: unknown): void => {
+    unhandled.push(reason);
+  };
+  process.on('unhandledRejection', onRejection);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => {
+    throw new Error('NETWORK FORBIDDEN');
+  };
+  try {
+    const cafe = await renderTexToSvg('\\text{café naïve über}', false);
+    assert.ok(cafe && cafe.svg.includes('<path'), 'Expected accented latin text to render');
+
+    const check = await renderTexToSvg('\\checkmark + \\spadesuit', false);
+    assert.ok(check && check.svg.includes('<path'), 'Expected \\checkmark and \\spadesuit to render');
+
+    // Unimported chunk (cyrillic): must not emit unhandled rejections or crash on 1st or 2nd call.
+    await renderTexToSvg('\\text{привет}', false);
+    await renderTexToSvg('\\text{привет}', false);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(unhandled.length, 0, `Unexpected unhandled rejections: ${String(unhandled[0])}`);
+
+    // Repeated labels must not fail on second render.
+    const labeled = '\\begin{equation}\\label{eq1} x = 1 \\end{equation}';
+    assert.ok(await renderTexToSvg(labeled, true));
+    assert.ok(await renderTexToSvg(labeled, true));
+
+    // Recursive macro via DeclareMathOperator exercises maxMacros cap (AmsConfiguration).
+    assert.equal(await renderTexToSvg('\\DeclareMathOperator{\\boom}{\\boom}\\boom', false), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.off('unhandledRejection', onRejection);
   }
 });
 

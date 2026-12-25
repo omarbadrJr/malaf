@@ -1148,34 +1148,50 @@ export async function renderPdfBlocksToPdf(
         });
       }
       const color = piece.link ? INK_BRAND : defaultColor;
+      const pieceValign = embeddedImg ? (piece.imageValign ?? 0) : 0;
+      const pieceImgHeight = embeddedImg ? (piece.imageHeight ?? piece.size) : 0;
       if (piece.link && piece.text.trim()) {
+        const underlineY = embeddedImg
+          ? baselineY + Math.min(0, pieceValign) - 1.2
+          : baselineY - 1.2;
         currentPage.drawLine({
-          start: { x, y: baselineY - 1.2 },
-          end: { x: x + piece.width, y: baselineY - 1.2 },
+          start: { x, y: underlineY },
+          end: { x: x + piece.width, y: underlineY },
           thickness: 0.6,
           color: INK_BRAND,
         });
       }
       if (piece.strike && piece.text.trim()) {
+        const strikeY = embeddedImg
+          ? baselineY + pieceValign + pieceImgHeight * 0.5
+          : baselineY + piece.size * 0.32;
         currentPage.drawLine({
-          start: { x, y: baselineY + piece.size * 0.32 },
-          end: { x: x + piece.width, y: baselineY + piece.size * 0.32 },
+          start: { x, y: strikeY },
+          end: { x: x + piece.width, y: strikeY },
           thickness: 0.7,
           color,
         });
       }
 
       const pieceHref = piece.link ? piece.href ?? null : null;
+      const pieceBottom = embeddedImg
+        ? baselineY + pieceValign - 1.5
+        : baselineY - piece.size * 0.2;
+      const pieceTop = embeddedImg
+        ? baselineY + pieceValign + pieceImgHeight + 1.5
+        : baselineY + piece.size * 0.85;
       if (activeHref && pieceHref === activeHref) {
         runEndX = x + piece.width;
+        runBottom = Math.min(runBottom, pieceBottom);
+        runTop = Math.max(runTop, pieceTop);
       } else {
         flushLinkRun();
         if (pieceHref && piece.text.trim()) {
           activeHref = pieceHref;
           runStartX = x;
           runEndX = x + piece.width;
-          runBottom = baselineY - piece.size * 0.2;
-          runTop = baselineY + piece.size * 0.85;
+          runBottom = pieceBottom;
+          runTop = pieceTop;
         }
       }
 
