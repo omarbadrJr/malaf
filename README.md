@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="public/logo-mark.svg" alt="Malaf logo" width="96" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/logo-mark-dark.svg" />
+  <img src="public/logo-mark.svg" alt="Malaf logo" width="96" />
+</picture>
 
 # Malaf · ملف
 

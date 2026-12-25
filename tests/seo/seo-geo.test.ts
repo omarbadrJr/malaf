@@ -253,7 +253,7 @@ test('brand icons and manifest assets are valid binaries and clean SVGs', () => 
   const icoBuf = fs.readFileSync(path.join(PUBLIC_DIR, 'favicon.ico'));
   assert.ok(icoBuf.subarray(0, 4).equals(icoMagic), 'favicon.ico: invalid ICO signature');
 
-  for (const rel of ['favicon.svg', 'logo-mark.svg']) {
+  for (const rel of ['favicon.svg', 'favicon-dark.svg', 'logo-mark.svg', 'logo-mark-dark.svg']) {
     const svg = fs.readFileSync(path.join(PUBLIC_DIR, rel), 'utf8').trim();
     assert.ok(svg.startsWith('<svg'), `${rel}: does not start with <svg`);
     const titles = Array.from(svg.matchAll(/<title>([\s\S]*?)<\/title>/g)).map((m) => m[1] ?? '');
