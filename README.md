@@ -26,7 +26,7 @@ No uploads. No accounts. No watermarks. No backend. Just open a tab and get it d
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6-646cff?style=flat-square&logo=vite&logoColor=white)
 ![Cloudflare Pages](https://img.shields.io/badge/Cloudflare-Pages-f38020?style=flat-square&logo=cloudflare&logoColor=white)
-![License](https://img.shields.io/badge/license-All%20Rights%20Reserved-red?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 
 <br />
 
@@ -285,8 +285,6 @@ By design. Malaf rejects encrypted PDFs and tells you to remove the password fir
 
 ## 🤝 Contributing
 
-Contributions are welcome via pull request. Note the [license](LICENSE): the code is source-available for viewing, and by submitting a contribution you grant the copyright holder the right to use it as part of Malaf under those terms.
-
 - Branch off `dev` with a descriptive prefix (`feat/...`, `fix/...`, `docs/...`), push the branch, and open a pull request into `dev`. Never commit or push directly to `main` or `dev`.
 - Reference linked issues with a closing keyword (`Closes #71`) so merging closes them automatically.
 - Read [docs/UI.md](docs/UI.md) and [docs/BRAND.md](docs/BRAND.md) before any UI change, and run the checklist in `docs/UI.md §15`.
@@ -313,11 +311,9 @@ Cloudflare Pages builds with `npm run build` and publishes `dist/`.
 
 ## 📄 License
 
-**© Omar Hany Badr. All rights reserved.**
+Released under the [MIT License](LICENSE) © Omar Hany Badr.
 
-Malaf is **source-available, not open source**. The code is published so anyone can view and inspect it — for example, to verify that files really are processed locally in the browser. Viewing it grants no right to use it: no copying, running, hosting, modifying, distributing, or selling the software, in whole or in part, for any purpose, commercial or noncommercial, without the copyright holder's prior written permission. The only permitted uses are viewing the code here (including forking solely to propose a contribution back via pull request) and using the [Malaf website](https://malaf.omarbadr.tech/) itself as an end user. See [LICENSE](LICENSE) for the full terms.
-
-Third-party dependencies, fonts, and bundled assets remain under their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Third-party dependencies, fonts, and bundled assets are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 <div align="center">
 
