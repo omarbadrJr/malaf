@@ -133,11 +133,11 @@ A privacy policy is a promise. Malaf's privacy is a **structure** — the code t
 
 ```mermaid
 flowchart LR
- A["Your file"] --> B["Your browser tab"]
- B --> C["Canvas · PDF.js · pdf-lib<br/>marked · turndown · fflate"]
- C --> D["Your download"]
- B -.->|"never sent"| E["Server upload"]
- B -.->|"never created"| F["Account / tracking"]
+    A["Your file"] --> B["Your browser tab"]
+    B --> C["Canvas · PDF.js · pdf-lib<br/>marked · turndown · fflate"]
+    C --> D["Your download"]
+    B -.->|"never sent"| E["Server upload"]
+    B -.->|"never created"| F["Account / tracking"]
 ```
 
 - **On-device processing.** Files from the picker or drag-and-drop are processed in the tab. Object URLs, canvases, and PDF.js document proxies are released when files are removed or a task finishes.
@@ -179,32 +179,32 @@ Dependency decisions and bundle budgets live in [docs/TECH_STACK.md](docs/TECH_S
 
 ```text
 .
-├── index.html # Homepage directory and tool search
-├── *.html # One static entry point per tool and info route
-├── docs/ # Product, design, architecture, animation, QA docs
+├── index.html                  # Homepage directory and tool search
+├── *.html                      # One static entry point per tool and info route
+├── docs/                       # Product, design, architecture, animation, QA docs
 ├── public/
-│ ├── _headers # Cloudflare Pages CSP, security, and cache headers
-│ ├── assets/models/ # Self-hosted GLB models for the 3D operation stage
-│ ├── assets/pdfjs/ # Generated PDF.js worker/cmaps/fonts (git-ignored)
-│ └── ... # Robots, sitemap, llms.txt, logo, favicon, OG image
+│   ├── _headers                # Cloudflare Pages CSP, security, and cache headers
+│   ├── assets/models/          # Self-hosted GLB models for the 3D operation stage
+│   ├── assets/pdfjs/           # Generated PDF.js worker/cmaps/fonts (git-ignored)
+│   └── ...                     # Robots, sitemap, llms.txt, logo, favicon, OG image
 ├── scripts/
-│ └── sync-pdfjs-assets.mjs # Copies PDF.js assets into public/
+│   └── sync-pdfjs-assets.mjs   # Copies PDF.js assets into public/
 ├── src/
-│ ├── animations/ # Anime.js timelines, Lenis scroll, 3D operation system
-│ ├── components/ # Shared accessible UI primitives
-│ ├── operations/ # Pure processing engines: image/, pdf/, markdown/, shared/
-│ ├── pages/ # Per-route entry scripts
-│ ├── styles/tokens.css # Light/dark design tokens
-│ ├── utils/ # File handoff, formatting, ZIP helpers
-│ └── main.ts # Homepage entry script
+│   ├── animations/             # Anime.js timelines, Lenis scroll, 3D operation system
+│   ├── components/             # Shared accessible UI primitives
+│   ├── operations/             # Pure processing engines: image/, pdf/, markdown/, shared/
+│   ├── pages/                  # Per-route entry scripts
+│   ├── styles/tokens.css       # Light/dark design tokens
+│   ├── utils/                  # File handoff, formatting, ZIP helpers
+│   └── main.ts                 # Homepage entry script
 ├── tests/
-│ ├── fixtures/ # Sample images, PDFs, Markdown, HTML
-│ ├── image/ pdf/ markdown/ seo/ # Node unit tests
-│ └── e2e/ # Playwright browser suites
+│   ├── fixtures/               # Sample images, PDFs, Markdown, HTML
+│   ├── image/ pdf/ markdown/ seo/  # Node unit tests
+│   └── e2e/                    # Playwright browser suites
 ├── package.json
 ├── tsconfig.json
-├── vite.config.ts # Vite MPA inputs and clean-route middleware
-└── uno.config.ts # UnoCSS tokens and shortcuts
+├── vite.config.ts              # Vite MPA inputs and clean-route middleware
+└── uno.config.ts               # UnoCSS tokens and shortcuts
 ```
 
 Processing engines in `src/operations/` stay decoupled from DOM rendering in `src/components/` and `src/pages/` — the logic is testable without a browser, and the UI never reaches into the engines.
