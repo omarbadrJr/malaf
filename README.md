@@ -30,7 +30,7 @@ No uploads. No accounts. No watermarks. No backend. Just open a tab and get it d
 
 <br />
 
-<img src="public/og-image.png" alt="Malaf — free, private, client-side file tools" width="860" />
+<img src="docs/assets/readme/malaf-hero.gif" alt="Malaf in motion — drop a file, it never leaves your browser" width="860" />
 
 **[Tools](#-the-toolbox)** · **[Why Malaf](#-why-malaf)** · **[Privacy](#-privacy-by-architecture-not-by-promise)** · **[Run locally](#-run-it-locally)** · **[Tech stack](#-tech-stack)** · **[Docs](#-documentation)** · **[Contributing](#-contributing)** · **[FAQ](#-faq)**
 
@@ -58,6 +58,10 @@ No uploads. No accounts. No watermarks. No backend. Just open a tab and get it d
 ## 🧰 The toolbox
 
 Every tool has its own URL, so you can bookmark exactly the one you need.
+
+<div align="center">
+<img src="docs/assets/readme/malaf-tools.gif" alt="14 tools, one tab — 4 image, 6 PDF, 4 Markdown tools" width="720" />
+</div>
 
 ### 🖼️ Images
 
@@ -114,6 +118,10 @@ Every tool has its own URL, so you can bookmark exactly the one you need.
 ## 🔒 Privacy by architecture, not by promise
 
 A privacy policy is a promise. Malaf's privacy is a **structure** — the code that could leak your file doesn't exist.
+
+<div align="center">
+<img src="docs/assets/readme/malaf-privacy.gif" alt="Select, transform on-device, download — no uploads, no accounts, no watermarks" width="720" />
+</div>
 
 ```mermaid
 flowchart LR
