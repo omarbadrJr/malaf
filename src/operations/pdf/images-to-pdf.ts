@@ -1,3 +1,5 @@
+import { degrees } from 'pdf-lib';
+import { isJpegBytes, stripJpegMetadata } from '../image/jpeg-metadata.ts';
 import {
   ALLOWED_IMAGE_EXTS,
   ALLOWED_IMAGE_MIMES,
@@ -6,12 +8,18 @@ import {
   decodeImageBitmap,
   detectBitmapTransparency,
 } from '../image/shared.ts';
-import { checkCanvasPixelLimit, validateFileType } from '../shared/file-validation.ts';
+import {
+  IMAGE_QUALITY_POLICY,
+  checkCanvasPixelLimit,
+  probeCanvasCapability,
+  validateFileType,
+} from '../shared/file-validation.ts';
 import type { OperationContext } from '../shared/operation-types.ts';
 import { createEmptyPdfDocument, savePdfLibDocumentToBlob } from './pdf-lib-client.ts';
 import {
   buildPdfOutputFilename,
   computeImagePlacementOnPage,
+  computeOrientedPdfImageDrawOptions,
   type ImageToPdfPagePreset,
 } from './pdf-math.ts';
 
@@ -61,6 +69,41 @@ export async function imagesToPdf(
 
     totalInputBytes += file.size;
 
+    const rawBytes = new Uint8Array(await file.arrayBuffer());
+    assertNotAborted(ctx.signal);
+
+    // Direct JPEG passthrough with metadata stripped (no canvas re-encoding).
+    if (isJpegBytes(rawBytes)) {
+      const stripped = stripJpegMetadata(rawBytes, { keepOrientationExif: false });
+      if (stripped) {
+        try {
+          const embedded = await outDoc.embedJpg(stripped.bytes);
+          const placement = computeImagePlacementOnPage(
+            stripped.uprightWidth,
+            stripped.uprightHeight,
+            input.pageSize,
+            input.marginPt
+          );
+          const page = outDoc.addPage([placement.pageWidth, placement.pageHeight]);
+          const draw = computeOrientedPdfImageDrawOptions(placement, stripped.orientation);
+          page.drawImage(embedded, {
+            x: draw.x,
+            y: draw.y,
+            width: draw.width,
+            height: draw.height,
+            rotate: degrees(draw.rotateDegrees),
+          });
+          ctx.reportProgress({
+            ratio: (i + 1) / input.files.length,
+            label: `Adding image ${i + 1} of ${input.files.length}…`,
+          });
+          continue;
+        } catch {
+          // Fall back to canvas path only when pdf-lib cannot parse the JPEG stream.
+        }
+      }
+    }
+
     let bitmap: ImageBitmap | null = null;
     const canvas = document.createElement('canvas');
 
@@ -73,6 +116,11 @@ export async function imagesToPdf(
       const pixelCheck = checkCanvasPixelLimit(width, height);
       if (!pixelCheck.ok) {
         throw new Error(pixelCheck.message);
+      }
+
+      const probe = probeCanvasCapability(width, height);
+      if (!probe.ok) {
+        throw new Error(probe.message);
       }
 
       const hasAlpha = detectBitmapTransparency(file, bitmap);
@@ -97,7 +145,7 @@ export async function imagesToPdf(
       const encodedBlob = await canvasToVerifiedBlob(
         canvas,
         embedAsPng ? 'image/png' : 'image/jpeg',
-        0.92
+        IMAGE_QUALITY_POLICY.defaultExportQuality
       );
       const encodedBytes = new Uint8Array(await encodedBlob.arrayBuffer());
       assertNotAborted(ctx.signal);

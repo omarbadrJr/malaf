@@ -52,7 +52,7 @@
             "featureList": [
               "Resize by exact pixel width and height or percentage presets (25%, 50%, 75%, 150%)",
               "Keep aspect ratio lock toggle with live relative scale preview",
-              "Upscaling warning and mobile Safari ~16.7 MP pixel-area protection",
+              "Upscaling warning and device-aware output limits (50 MP desktop, 16.7 MP mobile)",
               "Session undo, redo, and revert via HTML5 Canvas API"
             ],
             "isPartOf": { "@type": "WebSite", "name": "Malaf", "url": "https://malaf.omarbadr.tech/" }
@@ -77,10 +77,10 @@
               },
               {
                 "@type": "Question",
-                "name": "Why is there an output size ceiling around 16.7 million pixels?",
+                "name": "Why are there output size limits of 50 MP on desktop and 16.7 MP on mobile?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Mobile Safari and constrained browsers can silently render blank outputs above roughly 16.7 MP on HTML5 Canvas. Malaf validates target width multiplied by height before exporting and warns if you scale above the original dimensions."
+                  "text": "Large HTML5 Canvases consume substantial browser memory and can fail on phones and tablets. Malaf applies a higher source decode limit so oversized images can still be opened and resized down, while validating target width multiplied by height before exporting and warning if you scale above the original dimensions."
                 }
               }
             ]
@@ -152,7 +152,7 @@
           Scale an image by exact pixel dimensions or percentage locally in your browser while preserving aspect ratio by default.
         </p>
         <p class="mt-1.5 text-sm text-muted">
-          Works with JPG, PNG, and WebP. Output above about 16.7 MP is blocked to protect browser memory.
+          Works with JPG, PNG, and WebP. Output limits are 50 MP on desktop and 16.7 MP on phones and tablets; larger sources can still be opened and resized down.
         </p>
       </div>
 
@@ -173,10 +173,10 @@
           </div>
           <div class="rounded-[10px] border border-borderSubtle bg-surface p-4">
             <h3 class="font-display text-base font-semibold text-ink">
-              Why is there an output size ceiling around 16.7 million pixels?
+              Why are there output size limits of 50 MP on desktop and 16.7 MP on mobile?
             </h3>
             <p class="mt-1.5 text-sm leading-[1.55] text-muted">
-              Mobile Safari and constrained browsers can silently render blank outputs above roughly 16.7 MP on HTML5 Canvas. Malaf validates target width multiplied by height before exporting and warns if you scale above the original dimensions.
+              Large HTML5 Canvases consume substantial browser memory and can fail on phones and tablets. Malaf applies a higher source decode limit so oversized images can still be opened and resized down, while validating target width multiplied by height before exporting and warning if you scale above the original dimensions.
             </p>
           </div>
         </div>

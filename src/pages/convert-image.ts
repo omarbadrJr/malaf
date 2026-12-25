@@ -42,7 +42,12 @@ import {
   detectBitmapTransparency,
 } from '../operations/image/shared.ts';
 import { triggerBlobDownload } from '../operations/shared/download.ts';
-import { checkCanvasPixelLimit, validateFileType } from '../operations/shared/file-validation.ts';
+import {
+  IMAGE_QUALITY_POLICY,
+  checkCanvasPixelLimit,
+  checkSourceDecodePixelLimit,
+  validateFileType,
+} from '../operations/shared/file-validation.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
@@ -166,7 +171,7 @@ function mountConvertApp(root: HTMLElement): void {
         return;
       }
 
-      const pixelCheck = checkCanvasPixelLimit(decoded.width, decoded.height);
+      const pixelCheck = checkSourceDecodePixelLimit(decoded.width, decoded.height);
       if (!pixelCheck.ok) {
         decoded.close();
         renderEmptyState(pixelCheck.message);
@@ -182,7 +187,7 @@ function mountConvertApp(root: HTMLElement): void {
       const detected = detectImageFormat(file.type, file.name);
       const initialState: ConvertWorkbenchState = {
         format: getDefaultConvertFormat(detected),
-        qualityPercent: 85,
+        qualityPercent: IMAGE_QUALITY_POLICY.defaultExportQualityPercent,
         backgroundColor: '#FFFFFF',
       };
 
@@ -346,6 +351,8 @@ function mountConvertApp(root: HTMLElement): void {
           draftState = { ...draftState, qualityPercent: percent };
           if (commit) {
             commitDraft(draftState);
+          } else {
+            syncPassthroughAndLimit();
           }
         },
       });
@@ -354,6 +361,16 @@ function mountConvertApp(root: HTMLElement): void {
         'PNG export is lossless; file size may increase compared to JPEG.',
         'info'
       );
+
+      const passthroughNote = createInlineAlert(
+        'At 95% or higher, Malaf keeps original JPEG pixels and removes private metadata. Lower quality to re-encode.',
+        'info'
+      );
+      passthroughNote.setAttribute('data-convert-passthrough-note', '');
+
+      const feedbackSlot = document.createElement('div');
+      feedbackSlot.setAttribute('data-convert-feedback', '');
+      feedbackSlot.className = 'flex flex-col gap-2';
 
       const bgControl = createBackgroundColorControl({
         id: 'convert-bg-color',
@@ -368,6 +385,11 @@ function mountConvertApp(root: HTMLElement): void {
       });
 
       const actions = createPanelActionBar();
+
+      const disabledHint = document.createElement('p');
+      disabledHint.id = 'convert-disabled-hint';
+      disabledHint.className = 'm-0 text-xs text-error';
+      disabledHint.hidden = true;
 
       const submitBtn = document.createElement('button');
       submitBtn.type = 'button';
@@ -385,10 +407,17 @@ function mountConvertApp(root: HTMLElement): void {
 
       submitBtn.addEventListener('click', () => {
         if (!draftState) return;
+        const isPassthrough =
+          sourceFormat === 'image/jpeg' &&
+          draftState.format === 'image/jpeg' &&
+          draftState.qualityPercent >= IMAGE_QUALITY_POLICY.defaultExportQualityPercent;
+        if (!isPassthrough && !checkCanvasPixelLimit(sourceWidth, sourceHeight).ok) {
+          return;
+        }
         const targetFormat = draftState.format;
         submitBtn.disabled = true;
         submitBtn.setAttribute('aria-busy', 'true');
-        submitBtn.textContent = 'Converting…';
+        submitBtn.textContent = isPassthrough ? 'Saving…' : 'Converting…';
 
         void controller
           .run(
@@ -404,7 +433,9 @@ function mountConvertApp(root: HTMLElement): void {
             if (!result) {
               submitBtn.disabled = false;
               submitBtn.removeAttribute('aria-busy');
-              submitBtn.textContent = `Convert to ${getFormatDisplayLabel(targetFormat)}`;
+              submitBtn.textContent = isPassthrough
+                ? 'Save clean JPG'
+                : `Convert to ${getFormatDisplayLabel(targetFormat)}`;
               return;
             }
             latestResult = result;
@@ -415,14 +446,63 @@ function mountConvertApp(root: HTMLElement): void {
           });
       });
 
-      actions.append(submitBtn, changeFileBtn);
+      actions.append(disabledHint, submitBtn);
       rightCol.append(
         formatControl.element,
         qualityControl.element,
+        passthroughNote,
         pngNote,
         bgControl.element,
-        actions
+        feedbackSlot,
+        actions,
+        changeFileBtn
       );
+
+      const syncPassthroughAndLimit = (): void => {
+        if (!draftState) return;
+        const current = draftState;
+        const isPassthrough =
+          sourceFormat === 'image/jpeg' &&
+          current.format === 'image/jpeg' &&
+          current.qualityPercent >= IMAGE_QUALITY_POLICY.defaultExportQualityPercent;
+        passthroughNote.hidden = !isPassthrough;
+        feedbackSlot.textContent = '';
+
+        submitBtn.textContent = isPassthrough
+          ? 'Save clean JPG'
+          : `Convert to ${getFormatDisplayLabel(current.format)}`;
+
+        if (!isPassthrough) {
+          const limitCheck = checkCanvasPixelLimit(sourceWidth, sourceHeight);
+          if (!limitCheck.ok) {
+            feedbackSlot.appendChild(createInlineAlert(limitCheck.message, 'error'));
+            const links = document.createElement('div');
+            links.className = 'flex flex-wrap gap-2';
+            const resizeLink = document.createElement('a');
+            resizeLink.href = '/resize-image';
+            resizeLink.className =
+              'inline-flex h-8 items-center rounded-[6px] border border-solid border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink no-underline transition-colors hover:bg-recessed';
+            resizeLink.textContent = 'Resize Image';
+            const cropLink = document.createElement('a');
+            cropLink.href = '/crop-image';
+            cropLink.className =
+              'inline-flex h-8 items-center rounded-[6px] border border-solid border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink no-underline transition-colors hover:bg-recessed';
+            cropLink.textContent = 'Crop Image';
+            links.append(resizeLink, cropLink);
+            feedbackSlot.appendChild(links);
+
+            submitBtn.disabled = true;
+            disabledHint.textContent = 'Image exceeds device re-encoding limit.';
+            disabledHint.hidden = false;
+            submitBtn.setAttribute('aria-describedby', disabledHint.id);
+            return;
+          }
+        }
+        submitBtn.disabled = false;
+        disabledHint.textContent = '';
+        disabledHint.hidden = true;
+        submitBtn.removeAttribute('aria-describedby');
+      };
 
       syncControlsFromDraft = (): void => {
         if (!draftState) return;
@@ -445,7 +525,7 @@ function mountConvertApp(root: HTMLElement): void {
           current.format === 'image/jpeg' && sourceHasTransparency
         );
 
-        submitBtn.textContent = `Convert to ${getFormatDisplayLabel(current.format)}`;
+        syncPassthroughAndLimit();
       };
 
       syncControlsFromDraft();

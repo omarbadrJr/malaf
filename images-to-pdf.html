@@ -51,7 +51,7 @@
             "author": { "@type": "Person", "name": "Omar Hany Badr", "url": "https://omarbadr.tech" },
             "featureList": [
               "Combine JPG, PNG, and WebP photos into one ordered PDF via pdf-lib",
-              "Automatic EXIF orientation fix for portrait phone photos",
+              "Direct JPEG passthrough with metadata stripped and EXIF orientation applied as PDF rotation",
               "Pointer drag and Alt+Up/Down keyboard image reordering",
               "Configurable page sizing (Fit to image, A4, Letter) and margins"
             ],
@@ -72,7 +72,7 @@
                 "name": "Does Images to PDF handle WebP and sideways phone photos automatically?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. Malaf decodes JPG, PNG, and WebP images with EXIF orientation applied so portrait phone photos appear upright inside the exported PDF built by pdf-lib."
+                  "text": "Yes. Malaf embeds JPEG images directly without re-encoding (stripping private metadata and applying EXIF orientation as PDF rotation) and decodes PNG and WebP images upright before building the PDF with pdf-lib."
                 }
               },
               {
@@ -152,7 +152,7 @@
           Combine JPG, PNG, and WebP images into one ordered PDF right in your browser.
         </p>
         <p class="mt-1.5 text-sm text-muted">
-          Works with JPG, PNG, and WebP. Very large photos (over about 16.7 MP) may not open on iPhone.
+          Works with JPG, PNG, and WebP. JPEGs embed original bytes directly; PNG and WebP limits are 50 MP on desktop and 16.7 MP on phones and tablets.
         </p>
       </div>
 
@@ -168,7 +168,7 @@
               Does Images to PDF handle WebP and sideways phone photos automatically?
             </h3>
             <p class="mt-1.5 text-sm leading-[1.55] text-muted">
-              Yes. Malaf decodes JPG, PNG, and WebP images with EXIF orientation applied so portrait phone photos appear upright inside the exported PDF built by pdf-lib.
+              Yes. Malaf embeds JPEG images directly without re-encoding (stripping private metadata and applying EXIF orientation as PDF rotation) and decodes PNG and WebP images upright before building the PDF with pdf-lib.
             </p>
           </div>
           <div class="rounded-[10px] border border-borderSubtle bg-surface p-4">

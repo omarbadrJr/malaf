@@ -62,7 +62,12 @@ import {
 } from '../operations/image/shared.ts';
 import { HistoryStack } from '../operations/image/image-math.ts';
 import { triggerBlobDownload } from '../operations/shared/download.ts';
-import { checkCanvasPixelLimit, validateFileType } from '../operations/shared/file-validation.ts';
+import {
+  IMAGE_QUALITY_POLICY,
+  checkCanvasPixelLimit,
+  checkSourceDecodePixelLimit,
+  validateFileType,
+} from '../operations/shared/file-validation.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
@@ -205,7 +210,7 @@ function mountCropApp(root: HTMLElement): void {
         return;
       }
 
-      const pixelCheck = checkCanvasPixelLimit(decoded.width, decoded.height);
+      const pixelCheck = checkSourceDecodePixelLimit(decoded.width, decoded.height);
       if (!pixelCheck.ok) {
         decoded.close();
         renderEmptyState(pixelCheck.message);
@@ -219,7 +224,7 @@ function mountCropApp(root: HTMLElement): void {
         transform: { ...IDENTITY_TRANSFORM },
         aspectPreset: 'free',
         outputFormat: initialFormat,
-        qualityPercent: 85,
+        qualityPercent: IMAGE_QUALITY_POLICY.defaultExportQualityPercent,
         backgroundColor: '#FFFFFF',
       };
 
@@ -658,9 +663,18 @@ function mountCropApp(root: HTMLElement): void {
           draftState = { ...draftState, qualityPercent: percent };
           if (commit) {
             commitDraft(draftState);
+          } else {
+            syncPassthroughNote();
           }
         },
       });
+
+      const sourceFormat = detectImageFormat(file.type, file.name);
+      const passthroughNote = createInlineAlert(
+        'At 95% or higher with no crop or rotation, Malaf keeps original JPEG pixels and removes private metadata.',
+        'info'
+      );
+      passthroughNote.setAttribute('data-crop-passthrough-note', '');
 
       const pngNote = createInlineAlert(
         'PNG export is lossless; file size may increase compared to JPEG.',
@@ -679,8 +693,16 @@ function mountCropApp(root: HTMLElement): void {
         },
       });
 
+      const feedbackSlot = document.createElement('div');
+      feedbackSlot.setAttribute('data-crop-feedback', '');
+
       // Actions
       const actions = createPanelActionBar();
+
+      const disabledReason = document.createElement('p');
+      disabledReason.id = 'crop-disabled-hint';
+      disabledReason.className = 'm-0 text-xs text-error';
+      disabledReason.hidden = true;
 
       const submitBtn = document.createElement('button');
       submitBtn.type = 'button';
@@ -699,6 +721,8 @@ function mountCropApp(root: HTMLElement): void {
 
       submitBtn.addEventListener('click', () => {
         if (!draftState) return;
+        const limitCheck = checkCanvasPixelLimit(draftState.crop.width, draftState.crop.height);
+        if (!limitCheck.ok) return;
         submitBtn.disabled = true;
         submitBtn.setAttribute('aria-busy', 'true');
         submitBtn.textContent = 'Cropping…';
@@ -730,17 +754,44 @@ function mountCropApp(root: HTMLElement): void {
           });
       });
 
-      actions.append(submitBtn, changeFileBtn);
+      actions.append(disabledReason, submitBtn);
       rightCol.append(
         aspectFieldset,
         transformSection,
         coordsGrid,
+        feedbackSlot,
         formatControl.element,
         qualityControl.element,
+        passthroughNote,
         pngNote,
         bgControl.element,
-        actions
+        actions,
+        changeFileBtn
       );
+
+      const syncPassthroughNote = (): void => {
+        if (!draftState) return;
+        const current = draftState;
+        const bounds = getTransformedDimensions(
+          bitmap.width,
+          bitmap.height,
+          current.transform.rotation
+        );
+        const isIdentityCrop =
+          current.transform.rotation === 0 &&
+          !current.transform.flipHorizontal &&
+          !current.transform.flipVertical &&
+          current.crop.x === 0 &&
+          current.crop.y === 0 &&
+          current.crop.width === bounds.width &&
+          current.crop.height === bounds.height;
+        passthroughNote.hidden = !(
+          sourceFormat === 'image/jpeg' &&
+          current.outputFormat === 'image/jpeg' &&
+          isIdentityCrop &&
+          current.qualityPercent >= IMAGE_QUALITY_POLICY.defaultExportQualityPercent
+        );
+      };
 
       syncControlsFromDraft = (updateCanvas = true): void => {
         if (!draftState) return;
@@ -757,8 +808,8 @@ function mountCropApp(root: HTMLElement): void {
           const active = item.value === current.aspectPreset;
           item.radio.checked = active;
           item.label.className = active
-            ? 'cursor-pointer rounded-full border border-brand bg-brand px-3 py-1 text-xs font-semibold text-brandInk focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2'
-            : 'cursor-pointer rounded-full border border-borderStrong bg-surface px-3 py-1 text-xs font-medium text-ink transition-colors hover:bg-recessed focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2';
+            ? 'focus-ring-label inline-flex min-h-[36px] cursor-pointer items-center rounded-full border border-solid border-brand bg-brand px-3 text-xs font-semibold text-brandInk'
+            : 'focus-ring-label inline-flex min-h-[36px] cursor-pointer items-center rounded-full border border-solid border-borderStrong bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-recessed';
         }
 
         xInput.value = String(current.crop.x);
@@ -776,6 +827,22 @@ function mountCropApp(root: HTMLElement): void {
         bgControl.element.hidden = !(
           current.outputFormat === 'image/jpeg' && sourceHasTransparency
         );
+        syncPassthroughNote();
+
+        feedbackSlot.textContent = '';
+        const cropLimitCheck = checkCanvasPixelLimit(current.crop.width, current.crop.height);
+        if (!cropLimitCheck.ok) {
+          feedbackSlot.appendChild(createInlineAlert(cropLimitCheck.message, 'error'));
+          submitBtn.disabled = true;
+          disabledReason.textContent = 'Crop area exceeds browser memory limit.';
+          disabledReason.hidden = false;
+          submitBtn.setAttribute('aria-describedby', disabledReason.id);
+        } else {
+          submitBtn.disabled = false;
+          disabledReason.textContent = '';
+          disabledReason.hidden = true;
+          submitBtn.removeAttribute('aria-describedby');
+        }
 
         if (updateCanvas && cropCanvas) {
           cropCanvas.update(

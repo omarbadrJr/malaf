@@ -223,7 +223,7 @@
                   <td class="px-4 py-3 font-medium">Images to PDF</td>
                   <td class="px-4 py-3">JPG, PNG, WebP</td>
                   <td class="px-4 py-3">1 PDF</td>
-                  <td class="px-4 py-3 text-muted">Combines ordered images into a single document with EXIF orientation applied.</td>
+                  <td class="px-4 py-3 text-muted">Embeds JPEGs directly (metadata stripped, EXIF orientation applied as PDF rotation) and combines ordered images into a single document.</td>
                 </tr>
               </tbody>
             </table>
@@ -300,10 +300,10 @@
           </h2>
           <ul class="list-disc space-y-2 pl-5 text-base leading-[1.55] text-ink">
             <li>
-              <strong>Canvas pixel-area ceiling (~16.7&nbsp;MP):</strong> Mobile Safari and constrained browsers can produce blank outputs if a canvas exceeds roughly 16.7&nbsp;million pixels. Malaf checks output dimensions first and asks you to resize below the safe ceiling.
+              <strong>Canvas output limits (50&nbsp;MP desktop, 16.7&nbsp;MP mobile):</strong> Large HTML5 Canvases use substantial memory and can fail on phones and tablets. Malaf enforces 50&nbsp;MP on desktop and 16.7&nbsp;MP on touch-primary phones and tablets, while Resize Image and Crop Image use higher source decode limits so oversized photos can still be scaled or cropped down.
             </li>
             <li>
-              <strong>EXIF orientation and stripping:</strong> Portrait phone photos decode upright using EXIF orientation, and Canvas export strips embedded EXIF tags by default.
+              <strong>EXIF orientation and metadata stripping:</strong> Unchanged JPEG exports, Images to PDF, and Markdown to PDF strip GPS, EXIF, XMP, IPTC, comments, and trailing bytes directly without re-encoding pixels (preserving ICC profiles, Adobe APP14, and orientation). Canvas exports also strip metadata while exporting upright.
             </li>
             <li>
               <strong>Large multi-page PDFs:</strong> Very large or scan-heavy PDFs are held in browser memory during editing and may run slowly or hit tab memory limits on low-RAM phones.

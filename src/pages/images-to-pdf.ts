@@ -23,6 +23,7 @@ import {
 } from '../components/pdf-workbench.ts';
 import { mountSiteFooter } from '../components/site-footer.ts';
 import { mountThemeSwitch } from '../components/theme-switch.ts';
+import { isJpegBytes, stripJpegMetadata } from '../operations/image/jpeg-metadata.ts';
 import {
   ALLOWED_IMAGE_EXTS,
   ALLOWED_IMAGE_MIMES,
@@ -142,6 +143,22 @@ function mountImagesToPdfApp(root: HTMLElement): void {
       if (!typeCheck.ok) {
         if (!firstError) firstError = typeCheck.message;
         continue;
+      }
+
+      const rawBytes = new Uint8Array(await file.arrayBuffer());
+      if (token !== loadToken) return;
+
+      if (isJpegBytes(rawBytes)) {
+        const stripped = stripJpegMetadata(rawBytes, { keepOrientationExif: false });
+        if (stripped) {
+          candidates.push({
+            id: `img-${nextId++}`,
+            file,
+            width: stripped.uprightWidth,
+            height: stripped.uprightHeight,
+          });
+          continue;
+        }
       }
 
       let bitmap: ImageBitmap | null = null;

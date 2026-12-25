@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { inflateSync } from 'node:zlib';
 import {
   PDFArray,
   PDFDict,
   PDFDocument,
   PDFName,
   PDFNumber,
+  PDFRawStream,
   PDFRef,
   PDFString,
 } from 'pdf-lib';
@@ -289,4 +291,77 @@ test('convertMarkdownToPdf replaces malformed base64 data URLs with a placeholde
     updateMetadata: false,
   });
   assert.equal(parsed.getPageCount(), result.pageCount);
+});
+
+test('renderPdfBlocksToPdf strips GPS/XMP/trailing metadata from embedded JPEG and rotates EXIF-6 upright', async () => {
+  const baseExif6 = new Uint8Array(
+    fs.readFileSync(path.join(FIXTURES_DIR, 'sample-portrait-exif6.jpg'))
+  );
+  // Inject APP1 XMP, COM, and trailing bytes into sample-portrait-exif6.jpg
+  const xmpBody = Buffer.from('http://ns.adobe.com/xap/1.0/\0GPS-LEAK-XMP');
+  const xmpSeg = Buffer.concat([
+    Buffer.from([0xff, 0xe1, ((xmpBody.length + 2) >>> 8) & 0xff, (xmpBody.length + 2) & 0xff]),
+    xmpBody,
+  ]);
+  const comBody = Buffer.from('GPS-LEAK-COM');
+  const comSeg = Buffer.concat([
+    Buffer.from([0xff, 0xfe, ((comBody.length + 2) >>> 8) & 0xff, (comBody.length + 2) & 0xff]),
+    comBody,
+  ]);
+  const dirtyJpeg = new Uint8Array(
+    Buffer.concat([
+      Buffer.from(baseExif6.subarray(0, 2)),
+      xmpSeg,
+      comSeg,
+      Buffer.from(baseExif6.subarray(2)),
+      Buffer.from('GPS-LEAK-TRAILING'),
+    ])
+  );
+
+  const localImages = new Map([['portrait.jpg', { bytes: dirtyJpeg }]]);
+  const blocks: PdfBlock[] = [
+    { kind: 'image', alt: 'Portrait', src: 'portrait.jpg' },
+  ];
+
+  const result = await renderPdfBlocksToPdf(
+    blocks,
+    {
+      pageSize: 'a4',
+      margins: 'normal',
+      fontScale: 'standard',
+      includePageNumbers: true,
+    },
+    createTestContext(),
+    'Portrait Test',
+    'portrait.md',
+    20,
+    localImages
+  );
+
+  const pdfBytes = Buffer.from(await result.blob.arrayBuffer());
+  assert.equal(pdfBytes.includes(Buffer.from('GPS-LEAK-XMP')), false);
+  assert.equal(pdfBytes.includes(Buffer.from('GPS-LEAK-COM')), false);
+  assert.equal(pdfBytes.includes(Buffer.from('GPS-LEAK-TRAILING')), false);
+  assert.equal(pdfBytes.includes(Buffer.from('Exif\0\0')), false);
+
+  const parsed = await PDFDocument.load(new Uint8Array(pdfBytes), {
+    updateMetadata: false,
+  });
+  assert.equal(parsed.getPageCount(), 1);
+  // Content stream is FlateDecode-compressed; inflate it and verify the -90 deg rotation and raw 120x80 scale.
+  const page = parsed.getPage(0);
+  const resources = page.node.Resources();
+  assert.ok(resources?.get(PDFName.of('XObject')));
+  const contentsObj = page.node.lookup(PDFName.of('Contents'));
+  const streams: PDFRawStream[] =
+    contentsObj instanceof PDFArray
+      ? Array.from({ length: contentsObj.size() }, (_, idx) =>
+          parsed.context.lookup(contentsObj.get(idx), PDFRawStream)
+        )
+      : [parsed.context.lookup(contentsObj, PDFRawStream)];
+  const decodedContent = streams
+    .map((s) => inflateSync(s.contents).toString('latin1'))
+    .join('\n');
+  assert.match(decodedContent, /0\.0000000000000000\d* -1 1 0\.0000000000000000\d* 0 0 cm|0 -1 1 0 0 0 cm/);
+  assert.match(decodedContent, /120 0 0 80 0 0 cm/);
 });

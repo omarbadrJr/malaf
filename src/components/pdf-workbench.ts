@@ -57,6 +57,7 @@ export interface PdfResultCardOptions {
   outputFile: File;
   currentToolId: string;
   enablePdfHandoff: boolean;
+  enableImageHandoff?: boolean;
   onDownload: () => void;
   onEditAgain: () => void;
   onStartOver: () => void;
@@ -127,51 +128,58 @@ export function createPdfResultCard(options: PdfResultCardOptions): DocumentFrag
   actions.append(downloadBtn, editAgainBtn, startOverBtn);
   frag.append(title, summary, sizeReadout, actions);
 
-  if (options.enablePdfHandoff) {
-    const otherPdfTools = TOOLS.filter(
-      (tool) =>
-        tool.category === 'pdf' &&
-        tool.id !== 'images-to-pdf' &&
-        tool.href !== null &&
-        tool.id !== options.currentToolId
-    );
+  const handoffTools = options.enableImageHandoff
+    ? TOOLS.filter(
+        (tool) =>
+          tool.category === 'image' &&
+          tool.href !== null &&
+          tool.id !== options.currentToolId
+      )
+    : options.enablePdfHandoff
+      ? TOOLS.filter(
+          (tool) =>
+            tool.category === 'pdf' &&
+            tool.id !== 'images-to-pdf' &&
+            tool.href !== null &&
+            tool.id !== options.currentToolId
+        )
+      : [];
 
-    if (otherPdfTools.length > 0) {
-      const nextSection = document.createElement('div');
-      nextSection.setAttribute('data-result-handoff-list', '');
-      nextSection.className = 'flex flex-col gap-1.5 border-t border-borderSubtle pt-4';
+  if (handoffTools.length > 0) {
+    const nextSection = document.createElement('div');
+    nextSection.setAttribute('data-result-handoff-list', '');
+    nextSection.className = 'flex flex-col gap-1.5 border-t border-borderSubtle pt-4';
 
-      const nextHeading = document.createElement('h3');
-      nextHeading.className = 'font-display text-sm font-semibold text-ink';
-      nextHeading.textContent = 'Use in another tool';
-      nextSection.appendChild(nextHeading);
+    const nextHeading = document.createElement('h3');
+    nextHeading.className = 'font-display text-sm font-semibold text-ink';
+    nextHeading.textContent = 'Use in another tool';
+    nextSection.appendChild(nextHeading);
 
-      for (const tool of otherPdfTools) {
-        const row = renderToolRow(tool, true);
-        if (row instanceof HTMLAnchorElement && tool.href) {
-          const targetHref = tool.href;
-          row.setAttribute('data-handoff-tool', tool.id);
-          row.addEventListener('click', (event) => {
-            if (
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.altKey ||
-              event.button !== 0
-            ) {
-              return;
-            }
-            event.preventDefault();
-            void stageFileForToolHandoff(options.outputFile).finally(() => {
-              window.location.href = targetHref;
-            });
+    for (const tool of handoffTools) {
+      const row = renderToolRow(tool, true);
+      if (row instanceof HTMLAnchorElement && tool.href) {
+        const targetHref = tool.href;
+        row.setAttribute('data-handoff-tool', tool.id);
+        row.addEventListener('click', (event) => {
+          if (
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.button !== 0
+          ) {
+            return;
+          }
+          event.preventDefault();
+          void stageFileForToolHandoff(options.outputFile).finally(() => {
+            window.location.href = targetHref;
           });
-        }
-        nextSection.appendChild(row);
+        });
       }
-
-      frag.appendChild(nextSection);
+      nextSection.appendChild(row);
     }
+
+    frag.appendChild(nextSection);
   }
 
   return frag;

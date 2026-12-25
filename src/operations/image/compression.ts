@@ -1,4 +1,8 @@
-import { checkCanvasPixelLimit, validateFileType } from '../shared/file-validation.ts';
+import {
+  checkCanvasPixelLimit,
+  probeCanvasCapability,
+  validateFileType,
+} from '../shared/file-validation.ts';
 import type { OperationContext } from '../shared/operation-types.ts';
 import { buildImageOutputFilename, calculateSavingsPercent } from './image-math.ts';
 import {
@@ -58,6 +62,11 @@ export async function compressImage(
     const pixelCheck = checkCanvasPixelLimit(width, height);
     if (!pixelCheck.ok) {
       throw new Error(pixelCheck.message);
+    }
+
+    const probe = probeCanvasCapability(width, height);
+    if (!probe.ok) {
+      throw new Error(probe.message);
     }
 
     canvas.width = width;
