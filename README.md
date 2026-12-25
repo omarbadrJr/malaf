@@ -189,6 +189,8 @@ Cloudflare Pages builds the site with `npm run build` and publishes `dist/`.
 
 ## License
 
-Released under the [MIT License](LICENSE) © Omar Hany Badr.
+**© Omar Hany Badr. All rights reserved.**
+
+Malaf is **source-available, not open source**. The code is published so anyone can view and inspect it — for example, to verify that files really are processed locally in the browser. Viewing it grants no right to use it: no copying, running, hosting, modifying, distributing, or selling the software, in whole or in part, for any purpose, commercial or noncommercial, without the copyright holder's prior written permission. The only permitted uses are viewing the code here (including forking solely to propose a contribution back via pull request) and using the [Malaf website](https://malaf.omarbadr.tech/) itself as an end user. See [LICENSE](LICENSE) for the full terms.
 
 Third-party dependencies, fonts, and bundled assets are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
