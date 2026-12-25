@@ -1,5 +1,3 @@
-https://github.com/user-attachments/assets/e4ba1857-2151-4098-820e-be1f36c3230c
-
 <div align="center">
 
 <img src="public/logo-mark.svg" alt="Malaf logo" width="96" />
@@ -32,7 +30,11 @@ No uploads. No accounts. No watermarks. No backend. Just open a tab and get it d
 
 <br />
 
-<img src="docs/assets/readme/malaf-hero.gif" alt="Malaf in motion — drop a file, it never leaves your browser" width="860" />
+</div>
+
+https://github.com/user-attachments/assets/abce2e5a-bf76-42ef-8610-c19b6ec1cef5
+
+<div align="center">
 
 **[Tools](#-the-toolbox)** · **[Why Malaf](#-why-malaf)** · **[Privacy](#-privacy-by-architecture-not-by-promise)** · **[Tech stack](#-tech-stack)** · **[Docs](#-documentation)** · **[FAQ](#-faq)** · **[License](#-license)**
 
@@ -54,6 +56,10 @@ No uploads. No accounts. No watermarks. No backend. Just open a tab and get it d
 
 > Most online converters ask you to upload your documents to a stranger's server and trust a privacy policy.
 > Malaf removes the server from the equation entirely. **There is nowhere for your file to go.**
+
+<div align="center">
+<img src="docs/assets/readme/malaf-hero.gif" alt="Malaf in motion — drop a file, it never leaves your browser" width="860" />
+</div>
 
 ---
 
