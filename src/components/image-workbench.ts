@@ -1,3 +1,4 @@
+import { IMAGE_QUALITY_POLICY } from '../operations/shared/file-validation.ts';
 import { clearFileHandoff, stageFileForToolHandoff } from '../utils/file-handoff.ts';
 import { openStartOverDialog } from './dialog.ts';
 import {
@@ -113,8 +114,8 @@ export function createSegmentedControl<T extends string>(
       const isSelected = radio.value === currentValue;
       radio.checked = isSelected;
       label.className = isSelected
-        ? 'flex min-h-[32px] cursor-pointer items-center justify-center rounded-[6px] bg-surface px-1 py-1.5 text-center text-sm font-semibold leading-tight text-ink focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-1'
-        : 'flex min-h-[32px] cursor-pointer items-center justify-center rounded-[6px] px-1 py-1.5 text-center text-sm font-medium leading-tight text-muted transition-colors hover:text-ink focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-1';
+        ? 'focus-ring-label flex min-h-[36px] cursor-pointer items-center justify-center rounded-[6px] bg-surface px-1.5 py-1.5 text-center text-sm font-semibold leading-tight text-ink'
+        : 'focus-ring-label flex min-h-[36px] cursor-pointer items-center justify-center rounded-[6px] px-1.5 py-1.5 text-center text-sm font-medium leading-tight text-muted transition-colors hover:text-ink';
     }
   };
 
@@ -155,6 +156,7 @@ export function createSegmentedControl<T extends string>(
 
 export interface QualityControlOptions {
   id: string;
+  label?: string;
   value: number;
   min?: number;
   max?: number;
@@ -168,8 +170,9 @@ export interface QualityControlHandle {
 }
 
 export function createQualityControl(options: QualityControlOptions): QualityControlHandle {
-  const min = options.min ?? 10;
-  const max = options.max ?? 95;
+  const min = options.min ?? IMAGE_QUALITY_POLICY.minQualityPercent;
+  const max = options.max ?? IMAGE_QUALITY_POLICY.maxQualityPercent;
+  const labelText = options.label ?? 'Quality';
   let current = Math.min(max, Math.max(min, Math.round(options.value)));
 
   const group = document.createElement('div');
@@ -181,7 +184,7 @@ export function createQualityControl(options: QualityControlOptions): QualityCon
   const label = document.createElement('label');
   label.htmlFor = options.id;
   label.className = 'text-sm font-medium text-ink';
-  label.textContent = 'Quality';
+  label.textContent = labelText;
 
   const numberWrap = document.createElement('div');
   numberWrap.className = 'flex items-center gap-1';
@@ -192,7 +195,7 @@ export function createQualityControl(options: QualityControlOptions): QualityCon
   numberInput.min = String(min);
   numberInput.max = String(max);
   numberInput.value = String(current);
-  numberInput.setAttribute('aria-label', 'Quality percentage');
+  numberInput.setAttribute('aria-label', `${labelText} percentage`);
   numberInput.className =
     'w-16 rounded-[6px] border border-borderStrong bg-ground px-2 py-1 text-right font-mono text-[0.8125rem] tabular-nums text-ink';
 
@@ -217,6 +220,7 @@ export function createQualityControl(options: QualityControlOptions): QualityCon
   help.className = 'text-sm text-muted';
   help.textContent = options.helpText;
   rangeInput.setAttribute('aria-describedby', help.id);
+  numberInput.setAttribute('aria-describedby', help.id);
 
   rangeInput.addEventListener('input', () => {
     current = Number(rangeInput.value);
@@ -589,6 +593,6 @@ export function createResultCard(options: ResultCardOptions): DocumentFragment {
 export function createPanelActionBar(): HTMLDivElement {
   const actions = document.createElement('div');
   actions.className =
-    'sticky bottom-0 z-10 -mx-5 -mb-5 mt-auto flex flex-col gap-2 rounded-b-[10px] border-t border-borderSubtle bg-surface px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:static lg:mx-0 lg:mb-0 lg:rounded-none lg:border-t-0 lg:bg-transparent lg:px-0 lg:pt-2 lg:pb-0';
+    'sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-col gap-2 rounded-b-[10px] border-t border-borderSubtle bg-surface px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:static lg:mx-0 lg:mb-0 lg:mt-auto lg:rounded-none lg:border-t-0 lg:bg-transparent lg:px-0 lg:pt-2 lg:pb-0';
   return actions;
 }

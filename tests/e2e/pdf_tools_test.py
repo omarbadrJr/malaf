@@ -568,7 +568,124 @@ def verify_reorder_sticky_toolbar_scroll(
     context.close()
 
 
+def build_test_pdfs(tmp_dir: Path) -> dict[str, Path]:
+    script = """
+import fs from 'node:fs';
+import path from 'node:path';
+import { PDFDocument, rgb } from 'pdf-lib';
+
+const outDir = process.argv[1];
+const pngBytes = fs.readFileSync(process.argv[2]);
+
+async function writePdf(name, pages, opts = {}) {
+  const doc = await PDFDocument.create();
+  for (const [w, h] of pages) {
+    const page = doc.addPage([w, h]);
+    if (opts.image) {
+      const img = await doc.embedPng(pngBytes);
+      page.drawImage(img, { x: 40, y: 40, width: w - 80, height: h - 80 });
+    } else {
+      page.drawRectangle({ x: 40, y: 40, width: w - 80, height: h - 80, color: rgb(0.15, 0.35, 0.85) });
+    }
+  }
+  fs.writeFileSync(path.join(outDir, name), await doc.save());
+}
+
+const A4 = [595.28, 841.89];
+const A3 = [841.89, 1190.55];
+await writePdf('vector-a4.pdf', [A4]);
+await writePdf('scanned-a4.pdf', [A4], { image: true });
+await writePdf('single-a3.pdf', [A3]);
+await writePdf('mixed-a4-a3.pdf', [A4, A4, A3]);
+await writePdf('ten-a4.pdf', Array.from({ length: 10 }, () => A4));
+await writePdf('fifty-a4.pdf', Array.from({ length: 50 }, () => A4));
+"""
+    subprocess.run(
+        ["node", "--input-type=module", "-e", script, str(tmp_dir), str(IMG_LANDSCAPE)],
+        check=True,
+    )
+    return {
+        "vector_a4": tmp_dir / "vector-a4.pdf",
+        "scanned_a4": tmp_dir / "scanned-a4.pdf",
+        "a3": tmp_dir / "single-a3.pdf",
+        "mixed": tmp_dir / "mixed-a4-a3.pdf",
+        "ten_a4": tmp_dir / "ten-a4.pdf",
+        "fifty_a4": tmp_dir / "fifty-a4.pdf",
+    }
+
+
+def make_dirty_exif6_jpeg(page: Page, out_path: Path) -> None:
+    raw = page.evaluate(
+        """() => {
+          const c = document.createElement('canvas');
+          c.width = 120;
+          c.height = 80;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#FF0000'; ctx.fillRect(0, 0, 60, 40);    // raw TL = red
+          ctx.fillStyle = '#00FF00'; ctx.fillRect(60, 0, 60, 40);   // raw TR = green
+          ctx.fillStyle = '#0000FF'; ctx.fillRect(0, 40, 60, 40);   // raw BL = blue
+          ctx.fillStyle = '#FFFF00'; ctx.fillRect(60, 40, 60, 40);  // raw BR = yellow
+          const dataUrl = c.toDataURL('image/jpeg', 0.95);
+          const bin = atob(dataUrl.split(',')[1]);
+          return Array.from(bin, (ch) => ch.charCodeAt(0));
+        }"""
+    )
+    base = bytes(raw)
+    assert base[:2] == b"\xff\xd8"
+    # APP1 Exif Orientation=6 + GPS secret payload
+    gps = b"GPS-SECRET-30N-31E"
+    exif_body = (
+        b"Exif\x00\x00II*\x00\x08\x00\x00\x00"
+        b"\x02\x00"
+        b"\x12\x01\x03\x00\x01\x00\x00\x00\x06\x00\x00\x00"
+        b"\x25\x88\x04\x00\x01\x00\x00\x00\x26\x00\x00\x00"
+        b"\x00\x00\x00\x00" + gps
+    )
+    xmp_body = b"http://ns.adobe.com/xap/1.0/\x00XMP-SECRET"
+    com_body = b"COM-SECRET"
+    trailing = b"TRAILING-SECRET"
+
+    def make_seg(marker: int, payload: bytes) -> bytes:
+        length = len(payload) + 2
+        return bytes([0xFF, marker, (length >> 8) & 0xFF, length & 0xFF]) + payload
+
+    out_path.write_bytes(
+        base[:2]
+        + make_seg(0xE1, exif_body)
+        + make_seg(0xE1, xmp_body)
+        + make_seg(0xFE, com_body)
+        + base[2:]
+        + trailing
+    )
+
+
+def read_png_dims(data: bytes) -> tuple[int, int]:
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    return (
+        int.from_bytes(data[16:20], "big"),
+        int.from_bytes(data[20:24], "big"),
+    )
+
+
+def read_jpeg_dims(data: bytes) -> tuple[int, int]:
+    assert data[:2] == b"\xff\xd8"
+    pos = 2
+    while pos + 4 < len(data):
+        if data[pos] != 0xFF:
+            break
+        marker = data[pos + 1]
+        pos += 2
+        if marker in (0xC0, 0xC1, 0xC2):
+            h = int.from_bytes(data[pos + 3 : pos + 5], "big")
+            w = int.from_bytes(data[pos + 5 : pos + 7], "big")
+            return (w, h)
+        seg_len = int.from_bytes(data[pos : pos + 2], "big")
+        pos += seg_len
+    raise AssertionError("No SOF marker found in JPEG")
+
+
 def verify_pdf_to_images(browser: Browser, errors: list[str], tmp_dir: Path) -> None:
+    pdfs = build_test_pdfs(tmp_dir)
     context = browser.new_context(
         viewport={"width": 1280, "height": 800}, accept_downloads=True
     )
@@ -589,6 +706,22 @@ def verify_pdf_to_images(browser: Browser, errors: list[str], tmp_dir: Path) -> 
     assert_no_3d_stage(page)
     preview_img = page.locator("[data-pdf-to-images-preview-img]")
     expect(preview_img).to_be_visible()
+
+    # Presets, labels, default PNG + Balanced, format help, Image quality 95%
+    for preset_id, label in (
+        ("fast", "Fast & small"),
+        ("balanced", "Balanced"),
+        ("high", "High"),
+        ("ultra", "Ultra"),
+    ):
+        el = page.locator(f'[data-pdf-preset="{preset_id}"]')
+        expect(el).to_be_visible()
+        expect(el).to_have_text(label)
+        assert "dpi" not in el.inner_text().lower()
+    expect(page.locator('[data-pdf-preset="balanced"] input')).to_be_checked()
+    expect(page.locator("[data-pdf-to-images-format-help]")).to_have_text(
+        "Best for text and documents"
+    )
 
     # Verify non-white rendered ink pixels on page 1 preview
     non_white = preview_img.evaluate(
@@ -623,9 +756,12 @@ def verify_pdf_to_images(browser: Browser, errors: list[str], tmp_dir: Path) -> 
         for name in names:
             assert zf.read(name)[:8] == b"\x89PNG\r\n\x1a\n"
 
-    # Single-page JPEG export
+    # Single-page JPEG export with Image quality defaulting to 95%
     page.locator("[data-result-edit-again]").click()
     page.locator('[data-segment-value="image/jpeg"]').click()
+    expect(page.locator("[data-pdf-to-images-format-help]")).to_have_text("Smaller file")
+    expect(page.locator('label[for="pdf-images-quality"]')).to_have_text("Image quality")
+    expect(page.locator('[aria-label="Image quality percentage"]')).to_have_value("95")
     page.locator('[data-segment-value="range"]').click()
     page.locator("[data-pdf-to-images-range]").fill("1")
     page.locator("[data-pdf-to-images-submit]").click()
@@ -639,7 +775,134 @@ def verify_pdf_to_images(browser: Browser, errors: list[str], tmp_dir: Path) -> 
     jpg_dl.save_as(str(jpg_path))
     assert jpg_path.read_bytes()[:2] == b"\xff\xd8"
 
+    # Exact A4 vector output dimensions (PNG & JPEG 95% match Balanced 2480 x 3508)
+    page.locator("[data-pdf-to-images-change-file]").click() if page.locator("[data-pdf-to-images-change-file]").count() else page.goto(f"{BASE_URL}/pdf-to-images", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(pdfs["vector_a4"]))
+    expect(page.locator("[data-pdf-to-images-output-dims]")).to_have_text("2480 × 3508 px")
+    page.locator('[data-pdf-preset="ultra"]').click()
+    expect(page.locator("[data-pdf-to-images-output-dims]")).to_have_text("4961 × 7016 px")
+    page.locator('[data-pdf-preset="balanced"]').click()
+    page.locator("[data-pdf-to-images-submit]").click()
+    expect(page.locator("[data-pdf-to-images-result]")).to_be_visible()
+    with page.expect_download() as a4_png_dl:
+        page.locator("[data-result-download]").click()
+    a4_png_path = tmp_dir / "a4-balanced.png"
+    a4_png_dl.value.save_as(str(a4_png_path))
+    assert read_png_dims(a4_png_path.read_bytes()) == (2480, 3508)
+
+    page.locator("[data-result-edit-again]").click()
+    page.locator('[data-segment-value="image/jpeg"]').click()
+    page.locator("[data-pdf-to-images-submit]").click()
+    expect(page.locator("[data-pdf-to-images-result]")).to_be_visible()
+    with page.expect_download() as a4_jpg_dl:
+        page.locator("[data-result-download]").click()
+    a4_jpg_path = tmp_dir / "a4-balanced.jpg"
+    a4_jpg_dl.value.save_as(str(a4_jpg_path))
+    assert read_jpeg_dims(a4_jpg_path.read_bytes()) == (2480, 3508)
+
+    # Scanned/image PDF matches preset dims
+    page.goto(f"{BASE_URL}/pdf-to-images", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(pdfs["scanned_a4"]))
+    expect(page.locator("[data-pdf-to-images-output-dims]")).to_have_text("2480 × 3508 px")
+    page.locator("[data-pdf-to-images-submit]").click()
+    expect(page.locator("[data-pdf-to-images-result]")).to_be_visible()
+
+    # Mixed A4+A3 PDF shows range + disables Ultra naming Page 3
+    page.goto(f"{BASE_URL}/pdf-to-images", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(pdfs["mixed"]))
+    expect(page.locator("[data-pdf-to-images-output-dims]")).to_have_text(
+        "2480 × 3508 px to 3508 × 4961 px (3 pages)"
+    )
+    expect(page.locator('[data-pdf-preset="ultra"] input')).to_be_disabled()
+    expect(page.locator("[data-pdf-to-images-preset-reasons]")).to_contain_text(
+        "Page 3 is too large for Ultra on this device. Use High."
+    )
+
+    # 10-page A4 exports exact 10 images at Fast & small (1654 x 2339)
+    page.goto(f"{BASE_URL}/pdf-to-images", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(pdfs["ten_a4"]))
+    page.locator('[data-pdf-preset="fast"]').click()
+    expect(page.locator("[data-pdf-to-images-output-dims]")).to_have_text("1654 × 2339 px")
+    page.locator("[data-pdf-to-images-submit]").click()
+    expect(page.locator("[data-pdf-to-images-result]")).to_be_visible()
+    expect(page.locator("[data-result-summary]")).to_have_text("10 PNG images in ZIP")
+    with page.expect_download() as ten_dl:
+        page.locator("[data-result-download]").click()
+    ten_zip = tmp_dir / "ten.zip"
+    ten_dl.value.save_as(str(ten_zip))
+    with zipfile.ZipFile(ten_zip, "r") as zf:
+        assert len(zf.namelist()) == 10
+        assert read_png_dims(zf.read(zf.namelist()[0])) == (1654, 2339)
+
+    # 50-page A4 triggers >200 MP total-size warning with working quick switches
+    page.goto(f"{BASE_URL}/pdf-to-images", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(pdfs["fifty_a4"]))
+    batch_warn = page.locator("[data-pdf-to-images-batch-warning]")
+    expect(batch_warn).to_contain_text("50 pages")
+    expect(page.locator("[data-pdf-to-images-submit]")).to_be_enabled()
+    batch_warn.locator("[data-pdf-to-images-use-fast]").click()
+    expect(page.locator('[data-pdf-preset="fast"] input')).to_be_checked()
+    page.locator('[data-pdf-preset="balanced"]').click()
+    batch_warn.locator("[data-pdf-to-images-split-batch]").click()
+    expect(page.locator('[data-segment-value="range"] input')).to_be_checked()
+    assert page.locator("[data-pdf-to-images-range]").input_value().startswith("1-")
+
+    # Simulated runtime failure on page 2 yields recovery UI and no partial ZIP/result
+    page.goto(f"{BASE_URL}/pdf-to-images", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(PDF_ACADEMIC))
+    expect(page.locator("[data-pdf-to-images-preview-img]")).to_be_visible()
+    expect(page.locator("[data-pdf-to-images-submit]")).to_be_visible()
+    page.evaluate(
+        """() => {
+          const orig = HTMLCanvasElement.prototype.toBlob;
+          let calls = 0;
+          HTMLCanvasElement.prototype.toBlob = function (cb, type, quality) {
+            calls += 1;
+            if (calls === 2) {
+              cb(null);
+              return;
+            }
+            return orig.call(this, cb, type, quality);
+          };
+        }"""
+    )
+    page.locator("[data-pdf-to-images-submit]").click()
+    expect(page.locator("[data-pdf-to-images-recovery]")).to_be_visible()
+    expect(page.locator("[data-pdf-to-images-error]")).to_contain_text("page 2")
+    assert page.locator("[data-pdf-to-images-result]").count() == 0
+
     context.close()
+
+    # Touch-primary mobile preflight checks (pointer: coarse -> 16.7 MP tier)
+    mobile_ctx = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        has_touch=True,
+        is_mobile=True,
+    )
+    m_page = mobile_ctx.new_page()
+    attach_guards(m_page, errors)
+
+    m_page.goto(f"{BASE_URL}/pdf-to-images", wait_until="networkidle")
+    m_page.locator("[data-tool-file-input]").set_input_files(str(pdfs["vector_a4"]))
+    expect(m_page.locator('[data-pdf-preset="ultra"] input')).to_be_disabled()
+    expect(m_page.locator("[data-pdf-to-images-preset-reasons]")).to_contain_text(
+        "Use High."
+    )
+    assert_no_horizontal_overflow(m_page, "/pdf-to-images mobile A4")
+
+    # A3 on mobile: Balanced stays selected (never silent), Export disabled, one-tap fallback works
+    m_page.goto(f"{BASE_URL}/pdf-to-images", wait_until="networkidle")
+    m_page.locator("[data-tool-file-input]").set_input_files(str(pdfs["a3"]))
+    expect(m_page.locator('[data-pdf-preset="balanced"] input')).to_be_checked()
+    expect(m_page.locator('[data-pdf-preset="balanced"] input')).to_be_disabled()
+    expect(m_page.locator("[data-pdf-to-images-submit]")).to_be_disabled()
+    expect(m_page.locator("[data-pdf-to-images-unavailable-alert]")).to_contain_text(
+        "Use Fast & small."
+    )
+    m_page.locator("[data-pdf-to-images-use-fallback]").click()
+    expect(m_page.locator('[data-pdf-preset="fast"] input')).to_be_checked()
+    expect(m_page.locator("[data-pdf-to-images-submit]")).to_be_enabled()
+    mobile_ctx.close()
 
 
 def assert_valid_file_thumbnails(page: Page, expected_count: int) -> None:
@@ -806,6 +1069,51 @@ def verify_images_to_pdf(browser: Browser, errors: list[str], tmp_dir: Path) -> 
     expect(page.locator("[data-start-over-new-file]")).to_have_text("Combine new files")
     page.locator("[data-start-over-home]").click()
     page.wait_for_url(f"{BASE_URL}/")
+
+    # Direct JPEG passthrough with EXIF-6 + GPS stripped and upright PDF rotation
+    dirty_jpg = tmp_dir / "dirty-exif6.jpg"
+    make_dirty_exif6_jpeg(page, dirty_jpg)
+    page.goto(f"{BASE_URL}/images-to-pdf", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files([str(dirty_jpg)])
+    expect(page.locator("[data-file-row]").nth(0)).to_contain_text("80 × 120")
+    page.locator("[data-images-to-pdf-submit]").click()
+    expect(page.locator("[data-images-to-pdf-result]")).to_be_visible()
+    with page.expect_download() as clean_pdf_dl:
+        page.locator("[data-result-download]").click()
+    clean_pdf_path = tmp_dir / "dirty-exif6.pdf"
+    clean_pdf_dl.value.save_as(str(clean_pdf_path))
+    pdf_bytes = clean_pdf_path.read_bytes()
+    for secret in (b"GPS-SECRET", b"XMP-SECRET", b"COM-SECRET", b"TRAILING-SECRET", b"Exif\x00\x00"):
+        assert secret not in pdf_bytes, f"Leaked {secret!r} into Images to PDF output"
+
+    # Load generated PDF into PDF to Images preview to verify upright quadrant placement
+    page.goto(f"{BASE_URL}/pdf-to-images", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(clean_pdf_path))
+    preview_img = page.locator("[data-pdf-to-images-preview-img]")
+    expect(preview_img).to_be_visible()
+    corners = preview_img.evaluate(
+        """(img) => {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth;
+          c.height = img.naturalHeight;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const pick = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data).slice(0, 3);
+          const w = c.width, h = c.height;
+          return {
+            w, h,
+            tl: pick(Math.floor(w * 0.2), Math.floor(h * 0.2)),
+            tr: pick(Math.floor(w * 0.8), Math.floor(h * 0.2)),
+            bl: pick(Math.floor(w * 0.2), Math.floor(h * 0.8)),
+            br: pick(Math.floor(w * 0.8), Math.floor(h * 0.8)),
+          };
+        }"""
+    )
+    assert corners["h"] > corners["w"], f"Expected portrait upright preview, got {corners}"
+    assert corners["tl"][2] > 180 and corners["tl"][0] < 80, f"Expected blue TL: {corners}"
+    assert corners["tr"][0] > 180 and corners["tr"][1] < 80, f"Expected red TR: {corners}"
+    assert corners["bl"][0] > 180 and corners["bl"][1] > 180 and corners["bl"][2] < 80, f"Expected yellow BL: {corners}"
+    assert corners["br"][1] > 180 and corners["br"][0] < 80, f"Expected green BR: {corners}"
 
     context.close()
 

@@ -309,11 +309,16 @@ def verify_resize_image(browser: Browser, errors: list[str], tmp_dir: Path) -> N
     assert 1.45 <= (img_box_150["width"] / orig_box_150["width"]) <= 1.55
     assert 1.45 <= (img_box_150["height"] / orig_box_150["height"]) <= 1.55
 
-    # Pixel ceiling > 16.7 MP triggers blocking alert and disables submit
+    # Pixel ceiling > 50 MP on desktop triggers blocking alert and disables submit
     page.locator('[data-segment-value="pixels"]').click()
     w_input.fill("5000")
     w_input.press("Tab")
     h_input.fill("5000")
+    h_input.press("Tab")
+    expect(page.locator("[data-resize-submit]")).to_be_enabled()
+    w_input.fill("8000")
+    w_input.press("Tab")
+    h_input.fill("8000")
     h_input.press("Tab")
     expect(page.locator('[data-inline-alert="error"]')).to_be_visible()
     expect(page.locator("[data-resize-submit]")).to_be_disabled()
@@ -365,7 +370,7 @@ def verify_convert_image(browser: Browser, errors: list[str], tmp_dir: Path) -> 
 
     page.locator('[data-segment-value="image/png"]').click()
     expect(bg_hex).to_be_hidden()
-    expect(page.locator('[data-inline-alert="info"]')).to_be_visible()
+    expect(page.locator('[data-inline-alert="info"]:not([data-convert-passthrough-note])')).to_be_visible()
 
     page.locator('[data-segment-value="image/webp"]').click()
     expect(bg_hex).to_be_hidden()
@@ -428,7 +433,125 @@ def verify_convert_image(browser: Browser, errors: list[str], tmp_dir: Path) -> 
     page.locator('[data-segment-value="image/jpeg"]').click()
     expect(page.locator('[aria-label="Background hex color"]')).to_be_hidden()
 
+    # JPEG -> JPEG passthrough keeps original scan bytes, strips GPS/XMP/COM/trailing, stays upright
+    dirty_jpg = tmp_dir / "dirty-exif6.jpg"
+    raw = page.evaluate(
+        """() => {
+          const c = document.createElement('canvas');
+          c.width = 120; c.height = 80;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#FF0000'; ctx.fillRect(0, 0, 60, 40);
+          ctx.fillStyle = '#00FF00'; ctx.fillRect(60, 0, 60, 40);
+          ctx.fillStyle = '#0000FF'; ctx.fillRect(0, 40, 60, 40);
+          ctx.fillStyle = '#FFFF00'; ctx.fillRect(60, 40, 60, 40);
+          const bin = atob(c.toDataURL('image/jpeg', 0.95).split(',')[1]);
+          return Array.from(bin, (ch) => ch.charCodeAt(0));
+        }"""
+    )
+    base = bytes(raw)
+    def mk_seg(marker: int, payload: bytes) -> bytes:
+        n = len(payload) + 2
+        return bytes([0xFF, marker, (n >> 8) & 0xFF, n & 0xFF]) + payload
+    exif_gps = (
+        b"Exif\x00\x00II*\x00\x08\x00\x00\x00\x02\x00"
+        b"\x12\x01\x03\x00\x01\x00\x00\x00\x06\x00\x00\x00"
+        b"\x25\x88\x04\x00\x01\x00\x00\x00\x26\x00\x00\x00"
+        b"\x00\x00\x00\x00GPS-SECRET-30N"
+    )
+    dirty_jpg.write_bytes(
+        base[:2]
+        + mk_seg(0xE1, exif_gps)
+        + mk_seg(0xE1, b"http://ns.adobe.com/xap/1.0/\x00XMP-SECRET")
+        + mk_seg(0xFE, b"COM-SECRET")
+        + base[2:]
+        + b"TRAILING-SECRET"
+    )
+    sos_idx = base.index(b"\xff\xda")
+    expected_scan = base[sos_idx:-2]
+
+    page.goto(f"{BASE_URL}/convert-image", wait_until="networkidle")
+    page.locator('[data-tool-file-input]').set_input_files(str(dirty_jpg))
+    page.locator('[data-segment-value="image/jpeg"]').click()
+    expect(page.locator("[data-convert-passthrough-note]")).to_be_visible()
+    expect(page.locator('[aria-label="Quality percentage"]')).to_have_value("95")
+    page.locator("[data-convert-submit]").click()
+    expect(page.locator("[data-convert-result]")).to_be_visible()
+    with page.expect_download() as passthrough_dl:
+        page.locator("[data-result-download]").click()
+    out_jpg = tmp_dir / "passthrough.jpg"
+    passthrough_dl.value.save_as(str(out_jpg))
+    out_bytes = out_jpg.read_bytes()
+    assert expected_scan in out_bytes, "Expected exact JPEG entropy scan bytes preserved"
+    for secret in (b"GPS-SECRET", b"XMP-SECRET", b"COM-SECRET", b"TRAILING-SECRET"):
+        assert secret not in out_bytes, f"Leaked {secret!r}"
+    upright_dims = page.locator("[data-convert-preview-img]").evaluate(
+        "img => ({ w: img.naturalWidth, h: img.naturalHeight })"
+    )
+    assert upright_dims == {"w": 80, "h": 120}, f"Expected upright 80x120, got {upright_dims}"
+
     context.close()
+
+
+def verify_mobile_oversized_resize_and_crop(
+    browser: Browser, errors: list[str], tmp_dir: Path
+) -> None:
+    import struct
+    import zlib
+
+    # Create a tiny valid 5000x4000 (20 MP) solid RGB PNG so it exceeds mobile 16.7 MP output limit
+    w, h = 5000, 4000
+    raw_row = b"\x00" + (b"\x40\x80\xc0" * w)
+    compressor = zlib.compressobj(level=1)
+    idat = b"".join(compressor.compress(raw_row) for _ in range(h)) + compressor.flush()
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    large_png = tmp_dir / "large-20mp.png"
+    large_png.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", idat)
+        + chunk(b"IEND", b"")
+    )
+
+    m_ctx = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        has_touch=True,
+        is_mobile=True,
+        accept_downloads=True,
+    )
+    page = m_ctx.new_page()
+    attach_guards(page, errors)
+
+    # Resize Image: 20 MP source opens cleanly on mobile, blocked until resized below 16.7 MP
+    page.goto(f"{BASE_URL}/resize-image", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(large_png))
+    expect(page.locator("[data-resize-dims-readout]")).to_have_text("5000 × 4000 → 5000 × 4000")
+    expect(page.locator('[data-resize-feedback] [data-inline-alert="error"]')).to_contain_text("16.7 MP")
+    expect(page.locator("[data-resize-submit]")).to_be_disabled()
+    page.locator('[data-segment-value="percent"]').click()
+    page.locator('[data-resize-preset="50"]').click()
+    expect(page.locator("[data-resize-dims-readout]")).to_have_text("5000 × 4000 → 2500 × 2000")
+    expect(page.locator("[data-resize-submit]")).to_be_enabled()
+    page.locator("[data-resize-submit]").click()
+    expect(page.locator("[data-resize-result]")).to_be_visible()
+    expect(page.locator("[data-result-dimensions]")).to_contain_text("2500 × 2000")
+
+    # Crop Image: 20 MP source opens cleanly on mobile, blocked until cropped below 16.7 MP
+    page.goto(f"{BASE_URL}/crop-image", wait_until="networkidle")
+    page.locator("[data-tool-file-input]").set_input_files(str(large_png))
+    expect(page.locator("[data-crop-dims-readout]")).to_have_text("5000 × 4000")
+    expect(page.locator('[data-crop-feedback] [data-inline-alert="error"]')).to_contain_text("16.7 MP")
+    expect(page.locator("[data-crop-submit]")).to_be_disabled()
+    page.locator('[data-crop-input="width"]').fill("2000")
+    page.locator('[data-crop-input="width"]').press("Tab")
+    page.locator('[data-crop-input="height"]').fill("2000")
+    page.locator('[data-crop-input="height"]').press("Tab")
+    expect(page.locator("[data-crop-submit]")).to_be_enabled()
+    page.locator("[data-crop-submit]").click()
+    expect(page.locator("[data-crop-result]")).to_be_visible()
+    expect(page.locator("[data-result-dimensions]")).to_contain_text("2000 × 2000")
+
+    m_ctx.close()
 
 
 def verify_compress_image(browser: Browser, errors: list[str]) -> None:
@@ -619,6 +742,7 @@ def main() -> None:
                 verify_crop_image(browser, errors, tmp_dir)
                 verify_resize_image(browser, errors, tmp_dir)
                 verify_convert_image(browser, errors, tmp_dir)
+                verify_mobile_oversized_resize_and_crop(browser, errors, tmp_dir)
                 verify_compress_image(browser, errors)
                 verify_responsive_theme_and_reduced_motion(browser, errors)
             finally:

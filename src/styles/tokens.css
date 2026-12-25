@@ -145,6 +145,31 @@
   box-sizing: border-box;
 }
 
+/* Zero-specificity form control baseline so UnoCSS border/font utilities always win */
+:where(button, input, select, textarea) {
+  font-family: inherit;
+}
+
+:where(button) {
+  border: 0 solid var(--border-subtle);
+}
+
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
+  border: 0 solid var(--border-strong);
+}
+
+.focus-ring-label:has(:focus-visible) {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+@supports not selector(:has(*)) {
+  .focus-ring-label:focus-within {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+}
+
 [hidden] {
   display: none !important;
 }

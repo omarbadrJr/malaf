@@ -72,7 +72,7 @@
                 "name": "What happens to transparency when I convert PNG or WebP to JPEG?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "JPEG does not support alpha transparency, so transparent pixels would otherwise turn black. Convert Image detects transparency and lets you pick a background fill color (defaulting to #FFFFFF) before encoding."
+                  "text": "JPEG does not support transparent backgrounds, so transparent pixels would otherwise turn black. Convert Image detects transparency and lets you pick a background fill color (defaulting to white (#FFFFFF)) before encoding."
                 }
               },
               {
@@ -80,7 +80,7 @@
                 "name": "Why can converting a JPEG photo to PNG make the file larger?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "PNG uses lossless encoding and stores full pixel data without lossy compression, whereas JPEG discards photographic detail to stay compact. Use WebP or JPEG for smaller photo sizes."
+                  "text": "PNG uses lossless encoding and stores full pixel data without discarding detail, whereas JPEG reduces photo detail to stay compact. Use WebP or JPEG for smaller photo sizes."
                 }
               }
             ]
@@ -152,31 +152,31 @@
           Switch between JPEG, PNG, and WebP locally in your browser with verified output format and transparency background control.
         </p>
         <p class="mt-1.5 text-sm text-muted">
-          Works with JPG, PNG, and WebP. Very large photos (over about 16.7 MP) may not open on iPhone.
+          Works with JPG, PNG, and WebP. Re-encoding limits are 50 MP on desktop and 16.7 MP on phones and tablets; JPEG to JPEG at 95% or higher keeps original pixels without re-encoding.
         </p>
       </div>
 
       <div data-convert-app></div>
 
       <section class="mt-14 border-t border-borderSubtle pt-10" aria-labelledby="tool-faq-heading">
-        <div class="max-w-[68ch] space-y-4">
+        <div class="max-w-[58ch] space-y-4">
           <h2 id="tool-faq-heading" class="font-display text-[1.375rem] font-semibold leading-[1.25] tracking-[-0.015em] text-ink">
             About Convert Image
           </h2>
           <div class="rounded-[10px] border border-borderSubtle bg-surface p-4">
-            <h3 class="font-display text-base font-semibold text-ink">
+            <h3 class="font-display text-base font-semibold text-balance text-ink">
               What happens to transparency when I convert PNG or WebP to JPEG?
             </h3>
-            <p class="mt-1.5 text-sm leading-[1.55] text-muted">
-              JPEG does not support alpha transparency, so transparent pixels would otherwise turn black. Convert Image detects transparency and lets you pick a background fill color (defaulting to #FFFFFF) before encoding.
+            <p class="mt-1.5 text-sm leading-[1.55] text-pretty text-muted">
+              JPEG does not support transparent backgrounds, so transparent pixels would otherwise turn black. Convert Image detects transparency and lets you pick a background fill color (defaulting to white (#FFFFFF)) before encoding.
             </p>
           </div>
           <div class="rounded-[10px] border border-borderSubtle bg-surface p-4">
-            <h3 class="font-display text-base font-semibold text-ink">
+            <h3 class="font-display text-base font-semibold text-balance text-ink">
               Why can converting a JPEG photo to PNG make the file larger?
             </h3>
-            <p class="mt-1.5 text-sm leading-[1.55] text-muted">
-              PNG uses lossless encoding and stores full pixel data without lossy compression, whereas JPEG discards photographic detail to stay compact. Use WebP or JPEG for smaller photo sizes.
+            <p class="mt-1.5 text-sm leading-[1.55] text-pretty text-muted">
+              PNG uses lossless encoding and stores full pixel data without discarding detail, whereas JPEG reduces photo detail to stay compact. Use WebP or JPEG for smaller photo sizes.
             </p>
           </div>
         </div>

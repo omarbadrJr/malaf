@@ -1,4 +1,16 @@
 import {
+  stripJpegMetadata,
+  type StrippedJpegResult,
+} from '../image/jpeg-metadata.ts';
+import {
+  checkCanvasPixelLimit,
+  formatMegapixels,
+  getDeviceCanvasPixelLimit,
+  probeCanvasCapability,
+  type DeviceCanvasTier,
+  type FileValidationResult,
+} from '../shared/file-validation.ts';
+import {
   isSafeExportImageUrl,
   parseDataImageUrl,
 } from './markdown-utils.ts';
@@ -13,8 +25,12 @@ export type PdfImageResolution =
   | { kind: 'local-missing' }
   | { kind: 'unsupported' };
 
-const MAX_RASTER_EDGE = 2200;
-const MAX_RASTER_PIXELS = 6_000_000;
+export class MarkdownImageLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MarkdownImageLimitError';
+  }
+}
 
 export function detectImageMime(
   bytes: Uint8Array
@@ -66,6 +82,86 @@ export function detectImageMime(
     }
   }
   return null;
+}
+
+export function readWebpOrGifDimensions(
+  bytes: Uint8Array,
+  mime: SupportedTranscodeMime
+): { width: number; height: number } | null {
+  if (mime === 'image/gif') {
+    if (bytes.length < 10) return null;
+    const width = (bytes[6] ?? 0) | ((bytes[7] ?? 0) << 8);
+    const height = (bytes[8] ?? 0) | ((bytes[9] ?? 0) << 8);
+    if (width <= 0 || height <= 0) return null;
+    return { width, height };
+  }
+
+  // WebP container: RIFF (4) + fileSize (4) + WEBP (4) + chunk FourCC (4) + chunkSize (4)
+  if (bytes.length < 30) return null;
+  const chunkType = String.fromCharCode(
+    bytes[12] ?? 0,
+    bytes[13] ?? 0,
+    bytes[14] ?? 0,
+    bytes[15] ?? 0
+  );
+
+  if (chunkType === 'VP8X') {
+    const widthMinus1 =
+      (bytes[24] ?? 0) | ((bytes[25] ?? 0) << 8) | ((bytes[26] ?? 0) << 16);
+    const heightMinus1 =
+      (bytes[27] ?? 0) | ((bytes[28] ?? 0) << 8) | ((bytes[29] ?? 0) << 16);
+    const width = widthMinus1 + 1;
+    const height = heightMinus1 + 1;
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+
+  if (chunkType === 'VP8L') {
+    if (bytes[20] !== 0x2f) return null;
+    const bits =
+      (bytes[21] ?? 0) |
+      ((bytes[22] ?? 0) << 8) |
+      ((bytes[23] ?? 0) << 16) |
+      ((bytes[24] ?? 0) << 24);
+    const width = (bits & 0x3fff) + 1;
+    const height = ((bits >>> 14) & 0x3fff) + 1;
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+
+  if (chunkType === 'VP8 ') {
+    if (bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) {
+      return null;
+    }
+    const width = ((bytes[26] ?? 0) | ((bytes[27] ?? 0) << 8)) & 0x3fff;
+    const height = ((bytes[28] ?? 0) | ((bytes[29] ?? 0) << 8)) & 0x3fff;
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+
+  return null;
+}
+
+export function checkMarkdownTranscodeImageLimit(
+  bytes: Uint8Array,
+  mime: SupportedTranscodeMime,
+  name: string,
+  tier?: DeviceCanvasTier
+): FileValidationResult {
+  const dims = readWebpOrGifDimensions(bytes, mime);
+  if (!dims) return { ok: true };
+
+  const limit = getDeviceCanvasPixelLimit(tier);
+  const check = checkCanvasPixelLimit(dims.width, dims.height, { maxPixels: limit });
+  if (check.ok) return { ok: true };
+
+  const mp = ((dims.width * dims.height) / 1_000_000).toFixed(1);
+  const limitMp = formatMegapixels(limit);
+  return {
+    ok: false,
+    message: `${name} is ${dims.width} × ${dims.height} (about ${mp} MP), which exceeds the ${limitMp} MP limit on this device. Resize it below ${limitMp} MP or use JPEG or PNG.`,
+  };
+}
+
+export function prepareMarkdownJpegForPdf(bytes: Uint8Array): StrippedJpegResult | null {
+  return stripJpegMetadata(bytes, { keepOrientationExif: false });
 }
 
 export function normalizeImageLookupKey(raw: string): string {
@@ -166,8 +262,15 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 export async function transcodeImageBytesToPng(
   bytes: Uint8Array,
   mime: SupportedTranscodeMime,
-  backgroundColor: string
+  backgroundColor: string,
+  options?: { name?: string; tier?: DeviceCanvasTier }
 ): Promise<Uint8Array | null> {
+  const imageName = options?.name ?? 'This image';
+  const preCheck = checkMarkdownTranscodeImageLimit(bytes, mime, imageName, options?.tier);
+  if (!preCheck.ok) {
+    throw new MarkdownImageLimitError(preCheck.message);
+  }
+
   if (
     typeof document === 'undefined' ||
     typeof Image === 'undefined' ||
@@ -186,29 +289,39 @@ export async function transcodeImageBytesToPng(
     const naturalH = img.naturalHeight || img.height;
     if (naturalW <= 0 || naturalH <= 0) return null;
 
-    const scale = Math.min(
-      1,
-      MAX_RASTER_EDGE / Math.max(naturalW, naturalH),
-      Math.sqrt(MAX_RASTER_PIXELS / (naturalW * naturalH))
-    );
-    const targetW = Math.max(1, Math.round(naturalW * scale));
-    const targetH = Math.max(1, Math.round(naturalH * scale));
+    const limit = getDeviceCanvasPixelLimit(options?.tier);
+    const pixelCheck = checkCanvasPixelLimit(naturalW, naturalH, { maxPixels: limit });
+    if (!pixelCheck.ok) {
+      const mp = ((naturalW * naturalH) / 1_000_000).toFixed(1);
+      const limitMp = formatMegapixels(limit);
+      throw new MarkdownImageLimitError(
+        `${imageName} is ${naturalW} × ${naturalH} (about ${mp} MP), which exceeds the ${limitMp} MP limit on this device. Resize it below ${limitMp} MP or use JPEG or PNG.`
+      );
+    }
+
+    const probe = probeCanvasCapability(naturalW, naturalH);
+    if (!probe.ok) {
+      throw new MarkdownImageLimitError(probe.message);
+    }
 
     canvas = document.createElement('canvas');
-    canvas.width = targetW;
-    canvas.height = targetH;
+    canvas.width = naturalW;
+    canvas.height = naturalH;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     ctx.fillStyle = backgroundColor;
-    ctx.fillRect(0, 0, targetW, targetH);
-    ctx.drawImage(img, 0, 0, targetW, targetH);
+    ctx.fillRect(0, 0, naturalW, naturalH);
+    ctx.drawImage(img, 0, 0, naturalW, naturalH);
 
     const pngBlob = await new Promise<Blob | null>((resolve) => {
       canvas?.toBlob((result) => resolve(result), 'image/png');
     });
     if (!pngBlob) return null;
     return await readBlobAsBytes(pngBlob);
-  } catch {
+  } catch (error: unknown) {
+    if (error instanceof MarkdownImageLimitError) {
+      throw error;
+    }
     return null;
   } finally {
     URL.revokeObjectURL(url);
