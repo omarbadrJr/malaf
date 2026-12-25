@@ -229,3 +229,35 @@ test('index.html pre-renders all 14 tool links statically for non-JS search and 
     );
   }
 });
+
+test('brand icons and manifest assets are valid binaries and clean SVGs', () => {
+  const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const icoMagic = Buffer.from([0x00, 0x00, 0x01, 0x00]);
+
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(PUBLIC_DIR, 'site.webmanifest'), 'utf8')
+  ) as { icons: Array<{ src: string }> };
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'Empty manifest icons');
+
+  const pngFiles = [
+    'favicon-32x32.png',
+    'apple-touch-icon.png',
+    'og-image.png',
+    ...manifest.icons.map((icon) => icon.src.replace(/^\//, '')),
+  ];
+  for (const rel of pngFiles) {
+    const buf = fs.readFileSync(path.join(PUBLIC_DIR, rel));
+    assert.ok(buf.subarray(0, 8).equals(pngMagic), `${rel}: invalid PNG signature`);
+  }
+
+  const icoBuf = fs.readFileSync(path.join(PUBLIC_DIR, 'favicon.ico'));
+  assert.ok(icoBuf.subarray(0, 4).equals(icoMagic), 'favicon.ico: invalid ICO signature');
+
+  for (const rel of ['favicon.svg', 'logo-mark.svg']) {
+    const svg = fs.readFileSync(path.join(PUBLIC_DIR, rel), 'utf8').trim();
+    assert.ok(svg.startsWith('<svg'), `${rel}: does not start with <svg`);
+    const titles = Array.from(svg.matchAll(/<title>([\s\S]*?)<\/title>/g)).map((m) => m[1] ?? '');
+    assert.equal(titles.length, 1, `${rel}: expected exactly 1 <title>, got ${titles.length}`);
+    assert.ok(!titles[0]?.includes('.svg'), `${rel}: <title> leaks filename: ${titles[0]}`);
+  }
+});
