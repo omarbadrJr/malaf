@@ -40,5 +40,5 @@
 ## Optional
 
 - [Full Product & Tool Reference (llms-full.txt)](https://malaf.omarbadr.tech/llms-full.txt): Detailed per-tool capabilities, technical constraints, and factual Q&A reference.
-- [Source Repository](https://github.com/omarbadrJr/malaf): Source-available repository (all rights reserved; code published for viewing and inspection only, no use permitted) and issue tracker.
+- [Source Repository](https://github.com/omarbadrJr/vite-file): Open-source repository (MIT licensed) and issue tracker.
 - [Creator Portfolio](https://omarbadr.tech): Omar Hany Badr's site and contact page.
