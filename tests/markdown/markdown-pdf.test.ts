@@ -235,7 +235,8 @@ test('renderPdfBlocksToPdf embeds local PNG images and reports missing local ima
   const xObjectObj = resources.get(PDFName.of('XObject'));
   assert.ok(xObjectObj, 'embedded image XObject should be present');
   const xObjects = parsed.context.lookup(xObjectObj, PDFDict);
-  assert.equal(xObjects.keys().length, 1);
+  const uniqueRefs = new Set(xObjects.values().map((v) => v.toString()));
+  assert.equal(uniqueRefs.size, 1);
 });
 
 test('convertMarkdownToPdf keeps Mermaid fences as code when no DOM renderer is available', async () => {
@@ -400,4 +401,172 @@ test('renderPdfBlocksToPdf embeds StandardFonts.Symbol for Greek and math prose 
     return base instanceof PDFName ? base.decodeText() : '';
   });
   assert.ok(baseFonts.includes('Symbol'), `Expected Symbol font in ${baseFonts.join(', ')}`);
+});
+
+test('renderPdfBlocksToPdf embeds display math PNGs once per unique Uint8Array and centers them', async () => {
+  const pngBytes = new Uint8Array(
+    fs.readFileSync(path.join(FIXTURES_DIR, 'sample-transparent.png'))
+  );
+  const blocks: PdfBlock[] = [
+    { kind: 'math', tex: '\\frac{a}{b}', image: { bytes: pngBytes, widthPt: 60, heightPt: 24, valignPt: -6 } },
+    { kind: 'math', tex: '\\frac{a}{b}', image: { bytes: pngBytes, widthPt: 60, heightPt: 24, valignPt: -6 } },
+  ];
+
+  const result = await renderPdfBlocksToPdf(
+    blocks,
+    {
+      pageSize: 'a4',
+      margins: 'normal',
+      fontScale: 'standard',
+      includePageNumbers: true,
+    },
+    createTestContext(),
+    'Display Math',
+    'math.md',
+    40
+  );
+
+  const parsed = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()), {
+    updateMetadata: false,
+  });
+  const resources = parsed.getPage(0).node.Resources();
+  const xObjectObj = resources?.get(PDFName.of('XObject'));
+  assert.ok(xObjectObj, 'Expected embedded display math XObject');
+  const xObjects = parsed.context.lookup(xObjectObj, PDFDict);
+  const uniqueRefs = new Set(xObjects.values().map((v) => v.toString()));
+  assert.equal(uniqueRefs.size, 1);
+});
+
+test('renderPdfBlocksToPdf lays out tall inline math and clamps wide inline math in table cells', async () => {
+  const pngBytes = new Uint8Array(
+    fs.readFileSync(path.join(FIXTURES_DIR, 'sample-transparent.png'))
+  );
+  const blocks: PdfBlock[] = [
+    {
+      kind: 'paragraph',
+      spans: [
+        { text: 'Tall ' },
+        { text: '\\frac{x_1}{2}', math: true, mathImage: { bytes: pngBytes, widthPt: 40, heightPt: 26, valignPt: -9 } },
+        { text: ' inline.' },
+      ],
+    },
+    {
+      kind: 'table',
+      headers: [[{ text: 'A' }], [{ text: 'B' }], [{ text: 'C' }]],
+      rows: [
+        [
+          [{ text: 'Wide' }],
+          [{ text: '\\sum x', math: true, mathImage: { bytes: pngBytes, widthPt: 400, heightPt: 20, valignPt: -4 } }],
+          [{ text: 'OK' }],
+        ],
+      ],
+    },
+  ];
+
+  const result = await renderPdfBlocksToPdf(
+    blocks,
+    {
+      pageSize: 'a4',
+      margins: 'normal',
+      fontScale: 'standard',
+      includePageNumbers: true,
+    },
+    createTestContext(),
+    'Inline Math',
+    'inline-math.md',
+    80
+  );
+
+  const parsed = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()), {
+    updateMetadata: false,
+  });
+  const page = parsed.getPage(0);
+  const resources = page.node.Resources();
+  const xObjectObj = resources?.get(PDFName.of('XObject'));
+  assert.ok(xObjectObj, 'Expected embedded inline math XObject');
+  const xObjects = parsed.context.lookup(xObjectObj, PDFDict);
+  const uniqueRefs = new Set(xObjects.values().map((v) => v.toString()));
+  assert.equal(uniqueRefs.size, 1);
+  const contentsObj = page.node.lookup(PDFName.of('Contents'));
+  const streams: PDFRawStream[] =
+    contentsObj instanceof PDFArray
+      ? Array.from({ length: contentsObj.size() }, (_, idx) =>
+          parsed.context.lookup(contentsObj.get(idx), PDFRawStream)
+        )
+      : [parsed.context.lookup(contentsObj, PDFRawStream)];
+  const decodedContent = streams
+    .map((s) => inflateSync(s.contents).toString('latin1'))
+    .join('\n');
+  // Paragraph draws 40x26; table column width is (595.28 - 108) / 3 - 12 ≈ 150.43pt, so 400pt image scales down.
+  assert.match(decodedContent, /40(?:\.0+)? 0 0 26(?:\.0+)? /);
+  assert.match(decodedContent, /150\.\d+ 0 0 7\.\d+ /);
+  assert.equal(/400(?:\.0+)? 0 0 /.test(decodedContent), false);
+});
+
+test('convertMarkdownToPdf falls back cleanly in Node without Canvas and reports mathFailedCount', async () => {
+  const result = await convertMarkdownToPdf(
+    {
+      markdown: 'Value $x_{1}$ and\n\n$$\\frac{a}{b}$$',
+      sourceName: 'fallback-math.md',
+      options: {
+        pageSize: 'a4',
+        margins: 'normal',
+        fontScale: 'standard',
+        includePageNumbers: true,
+      },
+    },
+    createTestContext()
+  );
+
+  assert.equal(result.mathRenderedCount, 0);
+  assert.equal(result.mathFailedCount, 2);
+  const parsed = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()), {
+    updateMetadata: false,
+  });
+  assert.equal(parsed.getPageCount(), 1);
+});
+
+test('convertMarkdownToPdf round-trips pdf-to-markdown symbols and warning callouts with zero question-mark substitutions', async () => {
+  const md = [
+    '## Page 1',
+    '',
+    'Value $x_{1}$ and $\\frac{x_{1}}{2}$ done.',
+    '',
+    'Plain x_1^2 and x² and ℝ and ∑ and η and ∈ and x_ə.',
+    '',
+    '> ⚠ This page contains 1 image that was not converted.',
+  ].join('\n');
+
+  const result = await convertMarkdownToPdf(
+    {
+      markdown: md,
+      sourceName: 'roundtrip.md',
+      options: {
+        pageSize: 'a4',
+        margins: 'normal',
+        fontScale: 'standard',
+        includePageNumbers: true,
+      },
+    },
+    createTestContext()
+  );
+
+  // Only ℝ, ə, and ⚠ use readable ASCII fallbacks (R, e, [!]); ∑, η, and ∈ render natively via Symbol font.
+  assert.equal(result.substitutedGlyphCount, 3);
+  const parsed = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()), {
+    updateMetadata: false,
+  });
+  const page = parsed.getPage(0);
+  const contentsObj = page.node.lookup(PDFName.of('Contents'));
+  const streams: PDFRawStream[] =
+    contentsObj instanceof PDFArray
+      ? Array.from({ length: contentsObj.size() }, (_, idx) =>
+          parsed.context.lookup(contentsObj.get(idx), PDFRawStream)
+        )
+      : [parsed.context.lookup(contentsObj, PDFRawStream)];
+  const decodedContent = streams
+    .map((s) => inflateSync(s.contents).toString('latin1'))
+    .join('\n');
+  assert.equal(decodedContent.includes('<3F>'), false, 'Found "?" glyph in PDF content stream');
+  assert.equal(decodedContent.includes('(?)'), false, 'Found "?" glyph in PDF content stream');
 });

@@ -22,6 +22,7 @@ import {
   resolvePdfImageSource,
   transcodeImageBytesToPng,
 } from './markdown-images.ts';
+import { renderMathInPdfBlocks } from './markdown-math.ts';
 import { renderMermaidBlocksToImages } from './markdown-mermaid.ts';
 import type {
   MarkdownLocalImage,
@@ -646,11 +647,26 @@ interface PositionedPiece {
   link: boolean;
   href: string | null;
   strike: boolean;
+  imageBytes?: Uint8Array;
+  imageHeight?: number;
+  imageValign?: number;
 }
 
 interface WrappedLine {
   pieces: PositionedPiece[];
   width: number;
+  ascent: number;
+  descent: number;
+}
+
+function getPdfInkHexPalette(isDarkBg: boolean): {
+  primary: string;
+  muted: string;
+  brand: string;
+} {
+  return isDarkBg
+    ? { primary: '#F4F1EA', muted: '#B5AEA2', brand: '#669AFF' }
+    : { primary: '#151821', muted: '#525866', brand: '#2248E6' };
 }
 
 type LinkRect = [number, number, number, number];
@@ -740,15 +756,13 @@ export async function renderPdfBlocksToPdf(
     Math.min(1, Math.max(0, base + (target - base) * amount));
 
   const BG_PAPER = rgb(bgCoords.r, bgCoords.g, bgCoords.b);
-  const INK_PRIMARY = isDarkBg
-    ? rgb(244 / 255, 241 / 255, 234 / 255)
-    : rgb(21 / 255, 24 / 255, 33 / 255);
-  const INK_MUTED = isDarkBg
-    ? rgb(181 / 255, 174 / 255, 162 / 255)
-    : rgb(82 / 255, 88 / 255, 102 / 255);
-  const INK_BRAND = isDarkBg
-    ? rgb(102 / 255, 154 / 255, 255 / 255)
-    : rgb(34 / 255, 72 / 255, 230 / 255);
+  const inkHex = getPdfInkHexPalette(isDarkBg);
+  const primaryRgb = parseHexColorToRgb(inkHex.primary);
+  const mutedRgb = parseHexColorToRgb(inkHex.muted);
+  const brandRgb = parseHexColorToRgb(inkHex.brand);
+  const INK_PRIMARY = rgb(primaryRgb.r, primaryRgb.g, primaryRgb.b);
+  const INK_MUTED = rgb(mutedRgb.r, mutedRgb.g, mutedRgb.b);
+  const INK_BRAND = rgb(brandRgb.r, brandRgb.g, brandRgb.b);
   const FILL_RECESSED = isDarkBg
     ? rgb(blend(bgCoords.r, 1, 0.08), blend(bgCoords.g, 1, 0.08), blend(bgCoords.b, 1, 0.08))
     : rgb(blend(bgCoords.r, 0, 0.045), blend(bgCoords.g, 0, 0.045), blend(bgCoords.b, 0, 0.045));
@@ -807,6 +821,57 @@ export async function renderPdfBlocksToPdf(
     substitutedGlyphCount += res.substitutedCount;
     return res.runs;
   };
+
+  // Pre-embed unique math PNGs once so repeated equations share one PDF XObject
+  // and wrapSpans/drawWrappedLine stay synchronous.
+  const embeddedMathImages = new Map<Uint8Array, PDFImage>();
+  const registerMathBytes = async (bytes: Uint8Array): Promise<void> => {
+    if (embeddedMathImages.has(bytes)) return;
+    try {
+      const img = await doc.embedPng(bytes);
+      embeddedMathImages.set(bytes, img);
+    } catch {
+      // Leave unembedded so layout falls back to readable text.
+    }
+  };
+  const registerSpanMath = async (spans: readonly PdfInlineSpan[]): Promise<void> => {
+    for (const span of spans) {
+      if (span.mathImage) {
+        await registerMathBytes(span.mathImage.bytes);
+      }
+    }
+  };
+  const registerListMath = async (items: readonly PdfListItemBlock[]): Promise<void> => {
+    for (const item of items) {
+      await registerSpanMath(item.spans);
+      if (item.children.length > 0) await registerListMath(item.children);
+    }
+  };
+  for (const block of blocks) {
+    switch (block.kind) {
+      case 'math':
+        if (block.image) await registerMathBytes(block.image.bytes);
+        break;
+      case 'heading':
+      case 'paragraph':
+      case 'blockquote':
+        await registerSpanMath(block.spans);
+        break;
+      case 'list':
+        await registerListMath(block.items);
+        break;
+      case 'table':
+        for (const cell of block.headers) await registerSpanMath(cell);
+        for (const row of block.rows) {
+          for (const cell of row) await registerSpanMath(cell);
+        }
+        break;
+      case 'code':
+      case 'image':
+      case 'hr':
+        break;
+    }
+  }
 
   const appendLinkAnnotation = (
     page: PDFPage,
@@ -868,15 +933,24 @@ export async function renderPdfBlocksToPdf(
     const lines: WrappedLine[] = [];
     let currentPieces: PositionedPiece[] = [];
     let currentWidth = 0;
+    let currentAscent = size * 0.9;
+    let currentDescent = size * 0.25;
 
     const pushLine = (): void => {
       while (currentPieces.length > 0 && currentPieces[currentPieces.length - 1]?.text === ' ') {
         const removed = currentPieces.pop();
         if (removed) currentWidth -= removed.width;
       }
-      lines.push({ pieces: currentPieces, width: currentWidth });
+      lines.push({
+        pieces: currentPieces,
+        width: currentWidth,
+        ascent: currentAscent,
+        descent: currentDescent,
+      });
       currentPieces = [];
       currentWidth = 0;
+      currentAscent = size * 0.9;
+      currentDescent = size * 0.25;
     };
 
     const appendPiece = (piece: PositionedPiece): void => {
@@ -890,6 +964,8 @@ export async function renderPdfBlocksToPdf(
       const last = currentPieces[currentPieces.length - 1];
       if (
         last &&
+        !last.imageBytes &&
+        !piece.imageBytes &&
         last.font === piece.font &&
         last.size === piece.size &&
         last.code === piece.code &&
@@ -903,10 +979,40 @@ export async function renderPdfBlocksToPdf(
       } else {
         currentPieces.push(piece);
         currentWidth += piece.width;
+        if (piece.imageBytes) {
+          const valign = piece.imageValign ?? 0;
+          const imgH = piece.imageHeight ?? piece.size;
+          currentAscent = Math.max(currentAscent, imgH + valign);
+          currentDescent = Math.max(currentDescent, Math.max(0, -valign));
+        }
       }
     };
 
     for (const span of spans) {
+      if (span.mathImage && embeddedMathImages.has(span.mathImage.bytes)) {
+        const scale =
+          span.mathImage.widthPt > maxWidth
+            ? maxWidth / Math.max(1, span.mathImage.widthPt)
+            : 1;
+        const drawW = span.mathImage.widthPt * scale;
+        const drawH = span.mathImage.heightPt * scale;
+        const valign = span.mathImage.valignPt * scale;
+        appendPiece({
+          text: span.text,
+          font: fonts.sans,
+          size,
+          width: drawW,
+          code: false,
+          link: Boolean(span.link),
+          href: span.href ?? null,
+          strike: Boolean(span.strike),
+          imageBytes: span.mathImage.bytes,
+          imageHeight: drawH,
+          imageValign: valign,
+        });
+        continue;
+      }
+
       const baseFont = selectFont(fonts, span);
       const fontSize = span.code ? size * 0.92 : size;
       const segments = span.text.split('\n');
@@ -1012,23 +1118,36 @@ export async function renderPdfBlocksToPdf(
     };
 
     for (const piece of line.pieces) {
-      if (piece.code && piece.text.trim()) {
-        currentPage.drawRectangle({
-          x: x - 1,
-          y: baselineY - piece.size * 0.22,
-          width: piece.width + 2,
-          height: piece.size * 1.15,
-          color: FILL_CODE_INLINE,
+      const embeddedImg = piece.imageBytes
+        ? embeddedMathImages.get(piece.imageBytes)
+        : undefined;
+      if (embeddedImg) {
+        currentPage.drawImage(embeddedImg, {
+          x,
+          y: baselineY + (piece.imageValign ?? 0),
+          width: piece.width,
+          height: piece.imageHeight ?? piece.size,
+        });
+      } else {
+        if (piece.code && piece.text.trim()) {
+          currentPage.drawRectangle({
+            x: x - 1,
+            y: baselineY - piece.size * 0.22,
+            width: piece.width + 2,
+            height: piece.size * 1.15,
+            color: FILL_CODE_INLINE,
+          });
+        }
+        const textColor = piece.link ? INK_BRAND : defaultColor;
+        currentPage.drawText(piece.text, {
+          x,
+          y: baselineY,
+          size: piece.size,
+          font: piece.font,
+          color: textColor,
         });
       }
       const color = piece.link ? INK_BRAND : defaultColor;
-      currentPage.drawText(piece.text, {
-        x,
-        y: baselineY,
-        size: piece.size,
-        font: piece.font,
-        color,
-      });
       if (piece.link && piece.text.trim()) {
         currentPage.drawLine({
           start: { x, y: baselineY - 1.2 },
@@ -1081,8 +1200,9 @@ export async function renderPdfBlocksToPdf(
       for (let i = 0; i < wrapped.length; i += 1) {
         const line = wrapped[i];
         if (!line) continue;
-        ensureHeight(lineHeight);
-        const baselineY = cursorY - baseFontSize;
+        const effectiveH = Math.max(lineHeight, line.ascent + line.descent + baseFontSize * 0.22);
+        ensureHeight(effectiveH);
+        const baselineY = cursorY - Math.max(baseFontSize, line.ascent);
         if (i === 0) {
           currentPage.drawText(markerClean, {
             x: margin + indent,
@@ -1093,7 +1213,7 @@ export async function renderPdfBlocksToPdf(
           });
         }
         drawWrappedLine(line, margin + indent + markerWidth, baselineY);
-        cursorY -= lineHeight;
+        cursorY -= effectiveH;
       }
       cursorY -= 2;
 
@@ -1134,8 +1254,12 @@ export async function renderPdfBlocksToPdf(
         const boldSpans = block.spans.map((s) => ({ ...s, bold: true }));
         const lines = wrapSpans(boldSpans, size, contentWidth);
         const topSpace = bIdx === 0 ? 0 : size * 0.55;
+        const headingHeights = lines.map((line) =>
+          Math.max(lineHeight, line.ascent + line.descent + size * 0.22)
+        );
+        const totalHeadingH = headingHeights.reduce((sum, h) => sum + h, 0);
         // Keep heading together with at least 24pt of following content
-        ensureHeight(topSpace + lines.length * lineHeight + 24);
+        ensureHeight(topSpace + totalHeadingH + 24);
         cursorY -= topSpace;
 
         const headingSlug = headingSlugs.get(bIdx);
@@ -1143,10 +1267,13 @@ export async function renderPdfBlocksToPdf(
           headingDestinations.set(headingSlug, { page: currentPage, y: cursorY });
         }
 
-        for (const line of lines) {
-          const baselineY = cursorY - size;
+        for (let i = 0; i < lines.length; i += 1) {
+          const line = lines[i];
+          if (!line) continue;
+          const effectiveH = headingHeights[i] ?? lineHeight;
+          const baselineY = cursorY - Math.max(size, line.ascent);
           drawWrappedLine(line, margin, baselineY);
-          cursorY -= lineHeight;
+          cursorY -= effectiveH;
         }
         if (block.level <= 2) {
           cursorY -= 2;
@@ -1165,9 +1292,10 @@ export async function renderPdfBlocksToPdf(
         const lineHeight = baseFontSize * 1.5;
         const lines = wrapSpans(block.spans, baseFontSize, contentWidth);
         for (const line of lines) {
-          ensureHeight(lineHeight);
-          drawWrappedLine(line, margin, cursorY - baseFontSize);
-          cursorY -= lineHeight;
+          const effectiveH = Math.max(lineHeight, line.ascent + line.descent + baseFontSize * 0.22);
+          ensureHeight(effectiveH);
+          drawWrappedLine(line, margin, cursorY - Math.max(baseFontSize, line.ascent));
+          cursorY -= effectiveH;
         }
         cursorY -= baseFontSize * 0.6;
         break;
@@ -1178,19 +1306,70 @@ export async function renderPdfBlocksToPdf(
         const quoteX = margin + 12;
         const lines = wrapSpans(block.spans, baseFontSize, contentWidth - 14);
         for (const line of lines) {
-          ensureHeight(lineHeight);
+          const effectiveH = Math.max(lineHeight, line.ascent + line.descent + baseFontSize * 0.22);
+          ensureHeight(effectiveH);
           const topY = cursorY;
-          const baselineY = cursorY - baseFontSize;
+          const baselineY = cursorY - Math.max(baseFontSize, line.ascent);
           currentPage.drawLine({
             start: { x: margin + 2, y: topY - 1 },
-            end: { x: margin + 2, y: topY - lineHeight + 2 },
+            end: { x: margin + 2, y: topY - effectiveH + 2 },
             thickness: 2.5,
             color: INK_BRAND,
           });
           drawWrappedLine(line, quoteX, baselineY, INK_MUTED);
-          cursorY -= lineHeight;
+          cursorY -= effectiveH;
         }
         cursorY -= baseFontSize * 0.6;
+        break;
+      }
+
+      case 'math': {
+        const embeddedMath = block.image ? embeddedMathImages.get(block.image.bytes) : undefined;
+        if (block.image && embeddedMath) {
+          const maxMathH = pageDims.height - margin * 2 - 40;
+          const scale = Math.min(
+            1,
+            contentWidth / Math.max(1, block.image.widthPt),
+            maxMathH / Math.max(1, block.image.heightPt)
+          );
+          const drawW = block.image.widthPt * scale;
+          const drawH = block.image.heightPt * scale;
+          ensureHeight(drawH + 8);
+          currentPage.drawImage(embeddedMath, {
+            x: margin + (contentWidth - drawW) / 2,
+            y: cursorY - drawH,
+            width: drawW,
+            height: drawH,
+          });
+          cursorY -= drawH + baseFontSize * 0.7;
+          break;
+        }
+
+        // Fallback when MathJax/Canvas cannot rasterize display math.
+        const pad = 8;
+        const fallbackLineH = baseFontSize * 1.45;
+        const fallbackLines = wrapSpans(
+          [{ text: block.tex }],
+          baseFontSize,
+          Math.max(24, contentWidth - pad * 2)
+        );
+        const boxHeight = fallbackLines.length * fallbackLineH + pad * 2;
+        ensureHeight(boxHeight);
+        currentPage.drawRectangle({
+          x: margin,
+          y: cursorY - boxHeight,
+          width: contentWidth,
+          height: boxHeight,
+          color: FILL_RECESSED,
+          borderColor: BORDER_SUBTLE,
+          borderWidth: 0.75,
+        });
+        let lineY = cursorY - pad - baseFontSize;
+        for (const line of fallbackLines) {
+          drawWrappedLine(line, margin + pad, lineY);
+          lineY -= fallbackLineH;
+        }
+        cursorY -= boxHeight + baseFontSize * 0.6;
         break;
       }
 
@@ -1314,8 +1493,14 @@ export async function renderPdfBlocksToPdf(
               Math.max(24, colWidth - cellPad * 2)
             );
           });
-          const maxLines = Math.max(...wrappedCells.map((c) => c.length), 1);
-          const rowHeight = maxLines * lineHeight + cellPad * 2;
+          const cellHeights = wrappedCells.map((cellLines) =>
+            cellLines.reduce(
+              (sum, line) =>
+                sum + Math.max(lineHeight, line.ascent + line.descent + cellFontSize * 0.22),
+              0
+            )
+          );
+          const rowHeight = Math.max(...cellHeights, lineHeight) + cellPad * 2;
           ensureHeight(rowHeight);
 
           const rowTopY = cursorY;
@@ -1340,10 +1525,15 @@ export async function renderPdfBlocksToPdf(
               borderWidth: 0.75,
             });
             const lines = wrappedCells[colIdx] ?? [];
-            let cellY = rowTopY - cellPad - cellFontSize;
+            let cellCursorY = rowTopY - cellPad;
             for (const line of lines) {
-              drawWrappedLine(line, cellX + cellPad, cellY);
-              cellY -= lineHeight;
+              const effectiveH = Math.max(
+                lineHeight,
+                line.ascent + line.descent + cellFontSize * 0.22
+              );
+              const baselineY = cellCursorY - Math.max(cellFontSize, line.ascent);
+              drawWrappedLine(line, cellX + cellPad, baselineY);
+              cellCursorY -= effectiveH;
             }
           }
           cursorY -= rowHeight;
@@ -1575,12 +1765,23 @@ export async function convertMarkdownToPdf(
   }
 
   const bgHex = normalizeHexColor(input.options.backgroundColor);
+  const isDarkBg = isDarkHexColor(bgHex);
   const mermaidOutcome = await renderMermaidBlocksToImages(blocks, {
     backgroundColor: bgHex,
-    isDark: isDarkHexColor(bgHex),
+    isDark: isDarkBg,
     signal: ctx.signal,
   });
   blocks = mermaidOutcome.blocks;
+
+  const inkHex = getPdfInkHexPalette(isDarkBg);
+  const mathOutcome = await renderMathInPdfBlocks(blocks, {
+    baseFontSize: FONT_SCALE_BASE[input.options.fontScale],
+    primaryColorHex: inkHex.primary,
+    mutedColorHex: inkHex.muted,
+    linkColorHex: inkHex.brand,
+    signal: ctx.signal,
+  });
+  blocks = mathOutcome.blocks;
 
   const result = await renderPdfBlocksToPdf(
     blocks,
@@ -1593,5 +1794,7 @@ export async function convertMarkdownToPdf(
   );
   result.mermaidRenderedCount = mermaidOutcome.renderedCount;
   result.mermaidFailedCount = mermaidOutcome.failedCount;
+  result.mathRenderedCount = mathOutcome.renderedCount;
+  result.mathFailedCount = mathOutcome.failedCount;
   return result;
 }
