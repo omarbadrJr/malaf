@@ -958,6 +958,90 @@ def verify_markdown_pdf_image_quality_and_privacy(
     context.close()
 
 
+def verify_markdown_pdf_math_and_symbols(
+    browser: Browser, base_url: str, errors: list[str]
+) -> None:
+    context = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
+    page = context.new_page()
+    attach_security_and_error_guards(page, errors)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        page.goto(f"{base_url}/markdown-to-pdf", wait_until="networkidle")
+        page.locator("[data-markdown-paste-trigger]").click()
+
+        sample_md = "\n".join(
+            [
+                "# Math and Symbols",
+                "",
+                r"Inline $x_{1}$ and fraction $\frac{x_{1}}{2}$ done.",
+                "",
+                r"$$\sum_{i=1}^{n} x_{i} \in \mathbb{R}$$",
+                "",
+                r"$$\mathcal{O}(n \log n)$$",
+                "",
+                "Standalone: α + β ≤ ∑ η → ∞",
+                "",
+                "> ⚠ This page contains 1 image that was not converted.",
+                "",
+                "Total is $5 and tax is $10.",
+            ]
+        )
+        page.locator("[data-md-pdf-source]").fill(sample_md)
+        page.get_by_text("Preview", exact=True).click()
+        expect(page.locator('[data-pdf-preview-page="1"] canvas')).to_be_visible()
+        expect(page.locator("[data-md-pdf-preview-updating]")).to_be_hidden()
+
+        non_white_pixels = page.evaluate(
+            """() => {
+              const c = document.querySelector('[data-pdf-preview-page="1"] canvas');
+              const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+              let dark = 0;
+              for (let i = 0; i < d.length; i += 4) {
+                if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) dark += 1;
+              }
+              return dark;
+            }"""
+        )
+        assert non_white_pixels > 500, f"Expected rendered math/text pixels, got {non_white_pixels}"
+
+        preview_alerts = page.locator('[data-md-pdf-preview] [data-inline-alert="warning"]')
+        if preview_alerts.count() > 0:
+            warning_text = preview_alerts.first.inner_text()
+            assert "Math equations that couldn't be rendered" not in warning_text, warning_text
+
+        # Switch to Dark paper preset and back to White to verify ink re-rasterization offline
+        page.locator('[data-md-pdf-bg-preset="#1C1A17"]').click()
+        expect(page.locator('[data-pdf-preview-page="1"] canvas')).to_be_visible()
+        expect(page.locator("[data-md-pdf-preview-updating]")).to_be_hidden()
+        page.locator('[data-md-pdf-bg-preset="#FFFFFF"]').click()
+        expect(page.locator('[data-pdf-preview-page="1"] canvas')).to_be_visible()
+        expect(page.locator("[data-md-pdf-preview-updating]")).to_be_hidden()
+
+        page.locator("[data-md-pdf-submit]").click()
+        expect(page.locator("[data-md-pdf-result]")).to_be_visible()
+        with page.expect_download() as dl_info:
+            page.locator("[data-result-download]").click()
+        out_pdf = tmp / "math-symbols.pdf"
+        dl_info.value.save_as(str(out_pdf))
+        pdf_bytes = out_pdf.read_bytes()
+        assert b"/Subtype /Image" in pdf_bytes or b"/Subtype/Image" in pdf_bytes, "Expected embedded math image XObject"
+        # pdf-lib compresses object streams with FlateDecode by default, so inflate streams before searching for /BaseFont /Symbol.
+        import re as _re
+        import zlib as _zlib
+        inflated = [pdf_bytes]
+        for match in _re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf_bytes, _re.S):
+            try:
+                inflated.append(_zlib.decompress(match.group(1)))
+            except _zlib.error:
+                pass
+        searchable = b"\n".join(inflated)
+        assert b"/BaseFont /Symbol" in searchable or b"/BaseFont/Symbol" in searchable, "Expected embedded Symbol font"
+
+    assert_clean_security_state(page, errors)
+    context.close()
+
+
 def main() -> None:
     env_url = (
         os.environ.get("VITE_FILE_BASE_URL")
@@ -982,6 +1066,7 @@ def main() -> None:
                 verify_html_to_markdown(browser, base_url, errors)
                 verify_singular_pluralization(browser, base_url, errors)
                 verify_markdown_pdf_image_quality_and_privacy(browser, base_url, errors)
+                verify_markdown_pdf_math_and_symbols(browser, base_url, errors)
             finally:
                 browser.close()
     finally:
