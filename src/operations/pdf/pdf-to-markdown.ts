@@ -17,7 +17,6 @@ export interface PdfToMarkdownResult {
   lineCount: number;
   originalBytes: number;
   outputBytes: number;
-  warnings: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -52,7 +51,7 @@ export function foldPdfText(text: string): string {
     } else if (cp >= 0x2080 && cp <= 0x2089) {
       out += `_${String.fromCodePoint(cp - 0x2080 + 0x30)}`;
     } else if (cp >= 0x2090 && cp <= 0x209c) {
-      out += `_${'aeoxschklmnpst'[cp - 0x2090] ?? ch}`;
+      out += `_${'aeoxəhklmnpst'[cp - 0x2090] ?? ch}`;
     } else {
       out += SYMBOL_MAP[ch] ?? ch;
     }
@@ -68,21 +67,27 @@ export function foldPdfText(text: string): string {
 
 const MO_MAP: Readonly<Record<string, string>> = {
   '≤': '\\le ', '≥': '\\ge ', '≠': '\\ne ', '×': '\\times ', '·': '\\cdot ',
-  '∑': '\\sum', '∏': '\\prod', '∫': '\\int', '∞': '\\infty', '∈': '\\in ',
+  '∑': '\\sum ', '∏': '\\prod ', '∫': '\\int ', '∞': '\\infty ', '∈': '\\in ',
   '∉': '\\notin ', '∀': '\\forall ', '∃': '\\exists ', '→': '\\to ',
   '←': '\\leftarrow ', '⇒': '\\Rightarrow ', '⇔': '\\Leftrightarrow ',
   'α': '\\alpha ', 'β': '\\beta ', 'γ': '\\gamma ', 'δ': '\\delta ',
   'ε': '\\epsilon ', 'θ': '\\theta ', 'λ': '\\lambda ', 'μ': '\\mu ',
   'π': '\\pi ', 'σ': '\\sigma ', 'τ': '\\tau ', 'φ': '\\phi ',
   'ω': '\\omega ', 'Δ': '\\Delta ', 'Σ': '\\Sigma ', 'Ω': '\\Omega ',
-  '∂': '\\partial ', '∇': '\\nabla ', '√': '\\sqrt', '±': '\\pm ',
+  '∂': '\\partial ', '∇': '\\nabla ', '√': '\\sqrt ', '±': '\\pm ',
   '≈': '\\approx ', '∝': '\\propto ', '−': '-', '∗': '*',
 };
 
+function safeFromCodePoint(cp: number, fallback: string): string {
+  return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff
+    ? String.fromCodePoint(cp)
+    : fallback;
+}
+
 function decodeXmlEntities(s: string): string {
   return s
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (raw, h: string) => safeFromCodePoint(parseInt(h, 16), raw))
+    .replace(/&#(\d+);/g, (raw, d: string) => safeFromCodePoint(parseInt(d, 10), raw))
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
 }
@@ -92,17 +97,23 @@ interface MathNode { tag: string; children: MathNode[]; text: string }
 function parseMathMl(xml: string): MathNode | null {
   const root: MathNode = { tag: 'root', children: [], text: '' };
   const stack: MathNode[] = [root];
-  const re = /<(\/?)([a-zA-Z][\w:.-]*)((?:\s+[\w:.-]+="[^"]*")*)\s*(\/?)>|([^<]+)/g;
+  const re =
+    /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<(\/?)([a-zA-Z][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(xml)) !== null) {
+    const top = stack[stack.length - 1];
+    if (!top) break;
     if (m[5] !== undefined) {
-      stack[stack.length - 1]!.text += decodeXmlEntities(m[5]);
-    } else if (m[1] === '/') {
-      if (stack.length > 1) stack.pop();
-    } else {
-      const node: MathNode = { tag: m[2]!.toLowerCase(), children: [], text: '' };
-      stack[stack.length - 1]!.children.push(node);
-      if (m[4] !== '/') stack.push(node);
+      top.text += decodeXmlEntities(m[5]);
+    } else if (m[2] !== undefined) {
+      if (m[1] === '/') {
+        if (stack.length > 1) stack.pop();
+      } else {
+        const localTag = (m[2].split(':').pop() ?? m[2]).toLowerCase();
+        const node: MathNode = { tag: localTag, children: [], text: '' };
+        top.children.push(node);
+        if (m[4] !== '/') stack.push(node);
+      }
     }
   }
   return root.children[0] ?? null;
@@ -118,21 +129,21 @@ function mathNodeToLatex(node: MathNode): string {
       const t = own || kids.join('');
       return MO_MAP[t] ?? t;
     }
-    case 'msub': return `${kids[0] ?? ''}_{${kids[1] ?? ''}}`;
-    case 'msup': return `${kids[0] ?? ''}^{${kids[1] ?? ''}}`;
-    case 'msubsup': return `${kids[0] ?? ''}_{${kids[1] ?? ''}}^{${kids[2] ?? ''}}`;
+    case 'msub': return `${(kids[0] ?? '').trimEnd()}_{${kids[1] ?? ''}}`;
+    case 'msup': return `${(kids[0] ?? '').trimEnd()}^{${kids[1] ?? ''}}`;
+    case 'msubsup': return `${(kids[0] ?? '').trimEnd()}_{${kids[1] ?? ''}}^{${kids[2] ?? ''}}`;
     case 'mfrac': return `\\frac{${kids[0] ?? ''}}{${kids[1] ?? ''}}`;
     case 'msqrt': return `\\sqrt{${kids.join('')}}`;
     case 'mroot': return `\\sqrt[${kids[1] ?? ''}]{${kids[0] ?? ''}}`;
-    case 'munder': return `${kids[0] ?? ''}_{${kids[1] ?? ''}}`;
-    case 'mover': return `${kids[0] ?? ''}^{${kids[1] ?? ''}}`;
-    case 'munderover': return `${kids[0] ?? ''}_{${kids[1] ?? ''}}^{${kids[2] ?? ''}}`;
+    case 'munder': return `${(kids[0] ?? '').trimEnd()}_{${kids[1] ?? ''}}`;
+    case 'mover': return `${(kids[0] ?? '').trimEnd()}^{${kids[1] ?? ''}}`;
+    case 'munderover': return `${(kids[0] ?? '').trimEnd()}_{${kids[1] ?? ''}}^{${kids[2] ?? ''}}`;
     case 'mfenced': return `(${kids.join(', ')})`;
     case 'mtable': return kids.join(' \\\\ ');
     case 'mtr': return kids.join(' & ');
     case 'mtd': return kids.join('');
     case 'mspace': return ' ';
-    case 'annotation': return '';
+    case 'annotation': case 'annotation-xml': return '';
     default: return kids.join('') || own;
   }
 }
@@ -148,18 +159,19 @@ export function cleanFormulaAlt(alt: string): string {
   let t = alt.replace(/\r/g, '\n').replace(/[ \t]+/g, ' ');
   t = t
     .replace(/\b(bold|italic)\b ?/g, '')
-    .replace(/sub\s*,\s*/g, '_{')
-    .replace(/\bsub\s+/g, '_{')
-    .replace(/end subscript/g, '}')
+    .replace(/\bsub(?:\s*,\s*|\s+)((?:(?!\bsub\b)[\s\S])*?)\s*\bend subscript\b/g, '_{$1}')
+    .replace(/\bsub(?:\s*,\s*|\s+)([^\s,;)}]+)/g, '_{$1}')
+    .replace(/\bend subscript\b/g, '}')
     .replace(/to the ([a-z0-9]+)/g, '^{$1}')
     .replace(/\bplus\b/g, '+')
     .replace(/\bequals\b/g, '=')
-    .replace(/element of/g, '∈')
-    .replace(/cap ([A-Z])/g, '$1')
+    .replace(/\belement of\b/g, '∈')
+    .replace(/\bcap ([A-Z])/g, '$1')
     .replace(/\s*,\s*/g, ', ')
     .replace(/,\s*([+=])/g, ' $1')
     .replace(/[ \t]+/g, ' ')
     .replace(/ _\{/g, '_{')
+    .replace(/\{ /g, '{')
     .replace(/ \}/g, '}')
     .trim();
   return foldPdfText(t);
@@ -179,11 +191,21 @@ export interface PdfFormula {
 export interface PdfStructInfo {
   formulas: Map<string, PdfFormula>;
   roles: Map<string, number>;
-  figureAlt: string[];
 }
 
 export function collectStructInfo(tree: unknown): PdfStructInfo {
-  const info: PdfStructInfo = { formulas: new Map(), roles: new Map(), figureAlt: [] };
+  const info: PdfStructInfo = { formulas: new Map(), roles: new Map() };
+  const collectContentIds = (nodes: readonly unknown[], formula: PdfFormula): void => {
+    for (const child of nodes) {
+      if (typeof child !== 'object' || child === null) continue;
+      const c = child as { type?: unknown; id?: unknown; role?: unknown; children?: unknown };
+      if (c.type === 'content' && typeof c.id === 'string') {
+        info.formulas.set(c.id, formula);
+      } else if (c.role !== 'Formula' && Array.isArray(c.children)) {
+        collectContentIds(c.children, formula);
+      }
+    }
+  };
   const walk = (node: unknown): void => {
     if (typeof node !== 'object' || node === null) return;
     const n = node as { role?: unknown; alt?: unknown; mathML?: unknown; children?: unknown };
@@ -193,15 +215,7 @@ export function collectStructInfo(tree: unknown): PdfStructInfo {
         let latex = typeof n.mathML === 'string' ? mathMlToLatex(n.mathML) : '';
         if (!latex.replace(/[{}$_^\\ ]/g, '')) latex = ''; // empty MathML shell → alt fallback
         const alt = typeof n.alt === 'string' ? cleanFormulaAlt(n.alt) : '';
-        for (const child of n.children) {
-          const c = child as { type?: unknown; id?: unknown };
-          if (c?.type === 'content' && typeof c.id === 'string') {
-            info.formulas.set(c.id, { latex, alt });
-          }
-        }
-      }
-      if (n.role === 'Figure' && typeof n.alt === 'string' && n.alt.trim()) {
-        info.figureAlt.push(n.alt.trim());
+        collectContentIds(n.children, { latex, alt });
       }
     }
     if (Array.isArray(n.children)) n.children.forEach(walk);
@@ -251,7 +265,8 @@ export function extractPdfPage(
 
   // Marked-content stack: Artifact (header/footer) is dropped + reported;
   // a Formula id is replaced by its MathML LaTeX / alt, glyphs skipped.
-  const stack: Array<{ tag: string; formulaId: string | null; emitted: boolean }> = [];
+  const stack: Array<{ tag: string; formula: PdfFormula | null }> = [];
+  const formulaState = new Map<PdfFormula, { emitted: PlacedItem | null }>();
 
   // PowerPoint marks whole body text boxes as Artifact; Word marks only the
   // header/footer. Drop artifacts only when they are short (header/footer
@@ -280,8 +295,7 @@ export function extractPdfPage(
       const id = typeof item.id === 'string' ? item.id : null;
       stack.push({
         tag: typeof item.tag === 'string' ? item.tag : '',
-        formulaId: id && struct?.formulas.has(id) ? id : null,
-        emitted: false,
+        formula: id ? (struct?.formulas.get(id) ?? null) : null,
       });
       continue;
     }
@@ -292,40 +306,68 @@ export function extractPdfPage(
     if (typeof item.str !== 'string') continue;
 
     const inArtifact = stack.some((s) => s.tag === 'Artifact');
-    const formulaFrame = [...stack].reverse().find((s) => s.formulaId);
+    let activeFormula: PdfFormula | null = null;
+    for (let i = stack.length - 1; i >= 0; i -= 1) {
+      const f = stack[i]?.formula ?? null;
+      if (f) {
+        activeFormula = f;
+        break;
+      }
+    }
     const transform = Array.isArray(item.transform) ? item.transform : [];
     const x = num(transform[4]);
     const y = num(transform[5]);
     const height = num(item.height) || Math.abs(num(transform[3]));
     const width = num(item.width);
 
-    if (inArtifact && dropArtifact && !formulaFrame) {
+    if (inArtifact && dropArtifact && !activeFormula) {
       artifactText += item.str;
       continue;
     }
-    if (formulaFrame?.formulaId) {
-      if (!formulaFrame.emitted) {
-        formulaFrame.emitted = true;
+    if (activeFormula) {
+      const state = formulaState.get(activeFormula);
+      if (!state) {
         formulaCount += 1;
-        const formula = struct!.formulas.get(formulaFrame.formulaId)!;
-        let text: string;
-        if (formula.latex) {
+        let text = '';
+        if (activeFormula.latex) {
           mathMlCount += 1;
-          text = `$${formula.latex}$`;
-        } else if (formula.alt) {
-          text = formula.alt.includes('\n') ? formula.alt : `$${formula.alt}$`;
+          text = `$${activeFormula.latex}$`;
+        } else if (activeFormula.alt) {
+          text = activeFormula.alt.includes('\n') ? activeFormula.alt : `$${activeFormula.alt}$`;
         } else {
-          text = '';
           warnings.push('A formula had no MathML or alt text; its glyphs were extracted as plain text below.');
         }
         if (text) {
-          placed.push({ text, x, y, width: Math.max(width, height * 2), height: height || 12, script: null, formula: true });
+          const placedItem: PlacedItem = {
+            text,
+            x,
+            y,
+            width,
+            height: height || 12,
+            script: null,
+            formula: true,
+          };
+          placed.push(placedItem);
+          formulaState.set(activeFormula, { emitted: placedItem });
           continue;
         }
-      } else {
-        continue; // remaining glyphs of an emitted formula
+        formulaState.set(activeFormula, { emitted: null });
+        // Empty formula fallback: fall through so glyph 1 AND glyphs 2..N are extracted.
+      } else if (state.emitted) {
+        // Remaining glyphs of an emitted formula (same or sibling MCID):
+        // expand the emitted item's horizontal span so gap/column detection sees real width.
+        const emitted = state.emitted;
+        if (
+          (width > 0 || item.str.trim() !== '') &&
+          Math.abs(y - emitted.y) <= Math.max(24, emitted.height * 2)
+        ) {
+          const right = Math.max(emitted.x + emitted.width, x + width);
+          if (x < emitted.x) emitted.x = x;
+          emitted.width = right - emitted.x;
+        }
+        continue;
       }
-      // formula with no latex/alt: fall through to glyph extraction
+      // state.emitted === null → fall through to glyph extraction for glyphs 2..N.
     }
     if (!item.str) continue;
     placed.push({
@@ -336,12 +378,8 @@ export function extractPdfPage(
 
   // Formulas present in the structure tree but never matched to marked
   // content (defensive): append their alt/LaTeX so nothing is silently lost.
-  if (struct && formulaCount < struct.formulas.size) {
-    // Only warn; matched count is what we emitted. Unmatched formulas still
-    // had their glyphs extracted above as ordinary text.
-    if (struct.formulas.size > 0 && formulaCount === 0) {
-      warnings.push('This page has structured formulas that could not be matched to text; equations were extracted as plain glyphs.');
-    }
+  if (struct && struct.formulas.size > 0 && formulaCount === 0) {
+    warnings.push('This page has structured formulas that could not be matched to text; equations were extracted as plain glyphs.');
   }
 
   const text = layoutLines(placed, warnings);
@@ -364,16 +402,38 @@ export function extractPdfPage(
 function layoutLines(placed: PlacedItem[], warnings: string[]): string {
   if (placed.length === 0) return '';
   const sorted = [...placed].sort((a, b) => b.y - a.y || a.x - b.x);
-  const lines: PlacedItem[][] = [];
+  interface GroupedLine {
+    items: PlacedItem[];
+    refY: number;
+    refH: number;
+  }
+  const lines: GroupedLine[] = [];
   for (const item of sorted) {
-    const line = lines[lines.length - 1];
-    const ref = line?.[0];
-    const tol = Math.max(2, 0.45 * Math.max(item.height, ref?.height ?? item.height));
-    if (line && ref && Math.abs(item.y - ref.y) <= tol) {
-      line.push(item);
-    } else {
-      lines.push([item]);
+    const cur = lines[lines.length - 1];
+    if (cur) {
+      const maxH = Math.max(item.height, cur.refH);
+      let tol: number;
+      if (cur.refH < 0.82 * item.height) {
+        // `cur` started with smaller leading items (e.g. superscript above baseline);
+        // allow the taller baseline item below it to join.
+        tol = Math.max(2, 0.58 * item.height);
+      } else if (item.height < 0.82 * cur.refH) {
+        // `item` is smaller and below `cur` (e.g. subscript); keep tighter so
+        // the next line's superscript isn't pulled up into this line.
+        tol = Math.max(2, 0.42 * cur.refH);
+      } else {
+        tol = Math.max(2, 0.45 * maxH);
+      }
+      if (Math.abs(item.y - cur.refY) <= tol) {
+        cur.items.push(item);
+        if (item.height > cur.refH && cur.refY - item.y > 0.2 * item.height) {
+          cur.refY = item.y;
+          cur.refH = item.height;
+        }
+        continue;
+      }
     }
+    lines.push({ items: [item], refY: item.y, refH: item.height });
   }
 
   let suspectColumns = 0;
@@ -381,11 +441,32 @@ function layoutLines(placed: PlacedItem[], warnings: string[]): string {
   let prevY: number | null = null;
   let prevHeight = 12;
 
-  for (const line of lines) {
-    line.sort((a, b) => a.x - b.x);
-    const baseHeight = Math.max(...line.map((i) => i.height));
-    const baseY = line.filter((i) => i.height >= 0.85 * baseHeight)
-      .reduce((s, i, _, arr) => s + i.y / arr.length, 0) || line[0]!.y;
+  for (const group of lines) {
+    const line = group.items;
+    line.sort((a, b) => a.x - b.x || a.y - b.y);
+    const heightPool = line.filter((i) => !i.formula && /[A-Za-z0-9]/.test(i.text));
+    const pool = heightPool.length > 0 ? heightPool : line;
+    const weighted = pool
+      .map((i) => ({ h: i.height, w: Math.max(1, i.text.trim().length) }))
+      .sort((a, b) => a.h - b.h);
+    const totalWeight = weighted.reduce((sum, entry) => sum + entry.w, 0);
+    const targetWeight = totalWeight * 0.75;
+    let accWeight = 0;
+    let baseHeight = weighted[weighted.length - 1]?.h ?? 12;
+    for (const entry of weighted) {
+      accWeight += entry.w;
+      if (accWeight > targetWeight) {
+        baseHeight = entry.h;
+        break;
+      }
+    }
+    const baseItems = pool.filter(
+      (i) => i.height >= 0.85 * baseHeight && i.height <= 1.25 * baseHeight
+    );
+    const baseY =
+      baseItems.length > 0
+        ? baseItems.reduce((s, i) => s + i.y, 0) / baseItems.length
+        : (line[0]?.y ?? 0);
 
     // Script detection: smaller than the line and offset from its baseline.
     for (const item of line) {
@@ -408,12 +489,12 @@ function layoutLines(placed: PlacedItem[], warnings: string[]): string {
         if (gap > 2.2 * baseHeight) suspectColumns += 1;
         const needsSpace =
           !text.endsWith(' ') && !piece.startsWith(' ') && piece.trim() !== '' &&
-          !/^[.,;:!?%)\]}]/.test(piece) && !/[(\\[{]$/.test(text) && !(/\d\.$/.test(text) && /^\d/.test(piece)) &&
+          !/^[.,;:!?%)\]}]/.test(piece) && !/[(\[{]$/.test(text) && !(/\d\.$/.test(text) && /^\d/.test(piece)) &&
           (gap > 0.16 * baseHeight ||
             // glued equation→prose boundaries with ~zero gap: "x_1and", "=number"
             ((prev.script !== null || prev.formula) && /^[a-z]{2,}/.test(piece)) ||
             (item.formula && /[A-Za-z0-9)]$/.test(text)) ||
-            (/[=+\-*/<>]$/.test(text) && /^[A-Za-z]/.test(piece)));
+            (/[=+*<>]$/.test(text) && /^[A-Za-z]/.test(piece)));
         if (needsSpace) text += ' ';
       }
       text += piece;
@@ -423,12 +504,11 @@ function layoutLines(placed: PlacedItem[], warnings: string[]): string {
     text = fixLineArtifacts(text.replace(/[ \t]+/g, ' ').trim());
     if (!text) continue;
 
-    const y = line[0]!.y;
-    if (prevY !== null && prevY - y > 1.9 * Math.max(prevHeight, baseHeight)) {
+    if (prevY !== null && prevY - baseY > 1.9 * Math.max(prevHeight, baseHeight)) {
       outLines.push('');
     }
     outLines.push(text);
-    prevY = y;
+    prevY = baseY;
     prevHeight = baseHeight;
   }
 
@@ -439,16 +519,14 @@ function layoutLines(placed: PlacedItem[], warnings: string[]): string {
 }
 
 function fixLineArtifacts(text: string): string {
-  let t = text.replace(/(\w) _ (\w)/g, '$1 - $2').replace(/=([A-Za-z]{4,})/g, '= $1'); // minus encoded as underscore
+  let t = text
+    .replace(/(\w) _ (\w)/g, '$1 - $2') // minus encoded as underscore
+    .replace(/(^|\s)=([A-Za-z]{4,})/g, '$1= $2');
   // Swapped parenthesis ToUnicode: ")or Maximize(" → "(or Maximize)"
-  const firstClose = t.indexOf(')');
-  const firstOpen = t.indexOf('(');
-  if (firstClose !== -1 && firstOpen > firstClose) {
-    const opens = (t.match(/\(/g) ?? []).length;
-    const closes = (t.match(/\)/g) ?? []).length;
-    if (opens === closes) {
-      t = t.slice(0, firstClose) + '(' + t.slice(firstClose + 1, firstOpen) + ')' + t.slice(firstOpen + 1);
-    }
+  const opens = (t.match(/\(/g) ?? []).length;
+  const closes = (t.match(/\)/g) ?? []).length;
+  if (opens > 0 && opens === closes) {
+    t = t.replace(/(^|\s)\)([A-Za-z][^()]*)\((?=\s|[.,;:!?]|$)/g, '$1($2)');
   }
   return t;
 }
@@ -478,18 +556,23 @@ export function extractPdfPageText(items: readonly unknown[]): string {
 
 export function buildPdfMarkdown(
   pageTexts: readonly string[],
-  pageWarnings?: readonly (readonly string[])[]
+  pageWarnings?: readonly (readonly string[])[],
+  footerWarnings?: readonly string[]
 ): string {
   const sections = pageTexts.flatMap((pageText, index) => {
     const text = pageText.trim();
     const warnings = pageWarnings?.[index] ?? [];
     if (!text && warnings.length === 0) return [];
-    const warnBlock = warnings.length
-      ? `\n\n> ⚠ ${warnings.join('\n> ⚠ ')}`
-      : '';
-    return [`## Page ${index + 1}\n\n${text}${warnBlock}`];
+    const parts: string[] = [];
+    if (text) parts.push(text);
+    if (warnings.length > 0) parts.push(`> ⚠ ${warnings.join('\n> ⚠ ')}`);
+    return [`## Page ${index + 1}\n\n${parts.join('\n\n')}`];
   });
-  return sections.length > 0 ? `${sections.join('\n\n')}\n` : '';
+  if (sections.length === 0) return '';
+  if (footerWarnings && footerWarnings.length > 0) {
+    sections.push(`> ⚠ ${footerWarnings.join('\n> ⚠ ')}`);
+  }
+  return `${sections.join('\n\n')}\n`;
 }
 
 export function buildPdfMarkdownFilename(sourceName: string): string {
@@ -515,10 +598,13 @@ export async function convertPdfToMarkdown(
       throw new Error('This PDF has no pages to convert.');
     }
 
+    const { OPS } = await import('pdfjs-dist');
+    const imageOps = new Set<number>([OPS.paintImageXObject, OPS.paintInlineImageXObject]);
+
     const pageTexts: string[] = [];
     const pageWarnings: string[][] = [];
-    const allWarnings: string[] = [];
     const warningKindCounts = new Map<string, number>();
+    let suppressedWarnings = 0;
 
     for (let pageNumber = 1; pageNumber <= pdfDoc.numPages; pageNumber += 1) {
       assertNotAborted(ctx.signal);
@@ -535,9 +621,9 @@ export async function convertPdfToMarkdown(
         // count via fnArray against the exported constants when present).
         let imageCount = 0;
         if (ops) {
-          const { OPS } = await import('pdfjs-dist');
-          const imageOps = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject]);
-          imageCount = ops.fnArray.filter((fn) => imageOps.has(fn)).length;
+          for (const fn of ops.fnArray) {
+            if (imageOps.has(fn)) imageCount += 1;
+          }
         }
         const struct = tree ? collectStructInfo(tree) : undefined;
         const result = extractPdfPage(content.items, struct, imageCount);
@@ -548,9 +634,10 @@ export async function convertPdfToMarkdown(
           const kind = w.replace(/\d+/g, '#');
           const seen = warningKindCounts.get(kind) ?? 0;
           warningKindCounts.set(kind, seen + 1);
-          return seen < 3;
+          if (seen < 3) return true;
+          suppressedWarnings += 1;
+          return false;
         }));
-        for (const w of result.warnings) allWarnings.push(`Page ${pageNumber}: ${w}`);
       } finally {
         page.cleanup();
       }
@@ -560,7 +647,13 @@ export async function convertPdfToMarkdown(
       });
     }
 
-    const markdown = buildPdfMarkdown(pageTexts, pageWarnings);
+    const footerWarnings =
+      suppressedWarnings > 0
+        ? [
+            `${suppressedWarnings} repeated warning${suppressedWarnings === 1 ? '' : 's'} on later pages were omitted.`,
+          ]
+        : undefined;
+    const markdown = buildPdfMarkdown(pageTexts, pageWarnings, footerWarnings);
     if (!pageTexts.some((t) => t.trim())) {
       throw new Error(
         'This PDF has no selectable text. Scanned pages are images and need text recognition (OCR) in a PDF app before conversion.'
@@ -578,7 +671,6 @@ export async function convertPdfToMarkdown(
       lineCount,
       originalBytes: input.file.size,
       outputBytes: blob.size,
-      warnings: allWarnings,
     };
   } finally {
     await destroyPdfJsDocument(pdfDoc);
