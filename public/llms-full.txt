@@ -1,6 +1,6 @@
 # Malaf — Full Product & Technical Reference
 
-> Malaf (https://malaf.omarbadr.tech/) is a free, source-available (all rights reserved; code published for viewing only), 100% client-side browser utility created by Omar Hany Badr for editing images, manipulating PDF documents, and converting Markdown and HTML. Every tool runs locally in browser memory using Web APIs and self-hosted JavaScript/WebAssembly-free libraries with zero server uploads, zero accounts, zero watermarks, and zero analytics scripts.
+> Malaf (https://malaf.omarbadr.tech/) is a free, open-source, 100% client-side browser utility created by Omar Hany Badr for editing images, manipulating PDF documents, and converting Markdown and HTML. Every tool runs locally in browser memory using Web APIs and self-hosted JavaScript/WebAssembly-free libraries with zero server uploads, zero accounts, zero watermarks, and zero analytics scripts.
 
 ## Overview & Privacy Architecture
 
