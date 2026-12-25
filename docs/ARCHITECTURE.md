@@ -113,7 +113,7 @@ vite-file/
 │   ├── sitemap.xml              # Canonical XML sitemap (18 indexable HTML routes)
 │   ├── llms.txt                 # Concise llmstxt.org summary for AI assistants & crawlers
 │   ├── llms-full.txt            # Detailed Markdown product & tool reference for GEO
-│   ├── favicon.svg              # Logo Concept #2
+│   ├── favicon.svg              # J2 Slit m small-size cut
 │   └── assets/
 │       ├── models/              # Planned location for lazy-loaded .glb models
 │       └── pdfjs/               # Self-hosted PDF.js worker, cmaps/, standard_fonts/

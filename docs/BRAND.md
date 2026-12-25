@@ -29,19 +29,14 @@ Lead with the concrete differentiator: **instant, private, local browser process
 
 ---
 
-## 2. Logo Direction — Concept #2 (Overlapping File Shapes)
+## 2. Logo — J2 Slit m
 
-**Concept:** Two crisp, overlapping rounded-rectangle file sheets with a subtle folded corner / notch — one tilted slightly behind the other — evoking combining, splitting, converting, and shaping files quickly.
+**Concept:** The `m` initial carrying the wordmark's own horizontal slit, a marigold segment sitting in the cut — a file, sliced and offset, still one thing. White glyph on a cobalt rounded-square tile (radius 25%).
 
-- **Geometry:**
-  - Two overlapping sheets on a `32 × 32` grid with `4px`–`5px` outer corner radius and a clean `2px` gap/knockout between layers so the silhouette reads cleanly at `16px` favicon size.
-  - Back sheet rotated `-8deg` (tilted playfully); front sheet upright (`0deg`) with subtle horizontal content lines or a crisp fold corner.
-- **Color Pairings:**
-  - **Primary Mark (Light Mode):** Front sheet in **Cobalt Ink** (`#2248E6`), back sheet in **Mint Sticker** (`#4AD4A3`) or **Marigold Sticker** (`#F7B93E`) with a crisp ground knockout.
-  - **Primary Mark (Dark Mode):** Front sheet in **Cobalt Azure** (`#669AFF`), folded corner in `#B8D2FF`, back sheet in **Jade Mint** (`#4FD6A8`).
-  - **Monochrome Mark:** Single-color `currentColor` using stroke/knockout overlap for high-contrast contexts and favicons.
-- **Wordmark:** `Malaf` set in **Bricolage Grotesque** (Weight `700`, tight `-0.025em` tracking), never split into two clashing colors or styled with a gradient text fill.
-- **Minimum Size & Clearspace:** Never render the mark smaller than `16px × 16px`; maintain clearspace equal to `25%` of the mark's width on all sides.
+- **Files:** `public/logo-mark.svg` (symbol) · `logo-mark-dark.svg` (reversed, glyph thinned ~3%) · `logo-mark-mono.svg` (cobalt mono) · `logo-horizontal.svg` / `logo-horizontal-dark.svg` (lockups) · `logo-stacked.svg` · `logo-wordmark.svg` (slit-cut wordmark, Bricolage Grotesque ExtraBold outlines — never retype). Favicon/app-icon set: `favicon.svg` (small-size cut) + `favicon.ico` + `favicon-32x32.png` + `apple-touch-icon.png` + `icon-192/512.png` + `maskable-512.png` + `site.webmanifest`.
+- **Color:** Cobalt `#2248E6` tile, white glyph, Marigold `#F7B93E` in the slit only. The tile carries its own background, so one version works on light and dark; use the on-dark lockup for wordmark text on dark.
+- **Minimum Size & Clearspace:** Symbol never below `16px` (small-size cut below `32px`); horizontal lockup `96px` wide minimum; clearspace = 1 × slit height (symbol: 1 × tile corner radius) on all sides.
+- **Don'ts:** No stretch, recolour, rotate, shadows/gradients, rearranging lockup parts, or removing the slit/offset.
 
 ---
 
@@ -159,7 +154,7 @@ Malaf is an **Operate-first** utility: the tool workspace and dropzone are the h
 
 ## 6. Core Component Primitives
 
-1. **Global Navigation:** Single sticky bar (`56px` height) with Concept #2 logo + `Malaf` wordmark, concise category links (`Image Tools`, `PDF Tools`), and a `Light / Dark / System` theme toggle. No login button, no pricing link.
+1. **Global Navigation:** Single sticky bar (`56px` height) with J2 Slit m logo + `Malaf` wordmark, concise category links (`Image Tools`, `PDF Tools`), and a `Light / Dark / System` theme toggle. No login button, no pricing link.
 2. **Local-First Dropzone:** Dashed `2px` border (`--border-strong`) transitioning to solid `--brand-primary` with `--brand-soft` tint on drag-over; keyboard-activatable `<button>` / `<label>` with explicit accepted formats and a quiet privacy line (`"Processed on your device. Never uploaded."`).
 3. **Tool Cards (Directory):** Clean flat cards (`--bg-surface`, `1px solid --border-subtle`) with category-tinted icon badge (`--cat-pdf-bg` or `--cat-image-bg`), direct verb title (`Merge PDF`, `Compress Image`), and a 1-line description.
 4. **Buttons:**
