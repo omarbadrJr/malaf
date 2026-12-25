@@ -42,6 +42,8 @@ import {
   normalizeHexColor,
   parseHexColorToRgb,
   sanitizeTextForWinAnsi,
+  segmentTextForPdfFonts,
+  type PdfFontRun,
 } from './markdown-utils.ts';
 
 interface InlineStyle {
@@ -588,6 +590,7 @@ interface FontSet {
   sansBoldItalic: PDFFont;
   mono: PDFFont;
   monoBold: PDFFont;
+  symbol: PDFFont;
 }
 
 interface PositionedPiece {
@@ -734,6 +737,7 @@ export async function renderPdfBlocksToPdf(
     sansBoldItalic: await doc.embedFont(StandardFonts.HelveticaBoldOblique),
     mono: await doc.embedFont(StandardFonts.Courier),
     monoBold: await doc.embedFont(StandardFonts.CourierBold),
+    symbol: await doc.embedFont(StandardFonts.Symbol),
   };
 
   const pageDims = PAGE_DIMENSIONS[options.pageSize];
@@ -752,6 +756,12 @@ export async function renderPdfBlocksToPdf(
     const res = sanitizeTextForWinAnsi(raw);
     substitutedGlyphCount += res.substitutedCount;
     return res.text;
+  };
+
+  const segmentPdfText = (raw: string): PdfFontRun[] => {
+    const res = segmentTextForPdfFonts(raw);
+    substitutedGlyphCount += res.substitutedCount;
+    return res.runs;
   };
 
   const appendLinkAnnotation = (
@@ -853,10 +863,9 @@ export async function renderPdfBlocksToPdf(
     };
 
     for (const span of spans) {
-      const cleaned = cleanWinAnsi(span.text);
-      const font = selectFont(fonts, span);
+      const baseFont = selectFont(fonts, span);
       const fontSize = span.code ? size * 0.92 : size;
-      const segments = cleaned.split('\n');
+      const segments = span.text.split('\n');
 
       for (let segIdx = 0; segIdx < segments.length; segIdx += 1) {
         if (segIdx > 0) {
@@ -867,33 +876,51 @@ export async function renderPdfBlocksToPdf(
         for (const tok of tokens) {
           const isSpace = /^\s+$/.test(tok);
           const normalizedTok = isSpace ? ' ' : tok;
-          const tokWidth = font.widthOfTextAtSize(normalizedTok, fontSize);
+          const runs = isSpace
+            ? [{ fontKind: 'winansi' as const, text: ' ' }]
+            : segmentPdfText(normalizedTok);
+          const measured = runs.map((run) => {
+            const runFont = run.fontKind === 'symbol' ? fonts.symbol : baseFont;
+            return {
+              text: run.text,
+              font: runFont,
+              width: runFont.widthOfTextAtSize(run.text, fontSize),
+            };
+          });
+          const tokWidth = measured.reduce((sum, entry) => sum + entry.width, 0);
 
           if (!isSpace && tokWidth > maxWidth) {
-            for (const ch of normalizedTok) {
-              const chW = font.widthOfTextAtSize(ch, fontSize);
+            for (const entry of measured) {
+              for (const ch of entry.text) {
+                const chW = entry.font.widthOfTextAtSize(ch, fontSize);
+                appendPiece({
+                  text: ch,
+                  font: entry.font,
+                  size: fontSize,
+                  width: chW,
+                  code: Boolean(span.code),
+                  link: Boolean(span.link),
+                  href: span.href ?? null,
+                  strike: Boolean(span.strike),
+                });
+              }
+            }
+          } else {
+            if (!isSpace && currentPieces.length > 0 && currentWidth + tokWidth > maxWidth) {
+              pushLine();
+            }
+            for (const entry of measured) {
               appendPiece({
-                text: ch,
-                font,
+                text: entry.text,
+                font: entry.font,
                 size: fontSize,
-                width: chW,
+                width: entry.width,
                 code: Boolean(span.code),
                 link: Boolean(span.link),
                 href: span.href ?? null,
                 strike: Boolean(span.strike),
               });
             }
-          } else {
-            appendPiece({
-              text: normalizedTok,
-              font,
-              size: fontSize,
-              width: tokWidth,
-              code: Boolean(span.code),
-              link: Boolean(span.link),
-              href: span.href ?? null,
-              strike: Boolean(span.strike),
-            });
           }
         }
       }
@@ -1129,24 +1156,39 @@ export async function renderPdfBlocksToPdf(
         const padding = 8;
         const innerWidth = contentWidth - padding * 2;
         const rawLines = block.text.split('\n');
-        const wrappedCodeLines: string[] = [];
+        const wrappedCodeLines: PdfFontRun[][] = [];
+
+        const pushCodeChar = (line: PdfFontRun[], kind: PdfFontRun['fontKind'], ch: string): void => {
+          const prev = line[line.length - 1];
+          if (prev && prev.fontKind === kind) {
+            prev.text += ch;
+          } else {
+            line.push({ fontKind: kind, text: ch });
+          }
+        };
 
         for (const rawLine of rawLines) {
-          const cleaned = cleanWinAnsi(rawLine.replace(/\t/g, '  '));
-          if (!cleaned) {
-            wrappedCodeLines.push('');
+          const runs = segmentPdfText(rawLine.replace(/\t/g, '  '));
+          if (runs.length === 0) {
+            wrappedCodeLines.push([]);
             continue;
           }
-          let chunk = '';
-          for (const ch of cleaned) {
-            if (fonts.mono.widthOfTextAtSize(chunk + ch, codeSize) > innerWidth && chunk) {
-              wrappedCodeLines.push(chunk);
-              chunk = ch;
-            } else {
-              chunk += ch;
+          let curLine: PdfFontRun[] = [];
+          let curWidth = 0;
+          for (const run of runs) {
+            const runFont = run.fontKind === 'symbol' ? fonts.symbol : fonts.mono;
+            for (const ch of run.text) {
+              const chW = runFont.widthOfTextAtSize(ch, codeSize);
+              if (curWidth + chW > innerWidth && curLine.length > 0) {
+                wrappedCodeLines.push(curLine);
+                curLine = [];
+                curWidth = 0;
+              }
+              pushCodeChar(curLine, run.fontKind, ch);
+              curWidth += chW;
             }
           }
-          if (chunk) wrappedCodeLines.push(chunk);
+          if (curLine.length > 0) wrappedCodeLines.push(curLine);
         }
 
         // Split long code blocks cleanly across pages if needed
@@ -1175,15 +1217,18 @@ export async function renderPdfBlocksToPdf(
           });
 
           let lineY = cursorY - padding - codeSize;
-          for (const textLine of slice) {
-            if (textLine) {
-              currentPage.drawText(textLine, {
-                x: margin + padding,
+          for (const codeRuns of slice) {
+            let lineX = margin + padding;
+            for (const run of codeRuns) {
+              const runFont = run.fontKind === 'symbol' ? fonts.symbol : fonts.mono;
+              currentPage.drawText(run.text, {
+                x: lineX,
                 y: lineY,
                 size: codeSize,
-                font: fonts.mono,
+                font: runFont,
                 color: INK_PRIMARY,
               });
+              lineX += runFont.widthOfTextAtSize(run.text, codeSize);
             }
             lineY -= lineHeight;
           }

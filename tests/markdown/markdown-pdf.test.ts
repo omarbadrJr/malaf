@@ -71,7 +71,7 @@ test('markdownTokensToPdfBlocks + renderPdfBlocksToPdf produces valid selectable
 test('renderPdfBlocksToPdf paginates long documents across Letter pages cleanly and skips unsafe HTML/external images', async () => {
   const repeatedParagraphs = Array.from(
     { length: 65 },
-    (_, i) => `Paragraph ${i + 1}: **Bold item** with *italic text* and unicode arrow → test.`
+    (_, i) => `Paragraph ${i + 1}: **Bold item** with *italic text* and unicode arrow → ℝ test.`
   ).join('\n\n');
 
   const md = [
@@ -364,4 +364,40 @@ test('renderPdfBlocksToPdf strips GPS/XMP/trailing metadata from embedded JPEG a
     .join('\n');
   assert.match(decodedContent, /0\.0000000000000000\d* -1 1 0\.0000000000000000\d* 0 0 cm|0 -1 1 0 0 0 cm/);
   assert.match(decodedContent, /120 0 0 80 0 0 cm/);
+});
+
+test('renderPdfBlocksToPdf embeds StandardFonts.Symbol for Greek and math prose with zero substitutions', async () => {
+  const md = 'Math prose: α + β ≤ ∑ x_i → ∞ ∈ S\n\n```\nλ -> μ (≤ ∞)\n```';
+  const tokens = await lexMarkdownTokens(md);
+  const blocks = markdownTokensToPdfBlocks(tokens);
+
+  const result = await renderPdfBlocksToPdf(
+    blocks,
+    {
+      pageSize: 'a4',
+      margins: 'normal',
+      fontScale: 'standard',
+      includePageNumbers: true,
+    },
+    createTestContext(),
+    'Symbol Test',
+    'symbols.md',
+    Buffer.byteLength(md)
+  );
+
+  assert.equal(result.substitutedGlyphCount, 0);
+
+  const parsed = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()), {
+    updateMetadata: false,
+  });
+  const resources = parsed.getPage(0).node.Resources();
+  const fontsObj = resources?.get(PDFName.of('Font'));
+  assert.ok(fontsObj, 'Expected Font dictionary on page 1');
+  const fontsDict = parsed.context.lookup(fontsObj, PDFDict);
+  const baseFonts = fontsDict.values().map((ref) => {
+    const fDict = parsed.context.lookup(ref, PDFDict);
+    const base = fDict.get(PDFName.of('BaseFont'));
+    return base instanceof PDFName ? base.decodeText() : '';
+  });
+  assert.ok(baseFonts.includes('Symbol'), `Expected Symbol font in ${baseFonts.join(', ')}`);
 });

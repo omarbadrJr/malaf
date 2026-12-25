@@ -11,6 +11,7 @@ import {
   escapeHtml,
   extractDocumentTitle,
   isDarkHexColor,
+  isPdfSymbolCodePoint,
   isSafeExportImageUrl,
   isSafeLinkUrl,
   isSafePreviewImageUrl,
@@ -20,6 +21,7 @@ import {
   parseHexColorToRgb,
   readTextFileSafely,
   sanitizeTextForWinAnsi,
+  segmentTextForPdfFonts,
   slugifyMarkdownHeading,
   validateHtmlFile,
   validateMarkdownFile,
@@ -112,6 +114,10 @@ test('sanitizeTextForWinAnsi maps symbols cleanly and preserves Latin-1 + Window
   assert.equal(res.text, 'Step A -> Step B [x] café — ???');
   assert.equal(res.substitutedCount, 5);
 
+  const fallback = sanitizeTextForWinAnsi('⚠ ℝ ə');
+  assert.equal(fallback.text, '[!] R e');
+  assert.equal(fallback.substitutedCount, 3);
+
   const clean = sanitizeTextForWinAnsi('Simple Latin-1: naïve — “quoted” €5');
   assert.equal(clean.substitutedCount, 0);
 
@@ -127,6 +133,28 @@ test('box-drawing characters fall back to aligned ASCII for directory trees', ()
   const res = sanitizeTextForWinAnsi(tree);
   assert.equal(res.text, 'src/\n|-- app.ts\n|   `-- main.ts\n`-- index.ts');
   assert.equal(res.substitutedCount, 10);
+});
+
+test('segmentTextForPdfFonts keeps Greek and math glyphs in Symbol font runs and falls back cleanly', () => {
+  for (const sym of ['α', '∑', '≤', '→', '∞', '∈']) {
+    const code = sym.codePointAt(0);
+    assert.ok(code !== undefined && isPdfSymbolCodePoint(code), `Expected Symbol support for ${sym}`);
+  }
+  for (const nonSym of ['A', 'é', 'ℝ', '⚠']) {
+    const code = nonSym.codePointAt(0);
+    assert.ok(code !== undefined && !isPdfSymbolCodePoint(code), `Did not expect Symbol support for ${nonSym}`);
+  }
+
+  const mathText = 'x ≤ ∑ α → ∞';
+  const segmented = segmentTextForPdfFonts(mathText);
+  assert.equal(segmented.substitutedCount, 0);
+  assert.equal(segmented.runs.map((r) => r.text).join(''), mathText);
+  assert.ok(segmented.runs.some((r) => r.fontKind === 'symbol'));
+  assert.ok(segmented.runs.some((r) => r.fontKind === 'winansi'));
+
+  const extra = segmentTextForPdfFonts('ℝ ℕ ℤ ℂ ℚ ə ⚠');
+  assert.equal(extra.substitutedCount, 7);
+  assert.deepEqual(extra.runs, [{ fontKind: 'winansi', text: 'R N Z C Q e [!]' }]);
 });
 
 test('heading slugs dedupe predictably and match GitHub-style fragments', () => {

@@ -37,6 +37,13 @@ const UNICODE_ASCII_FALLBACKS: Readonly<Record<string, string>> = {
   '\u2264': '<=',
   '\u2265': '>=',
   '\u2212': '-',
+  '\u26A0': '[!]',
+  '\u211D': 'R',
+  '\u2115': 'N',
+  '\u2124': 'Z',
+  '\u2102': 'C',
+  '\u211A': 'Q',
+  '\u0259': 'e',
   '\u2500': '-',
   '\u2501': '-',
   '\u2504': '-',
@@ -635,11 +642,87 @@ ${sanitizedBodyHtml}
 `;
 }
 
+export type PdfFontKind = 'winansi' | 'symbol';
+
+export interface PdfFontRun {
+  fontKind: PdfFontKind;
+  text: string;
+}
+
+// Verified non-PUA Unicode code points supported natively by pdf-lib's StandardFonts.Symbol.
+const PDF_SYMBOL_CODES = new Set<number>([
+  0x0391, 0x0392, 0x0393, 0x0394, 0x0395, 0x0396, 0x0397, 0x0398,
+  0x0399, 0x039a, 0x039b, 0x039c, 0x039d, 0x039e, 0x039f, 0x03a0,
+  0x03a1, 0x03a3, 0x03a4, 0x03a5, 0x03a6, 0x03a7, 0x03a8, 0x03a9,
+  0x03b1, 0x03b2, 0x03b3, 0x03b4, 0x03b5, 0x03b6, 0x03b7, 0x03b8,
+  0x03b9, 0x03ba, 0x03bb, 0x03bc, 0x03bd, 0x03be, 0x03bf, 0x03c0,
+  0x03c1, 0x03c2, 0x03c3, 0x03c4, 0x03c5, 0x03c6, 0x03c7, 0x03c8,
+  0x03c9, 0x03d1, 0x03d2, 0x03d5, 0x03d6,
+  0x2032, 0x2033, 0x2044,
+  0x2111, 0x2118, 0x211c, 0x2126, 0x2135,
+  0x2190, 0x2191, 0x2192, 0x2193, 0x2194, 0x21b5,
+  0x21d0, 0x21d1, 0x21d2, 0x21d3, 0x21d4,
+  0x2200, 0x2202, 0x2203, 0x2205, 0x2206, 0x2207, 0x2208, 0x2209,
+  0x220b, 0x220f, 0x2211, 0x2212, 0x2215, 0x2217, 0x221a, 0x221d,
+  0x221e, 0x2220, 0x2227, 0x2228, 0x2229, 0x222a, 0x222b, 0x2234,
+  0x223c, 0x2245, 0x2248, 0x2260, 0x2261, 0x2264, 0x2265, 0x2282,
+  0x2283, 0x2284, 0x2286, 0x2287, 0x2295, 0x2297, 0x22a5, 0x22c5,
+  0x2320, 0x2321, 0x2329, 0x232a, 0x25ca,
+  0x2660, 0x2663, 0x2665, 0x2666,
+]);
+
+export function isPdfSymbolCodePoint(code: number): boolean {
+  return PDF_SYMBOL_CODES.has(code);
+}
+
 export function isWinAnsiCodePoint(code: number): boolean {
   if (code === 0x09 || code === 0x0a || code === 0x0d) return true;
   if (code >= 0x20 && code <= 0x7e) return true;
   if (code >= 0xa0 && code <= 0xff) return true;
   return WINDOWS_1252_EXTRA_CODES.has(code);
+}
+
+export function segmentTextForPdfFonts(input: string): {
+  runs: PdfFontRun[];
+  substitutedCount: number;
+} {
+  const runs: PdfFontRun[] = [];
+  let substitutedCount = 0;
+
+  const pushRun = (fontKind: PdfFontKind, text: string): void => {
+    if (!text) return;
+    const prev = runs[runs.length - 1];
+    if (prev && prev.fontKind === fontKind) {
+      prev.text += text;
+    } else {
+      runs.push({ fontKind, text });
+    }
+  };
+
+  for (const ch of input) {
+    const code = ch.codePointAt(0);
+    if (code === undefined) continue;
+    if (isWinAnsiCodePoint(code)) {
+      pushRun('winansi', ch);
+      continue;
+    }
+    if (isPdfSymbolCodePoint(code)) {
+      pushRun('symbol', ch);
+      continue;
+    }
+    const mapped = UNICODE_ASCII_FALLBACKS[ch];
+    if (mapped !== undefined) {
+      pushRun('winansi', mapped);
+      if (mapped !== '' && mapped !== ' ') {
+        substitutedCount += 1;
+      }
+      continue;
+    }
+    pushRun('winansi', '?');
+    substitutedCount += 1;
+  }
+
+  return { runs, substitutedCount };
 }
 
 export function sanitizeTextForWinAnsi(input: string): {
