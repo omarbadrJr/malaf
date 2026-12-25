@@ -172,7 +172,7 @@
             Metadata and EXIF handling
           </h2>
           <p class="text-base leading-[1.55] text-ink">
-            Image tools re-encode images through the browser Canvas API, which strips EXIF metadata (such as camera details and location tags) by default while applying EXIF orientation so portrait photos export upright. PDF metadata preservation varies by source document structure.
+            When JPEG pixels pass through unchanged (Convert Image JPEG to JPEG at 95% or higher, Images to PDF, and Markdown to PDF), Malaf strips EXIF, GPS, XMP, IPTC, comment segments, and trailing bytes directly without re-encoding pixels, preserving ICC profiles, Adobe APP14, and orientation (applied as PDF rotation in PDFs). When an image is re-encoded through the browser Canvas API, metadata is stripped while portrait photos export upright. PDF metadata preservation varies by source document structure.
           </p>
         </section>
 

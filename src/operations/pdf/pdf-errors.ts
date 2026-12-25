@@ -4,6 +4,13 @@ export const ENCRYPTED_PDF_MESSAGE =
 export const UNREADABLE_PDF_MESSAGE =
   "This file couldn't be read. It may be damaged or not really a PDF file. Try exporting it again.";
 
+export class PdfRenderError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PdfRenderError';
+  }
+}
+
 export function isAbortError(error: unknown): boolean {
   return (
     (error instanceof DOMException && error.name === 'AbortError') ||
@@ -14,6 +21,10 @@ export function isAbortError(error: unknown): boolean {
 export function classifyPdfError(error: unknown): Error {
   if (isAbortError(error)) {
     return error instanceof Error ? error : new DOMException('Operation cancelled.', 'AbortError');
+  }
+
+  if (error instanceof PdfRenderError) {
+    return error;
   }
 
   const name = error instanceof Error ? error.name : '';

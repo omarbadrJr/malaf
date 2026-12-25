@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  IMAGE_QUALITY_POLICY,
   checkCanvasPixelLimit,
+  checkSourceDecodePixelLimit,
+  clampImageQuality,
   validateFileSize,
   validateFileType,
 } from '../../src/operations/shared/file-validation.ts';
@@ -38,18 +41,48 @@ test('validateFileSize checks byte boundary', () => {
   assert.equal(over.ok, false);
 });
 
-test('checkCanvasPixelLimit enforces mobile Safari ~16.7 MP ceiling with approved copy', () => {
-  assert.deepEqual(checkCanvasPixelLimit(4000, 4175), { ok: true }); // exact 16,700,000
+test('IMAGE_QUALITY_POLICY centralizes quality defaults, clamping, pixel tiers, and deferred zone', () => {
+  assert.equal(IMAGE_QUALITY_POLICY.defaultExportQuality, 0.95);
+  assert.equal(IMAGE_QUALITY_POLICY.defaultExportQualityPercent, 95);
+  assert.equal(IMAGE_QUALITY_POLICY.defaultCompressQuality, 0.8);
+  assert.equal(IMAGE_QUALITY_POLICY.desktopMaxCanvasPixels, 50_000_000);
+  assert.equal(IMAGE_QUALITY_POLICY.mobileMaxCanvasPixels, 16_700_000);
+  assert.equal(IMAGE_QUALITY_POLICY.pdfTotalWarningPixels, 200_000_000);
+  assert.equal(IMAGE_QUALITY_POLICY.mobileMiddleZoneEnabled, false);
 
-  const over = checkCanvasPixelLimit(5000, 5000);
-  assert.equal(over.ok, false);
-  if (!over.ok) {
-    assert.match(over.message, /5000 × 5000 \(about 25\.0 MP\)/);
-    assert.match(over.message, /below 16\.7 MP/);
+  assert.equal(clampImageQuality(undefined), 0.95);
+  assert.equal(clampImageQuality(Number.NaN), 0.95);
+  assert.equal(clampImageQuality(0.02), 0.1);
+  assert.equal(clampImageQuality(1.5), 1.0);
+  assert.equal(clampImageQuality(0.88), 0.88);
+});
+
+test('checkCanvasPixelLimit enforces desktop 50 MP and mobile 16.7 MP tiers', () => {
+  assert.deepEqual(checkCanvasPixelLimit(5000, 10000, { tier: 'desktop' }), { ok: true });
+  const desktopOver = checkCanvasPixelLimit(7100, 7100, { tier: 'desktop' });
+  assert.equal(desktopOver.ok, false);
+  if (!desktopOver.ok) {
+    assert.match(desktopOver.message, /7100 × 7100 \(about 50\.4 MP\)/);
+    assert.match(desktopOver.message, /50 MP limit on this device/);
+  }
+
+  assert.deepEqual(checkCanvasPixelLimit(4000, 4175, { tier: 'mobile' }), { ok: true });
+  const mobileOver = checkCanvasPixelLimit(5000, 5000, { tier: 'mobile' });
+  assert.equal(mobileOver.ok, false);
+  if (!mobileOver.ok) {
+    assert.match(mobileOver.message, /5000 × 5000 \(about 25\.0 MP\)/);
+    assert.match(mobileOver.message, /16\.7 MP limit on this device/);
   }
 
   assert.equal(checkCanvasPixelLimit(0, 100).ok, false);
   assert.equal(checkCanvasPixelLimit(Number.NaN, 100).ok, false);
+});
+
+test('checkSourceDecodePixelLimit allows above-output-limit sources for resize and crop', () => {
+  assert.deepEqual(checkSourceDecodePixelLimit(8000, 7500, { tier: 'desktop' }), { ok: true }); // 60 MP
+  assert.equal(checkSourceDecodePixelLimit(12000, 11000, { tier: 'desktop' }).ok, false); // 132 MP
+  assert.deepEqual(checkSourceDecodePixelLimit(8000, 6000, { tier: 'mobile' }), { ok: true }); // 48 MP
+  assert.equal(checkSourceDecodePixelLimit(8000, 7500, { tier: 'mobile' }).ok, false); // 60 MP
 });
 
 test('formatFileSize formats with non-breaking space', () => {

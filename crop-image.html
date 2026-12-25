@@ -80,7 +80,7 @@
                 "name": "Can I crop portrait phone photos without orientation bugs or EXIF leaks?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. Portrait phone photos decode upright according to EXIF orientation before cropping, and exporting through the browser Canvas strips embedded EXIF camera and location metadata by default."
+                  "text": "Yes. Portrait phone photos decode upright according to EXIF orientation before cropping, and exporting strips GPS and camera metadata while keeping orientation when pixels are unchanged."
                 }
               },
               {
@@ -88,7 +88,7 @@
                 "name": "What keyboard shortcuts and pixel limits apply in Crop Image?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Focus the crop frame or any corner/edge handle and press Arrow keys (or Shift+Arrow) to adjust pixels without a mouse, and use Ctrl/Cmd+Z or Shift+Z to undo or redo edits. Photos exceeding roughly 16.7 MP may need resizing first to respect mobile Safari Canvas memory limits."
+                  "text": "Focus the crop frame or any corner/edge handle and press Arrow keys (or Shift+Arrow) to adjust pixels without a mouse, and use Ctrl/Cmd+Z or Shift+Z to undo or redo edits. Output limits are 50 MP on desktop and 16.7 MP on phones and tablets; larger source images can still be opened and cropped down."
                 }
               }
             ]
@@ -160,7 +160,7 @@
           Trim your image to preset aspect ratios or exact pixel dimensions, rotate in 90° steps, or flip horizontally and vertically.
         </p>
         <p class="mt-1.5 text-sm text-muted">
-          Works with JPG, PNG, and WebP. Very large photos (over about 16.7 MP) may not open on iPhone.
+          Works with JPG, PNG, and WebP. Output limits are 50 MP on desktop and 16.7 MP on phones and tablets; larger sources can still be opened and cropped down.
         </p>
       </div>
 
@@ -184,7 +184,7 @@
               Can I crop portrait phone photos without orientation bugs or EXIF leaks?
             </h3>
             <p class="mt-1.5 text-sm leading-[1.55] text-muted">
-              Yes. Portrait phone photos decode upright according to EXIF orientation before cropping, and exporting through the browser Canvas strips embedded EXIF camera and location metadata by default.
+              Yes. Portrait phone photos decode upright according to EXIF orientation before cropping, and exporting strips GPS and camera metadata while keeping orientation when pixels are unchanged.
             </p>
           </div>
           <div class="rounded-[10px] border border-borderSubtle bg-surface p-4">
@@ -192,7 +192,7 @@
               What keyboard shortcuts and pixel limits apply in Crop Image?
             </h3>
             <p class="mt-1.5 text-sm leading-[1.55] text-muted">
-              Focus the crop frame or any corner/edge handle and press Arrow keys (or Shift+Arrow) to adjust pixels without a mouse, and use Ctrl/Cmd+Z or Shift+Z to undo or redo edits. Photos exceeding roughly 16.7 MP may need resizing first to respect mobile Safari Canvas memory limits.
+              Focus the crop frame or any corner/edge handle and press Arrow keys (or Shift+Arrow) to adjust pixels without a mouse, and use Ctrl/Cmd+Z or Shift+Z to undo or redo edits. Output limits are 50 MP on desktop and 16.7 MP on phones and tablets; larger source images can still be opened and cropped down.
             </p>
           </div>
         </div>

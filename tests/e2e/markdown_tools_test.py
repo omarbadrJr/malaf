@@ -880,6 +880,84 @@ def verify_singular_pluralization(browser: Browser, base_url: str, errors: list[
     context.close()
 
 
+def verify_markdown_pdf_image_quality_and_privacy(
+    browser: Browser, base_url: str, errors: list[str]
+) -> None:
+    context = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
+    page = context.new_page()
+    attach_security_and_error_guards(page, errors)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        page.goto(f"{base_url}/markdown-to-pdf", wait_until="networkidle")
+
+        # 1. Oversized WebP surfaces explicit limit error immediately instead of silently downscaling
+        webp = bytearray(30)
+        webp[0:4] = b"RIFF"
+        webp[8:12] = b"WEBP"
+        webp[12:16] = b"VP8X"
+        wm1, hm1 = 7999, 6999  # 8000x7000 = 56 MP > 50 MP desktop limit
+        webp[24:27] = wm1.to_bytes(3, "little")
+        webp[27:30] = hm1.to_bytes(3, "little")
+        huge_webp = tmp / "huge.webp"
+        huge_webp.write_bytes(bytes(webp))
+
+        page.locator("[data-markdown-paste-trigger]").click()
+        page.locator("[data-md-pdf-local-images-input]").set_input_files(str(huge_webp))
+        expect(page.locator('[data-md-pdf-local-images-error] [data-inline-alert="error"]')).to_contain_text(
+            "huge.webp is 8000 × 7000"
+        )
+        expect(page.locator("[data-md-pdf-local-images-list]")).to_be_empty()
+
+        # 2. Dirty EXIF-6 JPEG embeds stripped of GPS/XMP/COM/trailing and renders upright in PDF preview
+        raw = page.evaluate(
+            """() => {
+              const c = document.createElement('canvas');
+              c.width = 120; c.height = 80;
+              const ctx = c.getContext('2d');
+              ctx.fillStyle = '#FF0000'; ctx.fillRect(0, 0, 60, 40);
+              ctx.fillStyle = '#00FF00'; ctx.fillRect(60, 0, 60, 40);
+              ctx.fillStyle = '#0000FF'; ctx.fillRect(0, 40, 60, 40);
+              ctx.fillStyle = '#FFFF00'; ctx.fillRect(60, 40, 60, 40);
+              const bin = atob(c.toDataURL('image/jpeg', 0.95).split(',')[1]);
+              return Array.from(bin, (ch) => ch.charCodeAt(0));
+            }"""
+        )
+        base = bytes(raw)
+        def mk_seg(marker: int, payload: bytes) -> bytes:
+            n = len(payload) + 2
+            return bytes([0xFF, marker, (n >> 8) & 0xFF, n & 0xFF]) + payload
+        exif_gps = (
+            b"Exif\x00\x00II*\x00\x08\x00\x00\x00\x02\x00"
+            b"\x12\x01\x03\x00\x01\x00\x00\x00\x06\x00\x00\x00"
+            b"\x25\x88\x04\x00\x01\x00\x00\x00\x26\x00\x00\x00"
+            b"\x00\x00\x00\x00GPS-SECRET-MD"
+        )
+        dirty_jpg = tmp / "portrait-md.jpg"
+        dirty_jpg.write_bytes(
+            base[:2]
+            + mk_seg(0xE1, exif_gps)
+            + mk_seg(0xFE, b"COM-SECRET-MD")
+            + base[2:]
+            + b"TRAILING-SECRET-MD"
+        )
+        page.locator("[data-md-pdf-source]").fill("# Photo\n\n![Portrait](portrait-md.jpg)")
+        page.locator("[data-md-pdf-local-images-input]").set_input_files(str(dirty_jpg))
+        expect(page.locator("[data-md-pdf-local-images-list]")).to_contain_text("portrait-md.jpg")
+        page.locator("[data-md-pdf-submit]").click()
+        expect(page.locator("[data-md-pdf-result]")).to_be_visible()
+        with page.expect_download() as dl_info:
+            page.locator("[data-result-download]").click()
+        out_pdf = tmp / "portrait-md.pdf"
+        dl_info.value.save_as(str(out_pdf))
+        pdf_bytes = out_pdf.read_bytes()
+        for secret in (b"GPS-SECRET-MD", b"COM-SECRET-MD", b"TRAILING-SECRET-MD", b"Exif\x00\x00"):
+            assert secret not in pdf_bytes, f"Leaked {secret!r} into Markdown PDF output"
+
+    assert_clean_security_state(page, errors)
+    context.close()
+
+
 def main() -> None:
     env_url = (
         os.environ.get("VITE_FILE_BASE_URL")
@@ -903,6 +981,7 @@ def main() -> None:
                 verify_markdown_editor(browser, base_url, errors)
                 verify_html_to_markdown(browser, base_url, errors)
                 verify_singular_pluralization(browser, base_url, errors)
+                verify_markdown_pdf_image_quality_and_privacy(browser, base_url, errors)
             finally:
                 browser.close()
     finally:

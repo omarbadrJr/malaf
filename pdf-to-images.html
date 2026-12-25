@@ -51,7 +51,7 @@
             "author": { "@type": "Person", "name": "Omar Hany Badr", "url": "https://omarbadr.tech" },
             "featureList": [
               "Render PDF pages to PNG or JPEG locally using self-hosted PDF.js and HTML5 Canvas",
-              "Selectable resolution scale and quality settings",
+              "Selectable resolution presets (Fast & small, Balanced, High, Ultra) with preflight checks",
               "Package multi-page exports into a single ZIP file with fflate"
             ],
             "isPartOf": { "@type": "WebSite", "name": "Malaf", "url": "https://malaf.omarbadr.tech/" }
@@ -71,7 +71,7 @@
                 "name": "Which image formats can PDF to Images export?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Malaf renders PDF pages locally with PDF.js onto an HTML5 Canvas and exports either crisp PNG images or smaller JPEG images, bundling multi-page exports automatically into one ZIP archive."
+                  "text": "Malaf renders PDF pages locally with PDF.js onto an HTML5 Canvas and exports either lossless PNG images or smaller JPEG images, bundling multi-page exports automatically into one ZIP archive."
                 }
               },
               {
@@ -151,30 +151,30 @@
           Render PDF pages to PNG or JPEG locally in your browser and download multi-page exports as a single ZIP.
         </p>
         <p class="mt-1.5 text-sm text-muted">
-          Works with standard unencrypted PDF files. Password-protected PDFs must be unlocked first.
+          Works with standard unencrypted PDF files. Per-page export limits are 50 MP on desktop and 16.7 MP on phones and tablets. Password-protected PDFs must be unlocked first.
         </p>
       </div>
 
       <div data-pdf-to-images-app></div>
 
       <section class="mt-14 border-t border-borderSubtle pt-10" aria-labelledby="tool-faq-heading">
-        <div class="max-w-[68ch] space-y-4">
+        <div class="max-w-[58ch] space-y-4">
           <h2 id="tool-faq-heading" class="font-display text-[1.375rem] font-semibold leading-[1.25] tracking-[-0.015em] text-ink">
             About PDF to Images
           </h2>
           <div class="rounded-[10px] border border-borderSubtle bg-surface p-4">
-            <h3 class="font-display text-base font-semibold text-ink">
+            <h3 class="font-display text-base font-semibold text-balance text-ink">
               Which image formats can PDF to Images export?
             </h3>
-            <p class="mt-1.5 text-sm leading-[1.55] text-muted">
-              Malaf renders PDF pages locally with PDF.js onto an HTML5 Canvas and exports either crisp PNG images or smaller JPEG images, bundling multi-page exports automatically into one ZIP archive.
+            <p class="mt-1.5 text-sm leading-[1.55] text-pretty text-muted">
+              Malaf renders PDF pages locally with PDF.js onto an HTML5 Canvas and exports either lossless PNG images or smaller JPEG images, bundling multi-page exports automatically into one ZIP archive.
             </p>
           </div>
           <div class="rounded-[10px] border border-borderSubtle bg-surface p-4">
-            <h3 class="font-display text-base font-semibold text-ink">
+            <h3 class="font-display text-base font-semibold text-balance text-ink">
               Can I edit exported PDF pages further in Malaf?
             </h3>
-            <p class="mt-1.5 text-sm leading-[1.55] text-muted">
+            <p class="mt-1.5 text-sm leading-[1.55] text-pretty text-muted">
               Yes. When exporting a single PDF page image, click Use in another tool on the result panel to open it straight in Crop Image, Resize Image, Convert Image, or Compress Image without saving manually.
             </p>
           </div>

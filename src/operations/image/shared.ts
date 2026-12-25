@@ -1,3 +1,4 @@
+import { clampImageQuality } from '../shared/file-validation.ts';
 import {
   getFormatDisplayLabel,
   getTransformedDimensions,
@@ -94,9 +95,7 @@ export function canvasToVerifiedBlob(
   quality?: number
 ): Promise<Blob> {
   const clampedQuality =
-    mimeType === 'image/png'
-      ? undefined
-      : Math.min(0.95, Math.max(0.1, quality ?? 0.85));
+    mimeType === 'image/png' ? undefined : clampImageQuality(quality);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(

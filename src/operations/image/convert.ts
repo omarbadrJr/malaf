@@ -1,10 +1,16 @@
-import { checkCanvasPixelLimit, validateFileType } from '../shared/file-validation.ts';
+import {
+  IMAGE_QUALITY_POLICY,
+  checkCanvasPixelLimit,
+  probeCanvasCapability,
+  validateFileType,
+} from '../shared/file-validation.ts';
 import type { OperationContext } from '../shared/operation-types.ts';
 import {
   buildImageOutputFilename,
   calculateSavingsPercent,
   type ImageFormat,
 } from './image-math.ts';
+import { isJpegBytes, stripJpegMetadata } from './jpeg-metadata.ts';
 import {
   ALLOWED_IMAGE_EXTS,
   ALLOWED_IMAGE_MIMES,
@@ -49,6 +55,33 @@ export async function convertImage(
 
   const bgColor = input.backgroundColor?.trim() || '#FFFFFF';
 
+  // Preserve original JPEG pixels with private metadata stripped when quality is untouched.
+  if (
+    input.format === 'image/jpeg' &&
+    input.quality >= IMAGE_QUALITY_POLICY.defaultExportQuality
+  ) {
+    const rawBytes = new Uint8Array(await input.file.arrayBuffer());
+    assertNotAborted(ctx.signal);
+    if (isJpegBytes(rawBytes)) {
+      const stripped = stripJpegMetadata(rawBytes, { keepOrientationExif: true });
+      if (stripped) {
+        const blob = new Blob([new Uint8Array(stripped.bytes)], { type: 'image/jpeg' });
+        const originalBytes = input.file.size;
+        const outputBytes = blob.size;
+        return {
+          blob,
+          mimeType: 'image/jpeg',
+          filename: buildImageOutputFilename(input.file.name, 'converted', 'image/jpeg'),
+          originalBytes,
+          outputBytes,
+          width: stripped.uprightWidth,
+          height: stripped.uprightHeight,
+          savingsPercent: calculateSavingsPercent(originalBytes, outputBytes),
+        };
+      }
+    }
+  }
+
   let bitmap: ImageBitmap | null = null;
   const canvas = document.createElement('canvas');
 
@@ -60,6 +93,11 @@ export async function convertImage(
     const pixelCheck = checkCanvasPixelLimit(width, height);
     if (!pixelCheck.ok) {
       throw new Error(pixelCheck.message);
+    }
+
+    const probe = probeCanvasCapability(width, height);
+    if (!probe.ok) {
+      throw new Error(probe.message);
     }
 
     canvas.width = width;

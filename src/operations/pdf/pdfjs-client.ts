@@ -1,8 +1,8 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { canvasToVerifiedBlob } from '../image/shared.ts';
-import { checkCanvasPixelLimit } from '../shared/file-validation.ts';
-import { classifyPdfError } from './pdf-errors.ts';
-import { normalizeRotation } from './pdf-math.ts';
+import { checkCanvasPixelLimit, type DeviceCanvasTier } from '../shared/file-validation.ts';
+import { PdfRenderError, classifyPdfError } from './pdf-errors.ts';
+import { normalizeRotation, type PdfPageSizePt } from './pdf-math.ts';
 
 export async function openPdfJsDocument(bytes: Uint8Array): Promise<PDFDocumentProxy> {
   const pdfjs = await import('pdfjs-dist');
@@ -38,11 +38,32 @@ export async function destroyPdfJsDocument(pdfDoc: PDFDocumentProxy): Promise<vo
   }
 }
 
+export async function inspectPdfPageSizes(
+  pdfDoc: PDFDocumentProxy
+): Promise<PdfPageSizePt[]> {
+  const sizes: PdfPageSizePt[] = [];
+  for (let pageNumber = 1; pageNumber <= pdfDoc.numPages; pageNumber += 1) {
+    const page = await pdfDoc.getPage(pageNumber);
+    try {
+      const viewport = page.getViewport({ scale: 1 });
+      sizes.push({
+        pageNumber,
+        widthPt: viewport.width,
+        heightPt: viewport.height,
+      });
+    } finally {
+      page.cleanup();
+    }
+  }
+  return sizes;
+}
+
 export interface RenderPdfPageOptions {
   scale?: number;
   maxEdge?: number;
   rotationDelta?: number;
   backgroundColor?: string;
+  tier?: DeviceCanvasTier;
 }
 
 export interface RenderedPdfCanvas {
@@ -71,9 +92,12 @@ export async function renderPdfPageToCanvas(
     const width = Math.max(1, Math.round(viewport.width));
     const height = Math.max(1, Math.round(viewport.height));
 
-    const pixelCheck = checkCanvasPixelLimit(width, height);
+    const pixelCheck = checkCanvasPixelLimit(width, height, {
+      tier: options.tier,
+      subject: `Page ${pageNumber}`,
+    });
     if (!pixelCheck.ok) {
-      throw new Error(pixelCheck.message);
+      throw new PdfRenderError(pixelCheck.message);
     }
 
     canvas.width = width;
@@ -81,10 +105,13 @@ export async function renderPdfPageToCanvas(
 
     const background = options.backgroundColor?.trim() || '#FFFFFF';
     const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = background;
-      ctx.fillRect(0, 0, width, height);
+    if (!ctx) {
+      throw new PdfRenderError(
+        `This browser could not allocate a ${width} × ${height} canvas on this device. Try a smaller size or lower preset.`
+      );
     }
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, width, height);
 
     await page.render({
       canvas,

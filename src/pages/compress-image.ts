@@ -36,7 +36,11 @@ import {
   detectBitmapTransparency,
 } from '../operations/image/shared.ts';
 import { triggerBlobDownload } from '../operations/shared/download.ts';
-import { checkCanvasPixelLimit, validateFileType } from '../operations/shared/file-validation.ts';
+import {
+  IMAGE_QUALITY_POLICY,
+  checkCanvasPixelLimit,
+  validateFileType,
+} from '../operations/shared/file-validation.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
@@ -180,7 +184,7 @@ function mountCompressApp(root: HTMLElement): void {
 
       const initialState: CompressWorkbenchState = {
         outputFormat: initialFormat,
-        qualityPercent: 80,
+        qualityPercent: IMAGE_QUALITY_POLICY.defaultCompressQualityPercent,
         backgroundColor: '#FFFFFF',
       };
 

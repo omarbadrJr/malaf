@@ -5,12 +5,20 @@ import {
   createEmptyPdfDocument,
   savePdfLibDocumentToBlob,
 } from '../pdf/pdf-lib-client.ts';
+import { computeOrientedPdfImageDrawOptions } from '../pdf/pdf-math.ts';
+import type {
+  DeviceCanvasTier,
+  FileValidationResult,
+} from '../shared/file-validation.ts';
 import type { OperationContext } from '../shared/operation-types.ts';
 import {
   lexMarkdownTokens,
   parseMarkdownToSanitizedFragment,
 } from './markdown-engine.ts';
 import {
+  MarkdownImageLimitError,
+  checkMarkdownTranscodeImageLimit,
+  prepareMarkdownJpegForPdf,
   resolvePdfImageSource,
   transcodeImageBytesToPng,
 } from './markdown-images.ts';
@@ -629,6 +637,29 @@ function normalizeAnchorFragment(href: string): string | null {
   return normalized ? normalized : null;
 }
 
+export function preflightMarkdownPdfImages(
+  blocks: readonly PdfBlock[],
+  localImages?: ReadonlyMap<string, MarkdownLocalImage>,
+  tier?: DeviceCanvasTier
+): FileValidationResult {
+  for (const block of blocks) {
+    if (block.kind !== 'image') continue;
+    const resolution = resolvePdfImageSource(block.src, localImages);
+    if (resolution.kind !== 'transcode') continue;
+    const name = block.alt.trim() || block.src.split('/').pop() || 'This image';
+    const check = checkMarkdownTranscodeImageLimit(
+      resolution.bytes,
+      resolution.mime,
+      name,
+      tier
+    );
+    if (!check.ok) {
+      return check;
+    }
+  }
+  return { ok: true };
+}
+
 export async function renderPdfBlocksToPdf(
   blocks: readonly PdfBlock[],
   options: MarkdownToPdfOptions,
@@ -640,8 +671,14 @@ export async function renderPdfBlocksToPdf(
 ): Promise<MarkdownToPdfResult> {
   assertNotAborted(ctx.signal);
 
+  const imagePreflight = preflightMarkdownPdfImages(blocks, localImages);
+  if (!imagePreflight.ok) {
+    throw new MarkdownImageLimitError(imagePreflight.message);
+  }
+
   const {
     StandardFonts,
+    degrees,
     rgb,
     PDFArray,
     PDFName,
@@ -1229,23 +1266,38 @@ export async function renderPdfBlocksToPdf(
       case 'image': {
         const resolution = resolvePdfImageSource(block.src, localImages);
         let embedded: PDFImage | null = null;
+        let displayWidth = 0;
+        let displayHeight = 0;
+        let jpegOrientation: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 = 1;
         let placeholderKind: 'external' | 'local-missing' | 'unsupported' =
           'unsupported';
 
         try {
           if (resolution.kind === 'direct') {
-            embedded =
-              resolution.format === 'png'
-                ? await doc.embedPng(resolution.bytes)
-                : await doc.embedJpg(resolution.bytes);
+            if (resolution.format === 'png') {
+              embedded = await doc.embedPng(resolution.bytes);
+              displayWidth = embedded.width;
+              displayHeight = embedded.height;
+            } else {
+              const stripped = prepareMarkdownJpegForPdf(resolution.bytes);
+              if (stripped) {
+                embedded = await doc.embedJpg(stripped.bytes);
+                jpegOrientation = stripped.orientation;
+                displayWidth = stripped.uprightWidth;
+                displayHeight = stripped.uprightHeight;
+              }
+            }
           } else if (resolution.kind === 'transcode') {
             const pngBytes = await transcodeImageBytesToPng(
               resolution.bytes,
               resolution.mime,
-              bgHex
+              bgHex,
+              { name: block.alt.trim() || block.src.split('/').pop() || 'This image' }
             );
             if (pngBytes) {
               embedded = await doc.embedPng(pngBytes);
+              displayWidth = embedded.width;
+              displayHeight = embedded.height;
             }
           } else if (
             resolution.kind === 'external' ||
@@ -1253,7 +1305,10 @@ export async function renderPdfBlocksToPdf(
           ) {
             placeholderKind = resolution.kind;
           }
-        } catch {
+        } catch (error: unknown) {
+          if (error instanceof MarkdownImageLimitError) {
+            throw error;
+          }
           embedded = null;
         }
 
@@ -1261,17 +1316,27 @@ export async function renderPdfBlocksToPdf(
           const maxImgH = pageDims.height - margin * 2 - 40;
           const scale = Math.min(
             1,
-            contentWidth / Math.max(1, embedded.width),
-            maxImgH / Math.max(1, embedded.height)
+            contentWidth / Math.max(1, displayWidth),
+            maxImgH / Math.max(1, displayHeight)
           );
-          const drawW = embedded.width * scale;
-          const drawH = embedded.height * scale;
+          const drawW = displayWidth * scale;
+          const drawH = displayHeight * scale;
           ensureHeight(drawH + 8);
+          const drawOptions = computeOrientedPdfImageDrawOptions(
+            {
+              drawX: margin,
+              drawY: cursorY - drawH,
+              drawWidth: drawW,
+              drawHeight: drawH,
+            },
+            jpegOrientation
+          );
           currentPage.drawImage(embedded, {
-            x: margin,
-            y: cursorY - drawH,
-            width: drawW,
-            height: drawH,
+            x: drawOptions.x,
+            y: drawOptions.y,
+            width: drawOptions.width,
+            height: drawOptions.height,
+            rotate: degrees(drawOptions.rotateDegrees),
           });
           cursorY -= drawH + baseFontSize * 0.7;
         } else {

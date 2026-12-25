@@ -1,4 +1,10 @@
-import { checkCanvasPixelLimit, validateFileType } from '../shared/file-validation.ts';
+import {
+  IMAGE_QUALITY_POLICY,
+  checkCanvasPixelLimit,
+  checkSourceDecodePixelLimit,
+  probeCanvasCapability,
+  validateFileType,
+} from '../shared/file-validation.ts';
 import type { OperationContext } from '../shared/operation-types.ts';
 import {
   buildImageOutputFilename,
@@ -9,6 +15,7 @@ import {
   type ImageFormat,
   type TransformState,
 } from './image-math.ts';
+import { isJpegBytes, stripJpegMetadata } from './jpeg-metadata.ts';
 import {
   ALLOWED_IMAGE_EXTS,
   ALLOWED_IMAGE_MIMES,
@@ -67,7 +74,7 @@ export async function cropAndTransformImage(
 
     const srcW = bitmap.width;
     const srcH = bitmap.height;
-    const srcPixelCheck = checkCanvasPixelLimit(srcW, srcH);
+    const srcPixelCheck = checkSourceDecodePixelLimit(srcW, srcH);
     if (!srcPixelCheck.ok) {
       throw new Error(srcPixelCheck.message);
     }
@@ -78,6 +85,49 @@ export async function cropAndTransformImage(
     const outPixelCheck = checkCanvasPixelLimit(clampedCrop.width, clampedCrop.height);
     if (!outPixelCheck.ok) {
       throw new Error(outPixelCheck.message);
+    }
+
+    const isIdentityCrop =
+      input.transform.rotation === 0 &&
+      !input.transform.flipHorizontal &&
+      !input.transform.flipVertical &&
+      clampedCrop.x === 0 &&
+      clampedCrop.y === 0 &&
+      clampedCrop.width === bounds.width &&
+      clampedCrop.height === bounds.height;
+
+    if (
+      isIdentityCrop &&
+      input.outputFormat === 'image/jpeg' &&
+      input.quality >= IMAGE_QUALITY_POLICY.defaultExportQuality
+    ) {
+      const rawBytes = new Uint8Array(await input.file.arrayBuffer());
+      assertNotAborted(ctx.signal);
+      if (isJpegBytes(rawBytes)) {
+        const stripped = stripJpegMetadata(rawBytes, { keepOrientationExif: true });
+        if (stripped) {
+          const blob = new Blob([new Uint8Array(stripped.bytes)], { type: 'image/jpeg' });
+          const originalBytes = input.file.size;
+          const outputBytes = blob.size;
+          return {
+            blob,
+            mimeType: 'image/jpeg',
+            filename: buildImageOutputFilename(input.file.name, 'cropped', 'image/jpeg'),
+            originalBytes,
+            outputBytes,
+            originalWidth: bounds.width,
+            originalHeight: bounds.height,
+            width: clampedCrop.width,
+            height: clampedCrop.height,
+            savingsPercent: calculateSavingsPercent(originalBytes, outputBytes),
+          };
+        }
+      }
+    }
+
+    const probe = probeCanvasCapability(clampedCrop.width, clampedCrop.height);
+    if (!probe.ok) {
+      throw new Error(probe.message);
     }
 
     canvas.width = clampedCrop.width;

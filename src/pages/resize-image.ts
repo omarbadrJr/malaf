@@ -44,7 +44,14 @@ import {
   detectBitmapTransparency,
 } from '../operations/image/shared.ts';
 import { triggerBlobDownload } from '../operations/shared/download.ts';
-import { checkCanvasPixelLimit, validateFileType } from '../operations/shared/file-validation.ts';
+import {
+  IMAGE_QUALITY_POLICY,
+  checkCanvasPixelLimit,
+  checkSourceDecodePixelLimit,
+  formatMegapixels,
+  getDeviceCanvasPixelLimit,
+  validateFileType,
+} from '../operations/shared/file-validation.ts';
 import { OperationController } from '../operations/shared/operation-controller.ts';
 import { consumeFileFromHandoff } from '../utils/file-handoff.ts';
 import { formatFileSize } from '../utils/format-size.ts';
@@ -191,7 +198,7 @@ function mountResizeApp(root: HTMLElement): void {
         return;
       }
 
-      const pixelCheck = checkCanvasPixelLimit(decoded.width, decoded.height);
+      const pixelCheck = checkSourceDecodePixelLimit(decoded.width, decoded.height);
       if (!pixelCheck.ok) {
         decoded.close();
         renderEmptyState(pixelCheck.message);
@@ -211,7 +218,7 @@ function mountResizeApp(root: HTMLElement): void {
         percent: 100,
         keepAspectRatio: true,
         outputFormat: detectImageFormat(file.type, file.name),
-        qualityPercent: 85,
+        qualityPercent: IMAGE_QUALITY_POLICY.defaultExportQualityPercent,
         backgroundColor: '#FFFFFF',
       };
 
@@ -610,7 +617,7 @@ function mountResizeApp(root: HTMLElement): void {
       pctRange.id = 'resize-percent-range';
       pctRange.type = 'range';
       pctRange.min = '10';
-      pctRange.max = '200';
+      pctRange.max = '400';
       pctRange.step = '1';
       pctRange.className = 'w-full accent-brand';
 
@@ -677,6 +684,7 @@ function mountResizeApp(root: HTMLElement): void {
 
       const feedbackSlot = document.createElement('div');
       feedbackSlot.setAttribute('data-resize-feedback', '');
+      feedbackSlot.className = 'flex flex-col gap-2';
 
       const formatControl = createSegmentedControl<ImageFormat>({
         legend: 'Output format',
@@ -689,6 +697,7 @@ function mountResizeApp(root: HTMLElement): void {
         },
       });
 
+      const sourceFormat = detectImageFormat(file.type, file.name);
       const qualityControl = createQualityControl({
         id: 'resize-quality',
         value: draftState.qualityPercent,
@@ -698,9 +707,17 @@ function mountResizeApp(root: HTMLElement): void {
           draftState = { ...draftState, qualityPercent: percent };
           if (commit) {
             commitDraft(draftState);
+          } else {
+            syncPassthroughNote();
           }
         },
       });
+
+      const passthroughNote = createInlineAlert(
+        'At 95% or higher at the original size, Malaf keeps original JPEG pixels and removes private metadata.',
+        'info'
+      );
+      passthroughNote.setAttribute('data-resize-passthrough-note', '');
 
       const pngNote = createInlineAlert(
         'PNG export is lossless; file size may increase compared to JPEG.',
@@ -722,7 +739,8 @@ function mountResizeApp(root: HTMLElement): void {
       const actions = createPanelActionBar();
 
       const disabledReason = document.createElement('p');
-      disabledReason.className = 'text-xs text-error';
+      disabledReason.id = 'resize-disabled-hint';
+      disabledReason.className = 'm-0 text-xs text-error';
       disabledReason.hidden = true;
 
       const submitBtn = document.createElement('button');
@@ -776,7 +794,7 @@ function mountResizeApp(root: HTMLElement): void {
           });
       });
 
-      actions.append(disabledReason, submitBtn, changeFileBtn);
+      actions.append(disabledReason, submitBtn);
       rightCol.append(
         modeControl.element,
         pixelsSection,
@@ -784,27 +802,69 @@ function mountResizeApp(root: HTMLElement): void {
         feedbackSlot,
         formatControl.element,
         qualityControl.element,
+        passthroughNote,
         pngNote,
         bgControl.element,
-        actions
+        actions,
+        changeFileBtn
       );
+
+      const syncPassthroughNote = (): void => {
+        if (!draftState) return;
+        const current = draftState;
+        passthroughNote.hidden = !(
+          sourceFormat === 'image/jpeg' &&
+          current.outputFormat === 'image/jpeg' &&
+          current.width === sourceWidth &&
+          current.height === sourceHeight &&
+          current.qualityPercent >= IMAGE_QUALITY_POLICY.defaultExportQualityPercent
+        );
+      };
 
       const updateFeedbackAndStatus = (): void => {
         if (!draftState) return;
         const current = draftState;
         dimsEl.textContent = `${sourceWidth} × ${sourceHeight} → ${current.width} × ${current.height}`;
         feedbackSlot.textContent = '';
+        syncPassthroughNote();
 
         const limitCheck = checkCanvasPixelLimit(current.width, current.height);
         if (!limitCheck.ok) {
           feedbackSlot.appendChild(createInlineAlert(limitCheck.message, 'error'));
+          const maxPixels = getDeviceCanvasPixelLimit();
+          const fitScale = Math.sqrt(maxPixels / Math.max(1, current.width * current.height));
+          const fitWidth = Math.max(1, Math.floor(current.width * fitScale));
+          const fitHeight = Math.max(1, Math.floor(current.height * fitScale));
+          const fitBtn = document.createElement('button');
+          fitBtn.type = 'button';
+          fitBtn.setAttribute('data-resize-fit-limit', '');
+          fitBtn.className =
+            'inline-flex h-8 w-fit cursor-pointer items-center rounded-[6px] border border-solid border-borderStrong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-recessed';
+          fitBtn.textContent = `Fit to ${formatMegapixels(maxPixels)} MP limit (${fitWidth} × ${fitHeight})`;
+          fitBtn.addEventListener('click', () => {
+            if (!draftState) return;
+            const nextPct = Math.max(
+              1,
+              Math.min(400, Math.round((fitWidth / Math.max(1, sourceWidth)) * 100))
+            );
+            commitDraft({
+              ...draftState,
+              width: fitWidth,
+              height: fitHeight,
+              percent: nextPct,
+            });
+          });
+          feedbackSlot.appendChild(fitBtn);
+
           submitBtn.disabled = true;
           disabledReason.textContent = 'Target dimensions exceed browser memory limit.';
           disabledReason.hidden = false;
+          submitBtn.setAttribute('aria-describedby', disabledReason.id);
         } else {
           submitBtn.disabled = false;
           disabledReason.textContent = '';
           disabledReason.hidden = true;
+          submitBtn.removeAttribute('aria-describedby');
 
           if (current.width > sourceWidth || current.height > sourceHeight) {
             feedbackSlot.appendChild(
@@ -846,13 +906,14 @@ function mountResizeApp(root: HTMLElement): void {
           : 'inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[6px] border border-borderStrong bg-surface text-muted transition-colors hover:bg-recessed hover:text-ink';
 
         pctNumber.value = String(current.percent);
-        pctRange.value = String(Math.min(200, Math.max(10, current.percent)));
+        pctRange.value = String(Math.min(400, Math.max(10, current.percent)));
 
         for (const item of presetButtons) {
           const active = item.pct === current.percent;
+          item.button.setAttribute('aria-pressed', String(active));
           item.button.className = active
-            ? 'cursor-pointer rounded-full border border-brand bg-brand px-3 py-1 font-mono text-xs font-semibold tabular-nums text-brandInk'
-            : 'cursor-pointer rounded-full border border-borderStrong bg-surface px-3 py-1 font-mono text-xs font-medium tabular-nums text-ink transition-colors hover:bg-recessed';
+            ? 'cursor-pointer rounded-full border border-solid border-brand bg-brand px-3 py-1 font-mono text-xs font-semibold tabular-nums text-brandInk'
+            : 'cursor-pointer rounded-full border border-solid border-borderStrong bg-surface px-3 py-1 font-mono text-xs font-medium tabular-nums text-ink transition-colors hover:bg-recessed';
         }
 
         formatControl.setValue(current.outputFormat);

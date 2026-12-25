@@ -23,6 +23,10 @@ import {
 } from '../components/operation-animation.ts';
 import { mountSiteFooter } from '../components/site-footer.ts';
 import { mountThemeSwitch } from '../components/theme-switch.ts';
+import {
+  checkMarkdownTranscodeImageLimit,
+  detectImageMime,
+} from '../operations/markdown/markdown-images.ts';
 import { convertMarkdownToPdf } from '../operations/markdown/markdown-to-pdf.ts';
 import type {
   MarkdownLocalImage,
@@ -723,11 +727,15 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
     localImagesHelp.id = 'md-pdf-local-images-help';
     localImagesHelp.className = 'm-0 text-sm text-muted';
     localImagesHelp.textContent =
-      'Add PNG, JPEG, WebP, or GIF files to embed images referenced by relative path or filename in your Markdown.';
+      'Add PNG, JPEG, WebP, or GIF files referenced by relative path or filename. WebP and GIF images must fit within device pixel limits (50 MP desktop, 16.7 MP mobile).';
+
+    const localImagesErrorSlot = document.createElement('div');
+    localImagesErrorSlot.setAttribute('data-md-pdf-local-images-error', '');
+    localImagesErrorSlot.className = 'flex flex-col gap-2';
 
     const addImagesLabel = document.createElement('label');
     addImagesLabel.className =
-      'inline-flex h-8 w-fit cursor-pointer items-center rounded-[6px] border border-solid border-borderStrong bg-ground px-3 text-sm font-medium text-ink transition-colors hover:bg-recessed focus-within:outline focus-within:outline-2 focus-within:outline-brand';
+      'focus-ring-label inline-flex h-8 w-fit cursor-pointer items-center rounded-[6px] border border-solid border-borderStrong bg-ground px-3 text-sm font-medium text-ink transition-colors hover:bg-recessed';
 
     const addImagesInput = document.createElement('input');
     addImagesInput.id = 'md-pdf-local-images';
@@ -796,17 +804,34 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
       const targetMap = localImages;
       void (async () => {
         const entries: Array<[string, MarkdownLocalImage]> = [];
+        const errors: string[] = [];
         for (const file of files) {
           try {
             const buffer = await file.arrayBuffer();
             const bytes = new Uint8Array(buffer);
-            if (bytes.length === 0) continue;
+            if (bytes.length === 0) {
+              errors.push(`"${file.name}" is empty and was skipped.`);
+              continue;
+            }
+            const mime = detectImageMime(bytes);
+            if (mime === 'image/webp' || mime === 'image/gif') {
+              const limitCheck = checkMarkdownTranscodeImageLimit(bytes, mime, file.name);
+              if (!limitCheck.ok) {
+                errors.push(limitCheck.message);
+                continue;
+              }
+            }
             entries.push([file.name, { bytes }]);
           } catch {
+            errors.push(`"${file.name}" could not be read and was skipped.`);
             continue;
           }
         }
         if (!addImagesLabel.isConnected || localImages !== targetMap) return;
+        localImagesErrorSlot.textContent = '';
+        if (errors.length > 0) {
+          localImagesErrorSlot.appendChild(createInlineAlert(errors.join(' '), 'error'));
+        }
         if (entries.length === 0) return;
         for (const [name, image] of entries) {
           localImages.set(name, image);
@@ -822,6 +847,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
       if (localImages.size === 0) return;
       const count = localImages.size;
       localImages.clear();
+      localImagesErrorSlot.textContent = '';
       refreshLocalImages();
       localImagesStatus.textContent = `Cleared ${formatCount(count, 'image')}.`;
       latestResult = null;
@@ -832,6 +858,7 @@ function mountMarkdownToPdfApp(root: HTMLElement): void {
     localImagesField.append(
       localImagesLegend,
       addImagesLabel,
+      localImagesErrorSlot,
       localImagesHelp,
       localImagesEmpty,
       localImagesList,
