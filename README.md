@@ -13,7 +13,7 @@ No uploads. No accounts. No watermarks. No backend. Just open a tab and get it d
 
 <br />
 
-[![Live app](https://img.shields.io/badge/%E2%96%B6%20Open%20Malaf-malaf.omarbadr.tech-0f766e?style=for-the-badge)](https://malaf.omarbadr.tech/)
+[![Live app](https://img.shields.io/badge/Open%20Malaf-malaf.omarbadr.tech-0f766e?style=for-the-badge)](https://malaf.omarbadr.tech/)
 [![Report a problem](https://img.shields.io/badge/Report%20a%20problem-Google%20Form-334155?style=for-the-badge)](https://docs.google.com/forms/d/e/1FAIpQLSdv_VuFbQeV8oMuFiUfY101ciW7o28JibccNIQKwJQk4FFahg/viewform)
 
 <br />
@@ -36,23 +36,23 @@ https://github.com/user-attachments/assets/abce2e5a-bf76-42ef-8610-c19b6ec1cef5
 
 <div align="center">
 
-**[Tools](#-the-toolbox)** · **[Why Malaf](#-why-malaf)** · **[Privacy](#-privacy-by-architecture-not-by-promise)** · **[Tech stack](#-tech-stack)** · **[Docs](#-documentation)** · **[FAQ](#-faq)** · **[License](#-license)**
+**[Tools](#the-toolbox)** · **[Why Malaf](#why-malaf)** · **[Privacy](#privacy-by-architecture-not-by-promise)** · **[Tech stack](#tech-stack)** · **[Docs](#documentation)** · **[FAQ](#faq)** · **[License](#license)**
 
 </div>
 
 ---
 
-## ⚡ The short version
+## The short version
 
 | | |
 |---|---|
-| 🧰 **14 tools** | Images, PDFs, Markdown, and HTML in one place |
-| 🔒 **100% client-side** | Your file is processed in your browser tab — it is never uploaded |
-| 🆓 **Free, fully** | No tiers, no trials, no watermarks, no "sign up to download" |
-| 👤 **No account** | Nothing to register, nothing to remember |
-| 📱 **Works everywhere** | Current Chrome, Edge, Firefox, and Safari — desktop and mobile |
-| ♿ **Accessible by default** | Keyboard alternatives, visible focus, screen-reader status, reduced motion |
-| 🌗 **Light & dark** | Follows your system, or pick your side |
+| **14 tools** | Images, PDFs, Markdown, and HTML in one place |
+| **100% client-side** | Your file is processed in your browser tab — it is never uploaded |
+| **Free, fully** | No tiers, no trials, no watermarks, no "sign up to download" |
+| **No account** | Nothing to register, nothing to remember |
+| **Works everywhere** | Current Chrome, Edge, Firefox, and Safari — desktop and mobile |
+| **Accessible by default** | Keyboard alternatives, visible focus, screen-reader status, reduced motion |
+| **Light & dark** | Follows your system, or pick your side |
 
 > Most online converters ask you to upload your documents to a stranger's server and trust a privacy policy.
 > Malaf removes the server from the equation entirely. **There is nowhere for your file to go.**
@@ -63,7 +63,7 @@ https://github.com/user-attachments/assets/abce2e5a-bf76-42ef-8610-c19b6ec1cef5
 
 ---
 
-## 🧰 The toolbox
+## The toolbox
 
 Every tool has its own URL, so you can bookmark exactly the one you need.
 
@@ -71,7 +71,7 @@ Every tool has its own URL, so you can bookmark exactly the one you need.
 <img src="docs/assets/readme/malaf-tools.gif" alt="14 tools, one tab — 4 image, 6 PDF, 4 Markdown tools" width="720" />
 </div>
 
-### 🖼️ Images
+### Images
 
 | Tool | What it does |
 |---|---|
@@ -80,7 +80,7 @@ Every tool has its own URL, so you can bookmark exactly the one you need.
 | [**Convert Image**](https://malaf.omarbadr.tech/convert-image) | JPEG ⇄ PNG ⇄ WebP with quality control and a background fill when transparency meets JPEG |
 | [**Compress Image**](https://malaf.omarbadr.tech/compress-image) | JPEG/WebP compression with adjustable quality and a live before/after size comparison |
 
-### 📄 PDFs
+### PDFs
 
 | Tool | What it does |
 |---|---|
@@ -91,7 +91,7 @@ Every tool has its own URL, so you can bookmark exactly the one you need.
 | [**Images to PDF**](https://malaf.omarbadr.tech/images-to-pdf) | Turn ordered JPG/PNG/WebP images into one PDF with page-size and margin options |
 | [**PDF to Markdown**](https://malaf.omarbadr.tech/pdf-to-markdown) | Extract selectable PDF text into a clean Markdown file, locally |
 
-### ✍️ Markdown & HTML
+### Markdown & HTML
 
 | Tool | What it does |
 |---|---|
@@ -104,7 +104,7 @@ Every tool has its own URL, so you can bookmark exactly the one you need.
 
 ---
 
-## 🔥 Why Malaf
+## Why Malaf
 
 | | Typical online converter | **Malaf** |
 |---|---|---|
@@ -123,7 +123,7 @@ Every tool has its own URL, so you can bookmark exactly the one you need.
 
 ---
 
-## 🔒 Privacy by architecture, not by promise
+## Privacy by architecture, not by promise
 
 A privacy policy is a promise. Malaf's privacy is a **structure** — the code that could leak your file doesn't exist.
 
@@ -133,11 +133,11 @@ A privacy policy is a promise. Malaf's privacy is a **structure** — the code t
 
 ```mermaid
 flowchart LR
-    A["📁 Your file"] --> B["🌐 Your browser tab"]
-    B --> C["⚙️ Canvas · PDF.js · pdf-lib<br/>marked · turndown · fflate"]
-    C --> D["⬇️ Your download"]
-    B -.->|"never sent"| E["🚫 Server upload"]
-    B -.->|"never created"| F["🚫 Account / tracking"]
+ A["Your file"] --> B["Your browser tab"]
+ B --> C["Canvas · PDF.js · pdf-lib<br/>marked · turndown · fflate"]
+ C --> D["Your download"]
+ B -.->|"never sent"| E["Server upload"]
+ B -.->|"never created"| F["Account / tracking"]
 ```
 
 - **On-device processing.** Files from the picker or drag-and-drop are processed in the tab. Object URLs, canvases, and PDF.js document proxies are released when files are removed or a task finishes.
@@ -155,7 +155,7 @@ flowchart LR
 
 ---
 
-## 🛠️ Tech stack
+## Tech stack
 
 | Layer | Technology |
 |---|---|
@@ -175,43 +175,43 @@ Dependency decisions and bundle budgets live in [docs/TECH_STACK.md](docs/TECH_S
 
 ---
 
-## 🗂️ Project structure
+## Project structure
 
 ```text
 .
-├── index.html                  # Homepage directory and tool search
-├── *.html                      # One static entry point per tool and info route
-├── docs/                       # Product, design, architecture, animation, QA docs
+├── index.html # Homepage directory and tool search
+├── *.html # One static entry point per tool and info route
+├── docs/ # Product, design, architecture, animation, QA docs
 ├── public/
-│   ├── _headers                # Cloudflare Pages CSP, security, and cache headers
-│   ├── assets/models/          # Self-hosted GLB models for the 3D operation stage
-│   ├── assets/pdfjs/           # Generated PDF.js worker/cmaps/fonts (git-ignored)
-│   └── ...                     # Robots, sitemap, llms.txt, logo, favicon, OG image
+│ ├── _headers # Cloudflare Pages CSP, security, and cache headers
+│ ├── assets/models/ # Self-hosted GLB models for the 3D operation stage
+│ ├── assets/pdfjs/ # Generated PDF.js worker/cmaps/fonts (git-ignored)
+│ └── ... # Robots, sitemap, llms.txt, logo, favicon, OG image
 ├── scripts/
-│   └── sync-pdfjs-assets.mjs   # Copies PDF.js assets into public/
+│ └── sync-pdfjs-assets.mjs # Copies PDF.js assets into public/
 ├── src/
-│   ├── animations/             # Anime.js timelines, Lenis scroll, 3D operation system
-│   ├── components/             # Shared accessible UI primitives
-│   ├── operations/             # Pure processing engines: image/, pdf/, markdown/, shared/
-│   ├── pages/                  # Per-route entry scripts
-│   ├── styles/tokens.css       # Light/dark design tokens
-│   ├── utils/                  # File handoff, formatting, ZIP helpers
-│   └── main.ts                 # Homepage entry script
+│ ├── animations/ # Anime.js timelines, Lenis scroll, 3D operation system
+│ ├── components/ # Shared accessible UI primitives
+│ ├── operations/ # Pure processing engines: image/, pdf/, markdown/, shared/
+│ ├── pages/ # Per-route entry scripts
+│ ├── styles/tokens.css # Light/dark design tokens
+│ ├── utils/ # File handoff, formatting, ZIP helpers
+│ └── main.ts # Homepage entry script
 ├── tests/
-│   ├── fixtures/               # Sample images, PDFs, Markdown, HTML
-│   ├── image/ pdf/ markdown/ seo/  # Node unit tests
-│   └── e2e/                    # Playwright browser suites
+│ ├── fixtures/ # Sample images, PDFs, Markdown, HTML
+│ ├── image/ pdf/ markdown/ seo/ # Node unit tests
+│ └── e2e/ # Playwright browser suites
 ├── package.json
 ├── tsconfig.json
-├── vite.config.ts              # Vite MPA inputs and clean-route middleware
-└── uno.config.ts               # UnoCSS tokens and shortcuts
+├── vite.config.ts # Vite MPA inputs and clean-route middleware
+└── uno.config.ts # UnoCSS tokens and shortcuts
 ```
 
 Processing engines in `src/operations/` stay decoupled from DOM rendering in `src/components/` and `src/pages/` — the logic is testable without a browser, and the UI never reaches into the engines.
 
 ---
 
-## 📚 Documentation
+## Documentation
 
 | Document | Covers |
 |---|---|
@@ -227,7 +227,7 @@ Processing engines in `src/operations/` stay decoupled from DOM rendering in `sr
 
 ---
 
-## ❓ FAQ
+## FAQ
 
 **Is it really free?**
 Yes. Every tool, every feature, no watermark, no account, no daily cap.
@@ -249,7 +249,7 @@ By design. Malaf rejects encrypted PDFs and tells you to remove the password fir
 
 ---
 
-## 🌍 Deployment
+## Deployment
 
 Cloudflare Pages builds with `npm run build` and publishes `dist/`.
 
@@ -260,7 +260,7 @@ Cloudflare Pages builds with `npm run build` and publishes `dist/`.
 
 ---
 
-## 📄 License
+## License
 
 **© Omar Hany Badr. All rights reserved.**
 
