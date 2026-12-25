@@ -123,5 +123,5 @@
 - **Help, Keyboard Shortcuts & Contact:** https://malaf.omarbadr.tech/help
 - **Privacy Policy:** https://malaf.omarbadr.tech/privacy
 - **Concise Index (`llms.txt`):** https://malaf.omarbadr.tech/llms.txt
-- **Source Repository:** https://github.com/omarbadrJr/vite-file
+- **Source Repository:** https://github.com/omarbadrJr/malaf
 - **Creator:** https://omarbadr.tech

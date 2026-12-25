@@ -72,49 +72,6 @@ The homepage at `/` provides category filtering across all tools. Informational 
 
 Dependency decisions and bundle budgets are documented in [docs/TECH_STACK.md](docs/TECH_STACK.md).
 
-## Getting started
-
-### Prerequisites
-
-- Node.js 20 or newer and npm
-- For end-to-end browser tests: Python 3, the `playwright` Python package, and Google Chrome
-
-### Install and run locally
-
-```bash
-npm install
-npm run dev
-```
-
-`npm install` runs `scripts/sync-pdfjs-assets.mjs`, which copies the PDF.js worker, character maps, and standard fonts from `node_modules/pdfjs-dist` into the git-ignored `public/assets/pdfjs/` directory. The script also runs automatically before `npm run dev` and `npm run build`.
-
-Open the local URL printed by Vite (typically `http://localhost:5173`) and choose a tool, or visit a route directly, such as `/markdown-to-pdf` or `/merge-pdf`.
-
-### Scripts
-
-| Command | Purpose |
-|---|---|
-| `npm run dev` | Sync PDF.js assets and start the Vite development server. |
-| `npm run build` | Run `tsc --noEmit` and build the production site into `dist/`. |
-| `npm run preview` | Serve the production build locally. |
-| `npm run typecheck` | Run the strict TypeScript check without emitting files. |
-| `npm test` | Run Node unit tests for image, PDF, Markdown, and SEO modules. |
-| `npm run sync:pdfjs` | Copy PDF.js worker, cmaps, and standard fonts into `public/assets/pdfjs/`. |
-
-### End-to-end tests
-
-The browser suites in `tests/e2e/` load the production build from `dist/`, apply the headers from `public/_headers`, and use Playwright with system Chrome:
-
-```bash
-npm run build
-python3 tests/e2e/image_tools_test.py
-python3 tests/e2e/pdf_tools_test.py
-python3 tests/e2e/markdown_tools_test.py
-python3 tests/e2e/public_readiness_test.py
-```
-
-Set `VITE_FILE_BASE_URL` to test an already-running preview server instead of the built-in static server.
-
 ## Project structure
 
 ```text
@@ -163,21 +120,6 @@ Processing engines in `src/operations/` are kept separate from DOM rendering in 
 | [docs/QA_REPORT.md](docs/QA_REPORT.md) | Automated test results, bundle measurements, and cross-browser QA status |
 | [AGENTS.md](AGENTS.md) | Repository workflow and implementation rules |
 
-## Contributing
-
-- Branch off `dev` using a descriptive prefix (`feat/...`, `fix/...`, `docs/...`), push the branch, and open a pull request into `dev`. Do not commit or push directly to `main` or `dev`.
-- Reference linked issues with a closing keyword such as `Closes #71` so merging the pull request closes the issue automatically.
-- Read [docs/UI.md](docs/UI.md) and [docs/BRAND.md](docs/BRAND.md) before any UI change, and run the UI checklist in `docs/UI.md §15`.
-- Keep processing code decoupled from the DOM, respect strict TypeScript settings, and avoid new runtime dependencies unless [docs/TECH_STACK.md](docs/TECH_STACK.md) documents why Vanilla TypeScript and browser APIs cannot solve the problem cleanly.
-- `main` promotes to production (`malaf.omarbadr.tech`) manually; `dev` is the integration branch.
-
-Before opening a pull request, run:
-
-```bash
-npm run build
-npm test
-```
-
 ## Deployment
 
 Cloudflare Pages builds the site with `npm run build` and publishes `dist/`.
@@ -191,6 +133,6 @@ Cloudflare Pages builds the site with `npm run build` and publishes `dist/`.
 
 **© Omar Hany Badr. All rights reserved.**
 
-Malaf is **source-available, not open source**. The code is published so anyone can view and inspect it — for example, to verify that files really are processed locally in the browser. Viewing it grants no right to use it: no copying, running, hosting, modifying, distributing, or selling the software, in whole or in part, for any purpose, commercial or noncommercial, without the copyright holder's prior written permission. The only permitted uses are viewing the code here (including forking solely to propose a contribution back via pull request) and using the [Malaf website](https://malaf.omarbadr.tech/) itself as an end user. See [LICENSE](LICENSE) for the full terms.
+Malaf is **source-available, not open source** — the code is published for viewing and inspection only. Only the copyright holder (and authorized agents/services acting on his behalf) may use, copy, run, modify, host, or distribute it; everyone else may use the hosted app at [malaf.omarbadr.tech](https://malaf.omarbadr.tech/) as an end user and report bugs via [GitHub Issues](https://github.com/omarbadrJr/malaf/issues). See [LICENSE](LICENSE) for full terms.
 
 Third-party dependencies, fonts, and bundled assets are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

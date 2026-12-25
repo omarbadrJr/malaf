@@ -1,19 +1,22 @@
 Copyright (c) 2026 Omar Hany Badr. All rights reserved.
 
 Malaf is source-available, not open source. The source code in this
-repository is published so that it can be viewed and inspected — for
+repository is published so that anyone can view and inspect it — for
 example, to verify how Malaf processes files locally in the browser.
 Viewing the code does not grant any right to use it.
 
-No permission is granted to any person to use, copy, download for use,
-run, host, deploy, modify, adapt, translate, distribute, sublicense,
-sell, rent, or otherwise exploit this software, in whole or in part,
-for any purpose, commercial or noncommercial, except:
+Only the copyright holder — and tools, automated agents, and build or
+hosting services acting on the copyright holder's behalf — may use,
+copy, download, run, build, host, deploy, modify, adapt, translate,
+distribute, sublicense, sell, rent, or otherwise exploit this software.
+No permission is granted to any other person to do any of the above, in
+whole or in part, for any purpose, commercial or noncommercial, except:
 
 1. Viewing and inspecting the source code as published in this
-   repository, including the viewing and forking features GitHub itself
-   provides, solely to read the code or to propose a contribution back
-   to this project through a pull request; and
+   repository (including GitHub's built-in viewing and forking features
+   under GitHub's Terms of Service) solely to read and audit the code,
+   with no right to copy for use, modify, run, build, or otherwise use
+   it; and
 
 2. Using the Malaf website and tools as an end user at
    https://malaf.omarbadr.tech (or another deployment operated by the
@@ -21,11 +24,8 @@ for any purpose, commercial or noncommercial, except:
    the source code.
 
 Any other use requires the prior written permission of the copyright
-holder.
-
-If you submit a contribution to this project, you grant the copyright
-holder a perpetual, worldwide, royalty-free right to use, modify, and
-distribute your contribution as part of Malaf under these terms.
+holder. Outside code contributions and pull requests are not accepted;
+bug reports and feedback are welcome via GitHub Issues.
 
 Third-party components bundled with or used by Malaf remain under their
 own licenses, as listed in THIRD_PARTY_NOTICES.md. This notice applies
