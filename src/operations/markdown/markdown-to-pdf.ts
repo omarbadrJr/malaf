@@ -86,7 +86,10 @@ function mergeSpans(spans: PdfInlineSpan[]): PdfInlineSpan[] {
       Boolean(prev.code) === Boolean(span.code) &&
       Boolean(prev.strike) === Boolean(span.strike) &&
       Boolean(prev.link) === Boolean(span.link) &&
-      (prev.href ?? '') === (span.href ?? '')
+      (prev.href ?? '') === (span.href ?? '') &&
+      Boolean(prev.math) === Boolean(span.math) &&
+      !prev.math &&
+      !span.math
     ) {
       prev.text += span.text;
     } else {
@@ -133,6 +136,17 @@ function collectDomInlineSpans(
       ...style,
     });
     return;
+  }
+
+  if (tag === 'code') {
+    const className = node.getAttribute('class') ?? '';
+    if (className.split(/\s+/).includes('language-math')) {
+      const tex = (node.textContent ?? '').trim();
+      if (tex) {
+        out.push({ text: tex, ...style, math: true });
+      }
+      return;
+    }
   }
 
   const nextStyle: InlineStyle = { ...style };
@@ -309,9 +323,17 @@ export function sanitizedFragmentToPdfBlocks(
           /\r\n/g,
           '\n'
         );
+        const lang = langMatch?.[1] ?? '';
+        if (lang.toLowerCase() === 'math') {
+          const tex = rawText.trim();
+          if (tex) {
+            blocks.push({ kind: 'math', tex });
+          }
+          continue;
+        }
         blocks.push({
           kind: 'code',
-          language: langMatch?.[1] ?? '',
+          language: lang,
           text: rawText.replace(/\n+$/g, ''),
         });
         continue;
@@ -400,6 +422,13 @@ function collectTokenInlineSpans(
       case 'codespan':
         out.push({ text: (token as Tokens.Codespan).text, ...style, code: true });
         break;
+      case 'mathInline': {
+        const tex = (token as Tokens.Generic & { text?: string }).text ?? '';
+        if (tex) {
+          out.push({ text: tex, ...style, math: true });
+        }
+        break;
+      }
       case 'br':
         out.push({ text: '\n', ...style });
         break;
@@ -520,11 +549,26 @@ export function markdownTokensToPdfBlocks(tokens: readonly Token[]): PdfBlock[] 
       }
       case 'code': {
         const c = token as Tokens.Code;
+        const lang = c.lang ?? '';
+        if (lang.trim().toLowerCase() === 'math') {
+          const tex = c.text.trim();
+          if (tex) {
+            blocks.push({ kind: 'math', tex });
+          }
+          break;
+        }
         blocks.push({
           kind: 'code',
-          language: c.lang ?? '',
+          language: lang,
           text: c.text.replace(/\r\n/g, '\n'),
         });
+        break;
+      }
+      case 'mathBlock': {
+        const tex = (token as Tokens.Generic & { text?: string }).text ?? '';
+        if (tex.trim()) {
+          blocks.push({ kind: 'math', tex: tex.trim() });
+        }
         break;
       }
       case 'blockquote': {
@@ -1496,6 +1540,8 @@ export async function renderPdfBlocksToPdf(
     skippedLocalImageCount,
     mermaidRenderedCount: 0,
     mermaidFailedCount: 0,
+    mathRenderedCount: 0,
+    mathFailedCount: 0,
   };
 }
 
@@ -1519,11 +1565,12 @@ export async function convertMarkdownToPdf(
   if (typeof document !== 'undefined') {
     const fragment = await parseMarkdownToSanitizedFragment(
       input.markdown,
-      'export'
+      'export',
+      { math: true }
     );
     blocks = sanitizedFragmentToPdfBlocks(fragment);
   } else {
-    const tokens = await lexMarkdownTokens(input.markdown);
+    const tokens = await lexMarkdownTokens(input.markdown, { math: true });
     blocks = markdownTokensToPdfBlocks(tokens);
   }
 
